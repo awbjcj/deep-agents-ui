@@ -102,7 +102,7 @@ test(
             build.onLoad(
               {
                 filter:
-                  /[\\/](ChatComposer|ChatMessage|NotificationBanner|PendingToolApproval|TasksFilesSidebar)\.tsx$/,
+                  /[\\/](ChatComposer|ChatMessage|NotificationBanner|TasksFilesSidebar)\.tsx$/,
               },
               ({ path }) => ({
                 contents: `export const ${
@@ -114,6 +114,10 @@ test(
                 loader: "tsx",
               })
             );
+            build.onLoad({ filter: /[\\/]PendingToolApproval\.tsx$/ }, () => ({
+              contents: "export const PendingToolApprovals = () => null;",
+              loader: "tsx",
+            }));
             build.onLoad({ filter: /[\\/]ChatProvider\.tsx$/ }, () => ({
               contents: `
               import React from "react";
@@ -267,7 +271,7 @@ test(
         "A failed autosave must not retry itself"
       );
       await page
-        .getByRole("button", { name: "Save custom configuration" })
+        .getByRole("button", { name: "Save custom settings" })
         .click();
       await page.waitForFunction(() => window.modelSaves.length === 2);
       await slider.focus();
@@ -448,11 +452,11 @@ test(
       await page.getByRole("radio", { name: /proxy/ }).click();
       await page.waitForFunction(() => window.connectivitySaves.length === 4);
       await page.evaluate(() => window.resolveConnectivity());
-      await page.getByRole("button", { name: "Save connectivity" }).click();
+      await page.getByRole("button", { name: "Save connection" }).click();
       await page.waitForFunction(() => window.connectivitySaves.length === 5);
       await proxy.fill("https://newer-draft.example");
       await page.evaluate(() => window.resolveConnectivity());
-      await page.getByRole("button", { name: "Save connectivity" }).waitFor();
+      await page.getByRole("button", { name: "Save connection" }).waitFor();
       assert.equal(await proxy.inputValue(), "https://newer-draft.example");
       if (evidence)
         await page.screenshot({

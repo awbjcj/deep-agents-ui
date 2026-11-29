@@ -108,70 +108,76 @@ const LIMIT_GROUPS: ReadonlyArray<{
       {
         key: "max_worker_jobs",
         label: "Concurrent jobs",
-        description: "Maximum jobs executing across the worker.",
+        description: "How many jobs can run at the same time on this worker.",
         unit: "jobs",
       },
       {
         key: "max_queued_jobs",
         label: "Queue capacity",
-        description: "Maximum jobs waiting to be claimed.",
+        description: "How many jobs can wait for the worker to pick them up.",
         unit: "jobs",
         min: 0,
       },
       {
         key: "job_timeout_seconds",
         label: "Job timeout",
-        description: "Hard execution deadline for one analysis.",
+        description: "How long one analysis can run before it stops.",
         unit: "seconds",
       },
     ],
   },
   {
     title: "Workspace lifecycle",
-    description: "Control workspace retention and local storage pressure.",
+    description:
+      "Choose how long to keep workspaces and how much disk space they can use.",
     icon: HardDrive,
     fields: [
       {
         key: "workspace_idle_ttl_seconds",
         label: "Idle retention",
-        description: "Release a workspace after this idle period.",
+        description:
+          "Remove the workspace after this much time without activity.",
         unit: "seconds",
       },
       {
         key: "workspace_max_lifetime_seconds",
         label: "Maximum lifetime",
-        description: "Release a workspace even when it remains active.",
+        description:
+          "Remove the workspace after this much time, even if it’s still active.",
         unit: "seconds",
       },
       {
         key: "session_max_bytes",
         label: "Session storage",
-        description: "Maximum materialized data for one session.",
+        description: "How much data one session can store on disk.",
         unit: "MB",
       },
       {
         key: "worker_max_bytes",
         label: "Worker storage",
-        description: "Maximum materialized data across the worker.",
+        description:
+          "How much data this worker can store on disk across all sessions.",
         unit: "MB",
       },
     ],
   },
   {
     title: "Health and artifacts",
-    description: "Tune liveness detection and persisted result sizes.",
+    description:
+      "Choose when to mark the worker as offline and how much output to save.",
     icon: TimerReset,
     fields: [
       {
         key: "heartbeat_seconds",
         label: "Heartbeat interval",
-        description: "Expected delay between worker heartbeats.",
+        description: "How often the worker should check in.",
         unit: "seconds",
       },
       {
         key: "heartbeat_loss_seconds",
         label: "Heartbeat loss window",
-        description: "Wait this long before treating a worker as lost.",
+        description:
+          "How long to wait for a check-in before marking the worker as lost.",
         unit: "seconds",
       },
       {
@@ -208,33 +214,33 @@ const MATLAB_LIMITS: readonly LimitDefinition[] = [
   {
     key: "max_dependency_depth",
     label: "Dependency depth",
-    description: "Maximum transitive repository depth.",
+    description: "How many levels of repository dependencies to follow.",
     unit: "levels",
     min: 0,
   },
   {
     key: "max_dependency_repositories",
     label: "Dependency repositories",
-    description: "Maximum repositories materialized for one analysis.",
+    description: "How many dependency repositories one analysis can download.",
     unit: "repos",
     min: 0,
   },
   {
     key: "max_artifacts",
     label: "Artifact count",
-    description: "Maximum files admitted to the sealed artifact bundle.",
+    description: "How many files the final output bundle can contain.",
     unit: "files",
   },
   {
     key: "max_artifact_bytes",
     label: "Artifact size",
-    description: "Maximum size of one materialized artifact.",
+    description: "How large one output file can be.",
     unit: "MB",
   },
   {
     key: "max_download_bytes",
     label: "Download budget",
-    description: "Maximum aggregate dependency download size.",
+    description: "How much data all dependency downloads can use together.",
     unit: "MB",
   },
   {
@@ -246,7 +252,8 @@ const MATLAB_LIMITS: readonly LimitDefinition[] = [
   {
     key: "max_dependency_restarts",
     label: "Dependency restarts",
-    description: "Maximum bounded MATLAB restarts after dependency discovery.",
+    description:
+      "How many times MATLAB can restart after it finds dependencies.",
     unit: "restarts",
     min: 0,
   },
@@ -581,11 +588,7 @@ function LimitInput({
 }
 
 /** Administrator controls for engine policy and worker resource limits. */
-export function CodeAnalysisSettings({
-  showHeader = true,
-}: {
-  showHeader?: boolean;
-} = {}) {
+export function CodeAnalysisSettings() {
   const [limits, setLimits] = useState<AnalysisLimits | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [engines, setEngines] = useState<EngineSettings | null>(null);
@@ -818,13 +821,11 @@ export function CodeAnalysisSettings({
   };
 
   return (
-    <div className="space-y-5">
-      {showHeader ? (
-        <SectionHeader
-          title="Code-analysis resources"
-          subtitle="Choose the analysis policy, native model budget, and bounded worker capacity. Size limits are shown in whole MB."
-        />
-      ) : null}
+    <div className="@container/analysis min-w-0 space-y-5">
+      <SectionHeader
+        title="Analysis settings"
+        subtitle="Set defaults and resource limits for new code analysis runs."
+      />
 
       {loading ? (
         <div
@@ -865,7 +866,7 @@ export function CodeAnalysisSettings({
         </div>
       ) : (
         <fieldset
-          className="space-y-4"
+          className="min-w-0 space-y-4"
           disabled={saving}
         >
           <section className="border-border bg-card overflow-hidden rounded-lg border shadow-sm">
@@ -882,7 +883,7 @@ export function CodeAnalysisSettings({
                 </p>
               </div>
             </header>
-            <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
+            <div className="grid gap-4 p-4 @3xl/analysis:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
               <div className="space-y-1.5">
                 <Label htmlFor="analysis-default-engine">Default engine</Label>
                 <Select
@@ -939,7 +940,7 @@ export function CodeAnalysisSettings({
                 </p>
               </div>
             </header>
-            <div className="grid gap-4 p-4 sm:grid-cols-2">
+            <div className="grid gap-4 p-4 @lg/analysis:grid-cols-2">
               <LimitInput
                 field={{
                   key: "native-tokens",
@@ -974,7 +975,7 @@ export function CodeAnalysisSettings({
                   }))
                 }
               />
-              <div className="space-y-1.5 sm:col-span-2">
+              <div className="space-y-1.5 @lg/analysis:col-span-2">
                 <Label htmlFor="analysis-override-model">
                   Deep Agent model
                 </Label>
@@ -1089,7 +1090,7 @@ export function CodeAnalysisSettings({
                   }))
                 }
               />
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 @lg/analysis:grid-cols-2">
                 <CopilotPolicyList
                   id="analysis-copilot-models"
                   label="Allowed Copilot models"
@@ -1245,8 +1246,8 @@ export function CodeAnalysisSettings({
               </div>
             </header>
             <div className="space-y-5 p-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5 sm:col-span-2">
+              <div className="grid gap-4 @lg/analysis:grid-cols-2">
+                <div className="space-y-1.5 @lg/analysis:col-span-2">
                   <Label htmlFor="analysis-matlab-dependency-servers">
                     Dependency server IDs
                   </Label>
@@ -1273,7 +1274,7 @@ export function CodeAnalysisSettings({
                       "Comma-separated IDs of enabled Gerrit, GitLab, GitHub or Plastic SCM servers allowed for runtime dependencies."}
                   </p>
                 </div>
-                <div className="border-border/70 bg-muted/20 rounded-md border px-3 py-2.5 sm:col-span-2">
+                <div className="border-border/70 bg-muted/20 rounded-md border px-3 py-2.5 @lg/analysis:col-span-2">
                   <p className="text-foreground text-xs font-semibold">
                     Concurrent MATLAB processes
                   </p>
@@ -1319,7 +1320,7 @@ export function CodeAnalysisSettings({
                     </p>
                   </div>
                 </header>
-                <div className="grid gap-x-4 gap-y-5 p-4 sm:grid-cols-2">
+                <div className="grid gap-x-4 gap-y-5 p-4 @lg/analysis:grid-cols-2">
                   {group.fields.map((field) => (
                     <LimitInput
                       key={field.key}

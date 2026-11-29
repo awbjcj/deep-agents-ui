@@ -68,8 +68,7 @@ test(
             );
             build.onLoad(
               {
-                filter:
-                  /[\\/](NotificationBanner|PendingToolApproval|ChatMessage)\.tsx$/,
+                filter: /[\\/](NotificationBanner|ChatMessage)\.tsx$/,
               },
               ({ path }) => ({
                 contents: `export function ${path
@@ -79,6 +78,10 @@ test(
                 loader: "tsx",
               })
             );
+            build.onLoad({ filter: /[\\/]PendingToolApproval\.tsx$/ }, () => ({
+              contents: "export const PendingToolApprovals = () => null;",
+              loader: "tsx",
+            }));
             build.onLoad({ filter: /[\\/]ChatComposer\.tsx$/ }, () => ({
               contents: `
               import React from "react";

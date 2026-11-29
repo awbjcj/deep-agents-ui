@@ -204,12 +204,8 @@ test(
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.getByRole("button", { name: "Close workspace panel" }).click();
       await page.getByRole("button", { name: "Admin console" }).click();
-      await page.getByRole("tab", { name: "Runtime", exact: true }).waitFor();
-      await page.waitForTimeout(150);
-      await page.getByRole("tab", { name: "Runtime", exact: true }).click();
       await page
-        .locator("summary")
-        .filter({ hasText: "Execution resources" })
+        .getByRole("tab", { name: "Code analysis", exact: true })
         .click();
       const model = page.getByRole("combobox", { name: "Deep Agent model" });
       const savePolicy = page.getByRole("button", {

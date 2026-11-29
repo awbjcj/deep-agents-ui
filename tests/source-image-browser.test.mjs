@@ -599,6 +599,7 @@ test(
         "Models",
         "Tools",
         "Runtime",
+        "Code analysis",
         "Memories",
         "Search",
         "Sources",
@@ -760,13 +761,10 @@ test(
         .filter({ hasText: /Provider endpoints/ });
       await providerEndpoints.locator("summary").click();
       await providerEndpoints.locator("#runtime-openai_base_url").waitFor();
-      const executionResources = page
-        .locator("details")
-        .filter({ hasText: /Execution resources/ });
-      await executionResources.locator("summary").click();
-      await executionResources
-        .getByLabel("Default engine", { exact: true })
-        .waitFor();
+      await adminTabs
+        .getByRole("tab", { name: "Code analysis", exact: true })
+        .click();
+      await page.getByLabel("Default engine", { exact: true }).waitFor();
       assert.equal(
         await page.locator("#admin-panel").getByRole("alert").count(),
         0
@@ -1041,16 +1039,16 @@ test(
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.getByRole("button", { name: "Close admin panel" }).click();
       await page.evaluate(() =>
-        localStorage.setItem("vsda_workspace_tab", "connectivity")
+        localStorage.setItem("vsda_workspace_tab", "attachments")
       );
       await page.getByRole("button", { name: "Workspace" }).click();
       await page
         .locator("#right-panel")
-        .getByRole("heading", { name: "Run mode" })
+        .getByRole("tabpanel", { name: "Attachments", exact: true })
         .waitFor();
-      const policyAlert = page.getByRole("alert").filter({
-        hasText: "Source image preference could not be loaded",
-      });
+      const policyAlert = page
+        .getByRole("tabpanel", { name: "Attachments", exact: true })
+        .getByRole("alert");
       await policyAlert.waitFor();
       const unknownSwitch = page.getByRole("switch", {
         name: "Include source images (status unavailable)",
@@ -1071,7 +1069,7 @@ test(
       assert.equal(await hydratedSwitch.isEnabled(), true);
       assert.equal(await hydratedSwitch.getAttribute("aria-checked"), "true");
       await page.locator("#right-panel").screenshot({
-        path: join(EVIDENCE, "connectivity-source-policy-retry.png"),
+        path: join(EVIDENCE, "workspace-attachment-policy-retry.png"),
       });
 
       await page.goto(`${fixture.baseUrl}?threadId=thread-1`, {

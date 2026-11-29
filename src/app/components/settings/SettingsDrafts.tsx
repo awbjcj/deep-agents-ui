@@ -23,7 +23,7 @@ export function SettingsDrafts({
   const confirmLeave = useCallback(
     () =>
       drafts.current.size === 0 ||
-      window.confirm("Discard unsaved settings changes?"),
+      window.confirm("Leave these settings and discard your changes?"),
     []
   );
 

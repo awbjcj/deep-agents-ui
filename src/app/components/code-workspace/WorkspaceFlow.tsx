@@ -106,14 +106,16 @@ export function WorkspaceFlow({
     ? `${state.targets.length} pinned ${
         state.targets.length === 1 ? "revision" : "revisions"
       } · checkout required`
-    : "Add at least one revision to prepare source.";
+    : "Add a code version to prepare your workspace.";
   if (state.workspaceReady)
     summary = `Ready to analyze · ${state.targets.length} pinned revisions`;
   if (state.running) summary = "Work continues when you return to chat.";
   if (state.analysisExpired)
-    summary = "Checkout expired. Prepare the selected revisions again.";
+    summary =
+      "Your saved copy expired. Select Prepare workspace to load those versions again.";
   if (chatBusy)
-    summary = "Wait for the current chat turn before changing source.";
+    summary =
+      "Wait for the agent to finish this reply before changing the code selection.";
   return (
     <WorkspaceDialog>
       <div className="border-border bg-card @container/panel flex min-w-0 shrink-0 items-center justify-between border-b pr-2">
@@ -127,7 +129,7 @@ export function WorkspaceFlow({
           idPrefix={id}
           label="Repository workspace sections"
           activation="manual"
-          className="grid max-w-sm flex-1 grid-cols-2 px-2 [&>button]:min-w-0 [&>button]:flex-wrap [&>button]:px-2 [&>button]:whitespace-normal"
+          className="grid max-w-sm flex-1 grid-cols-2 px-2 [&>button]:min-w-0 [&>button]:flex-col [&>button]:px-1 @[360px]/panel:[&>button]:flex-row [&>button_[data-slot=panel-tab-label]]:whitespace-nowrap"
         />
         {state.prepareJob && (
           <Button
@@ -189,8 +191,8 @@ export function WorkspaceFlow({
                   role="status"
                   className="border-border bg-muted/30 text-muted-foreground rounded-lg border p-3 text-sm"
                 >
-                  Prepare source in Repositories before running an analysis.
-                  Your question stays here while you choose revisions.
+                  Open Repositories and prepare the code before you run an
+                  analysis. Your question stays here while you choose versions.
                 </p>
               )}
               <WorkspaceAnalysisForm
@@ -293,7 +295,7 @@ export function WorkspaceFlow({
                   ["queued", "running", "cancel_requested"].includes(
                     state.prepareJob.status
                   )
-                ? "Checkout in progress"
+                ? "Preparing code…"
                 : state.targets.length
                   ? `Prepare ${state.targets.length} ${
                       state.targets.length === 1 ? "revision" : "revisions"

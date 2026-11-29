@@ -70,7 +70,7 @@ interface AgentInfo {
 const AGENT_INFO: Record<string, AgentInfo> = {
   "VSDA Deep Agent": {
     description:
-      "The general-purpose assistant and the right default. It plans the work, hands each part to the specialist that owns that system, and combines what comes back into one answer. Anything that writes to another system waits for your approval first.",
+      "Start here for most questions. This agent asks the right specialists for help and brings their findings into one answer. Your chat’s approval mode controls when it asks you to review an action.",
     isSupervisor: true,
     useCases: [
       "Read a Jira ticket next to its Confluence design page and tell me where they disagree.",
@@ -81,7 +81,7 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   [TASK_AGENT_ID]: {
     description:
-      "A stricter take on the Deep Agent for jobs with a clear finish line. Before it starts, it writes your request down as a checklist of requirements. It attaches evidence to each item as it goes, and a grader checks the answer before the task counts as done. If something is missing, it tells you what is missing instead of papering over it.",
+      "Use this agent for a task you can check when it’s done. It turns your request into a checklist, gathers evidence for each item, and checks its answer. If something is missing, it tells you what’s missing.",
     isSupervisor: true,
     useCases: [
       "Build release notes from a list of tickets, link every one, and flag any without a fix version.",
@@ -89,18 +89,18 @@ const AGENT_INFO: Record<string, AgentInfo> = {
       "Start a Jenkins build, follow it to the end, and report the result you actually saw.",
       'Any multi-part request where you would rather hear "blocked" or "needs input" than get a confident guess.',
     ],
-    note: "Only for developers and administrators that an administrator has enrolled. Choose it explicitly: the Deep Agent never switches to it, and a conversation stays with the agent it started in. It runs within a fixed budget of model calls, tool calls and time, and finishes with a status: completed, needs input, blocked, budget exhausted or unverified.",
+    note: "An admin must grant access to a developer or admin account. Choose this agent before starting a chat. Each chat keeps the agent it started with. This agent has limits on time, model calls, and tool calls. It tells you whether the task is complete, needs input, is blocked, hit a limit, or couldn’t be checked.",
   },
   "VSDA Jira Agent": {
     description:
-      "Works with live Jira data: exact ticket keys, current status and comments, and JQL searches. When it writes a query for you, you see it before it runs.",
+      "Look up a Jira ticket by key, check its current status, or read its comments. The agent shows you any JQL search it writes before running it.",
     useCases: [
       "Summarize where CADM-1234 stands, what is blocking it and what changed this week.",
       'Turn "my open P1 bugs in the current sprint" into JQL and run it.',
       "Grade a VSDA triage ticket for completeness.",
-      "Draft a ticket from a Polarion requirement. Creating, editing, linking and transitioning tickets is limited to administrators and needs a review.",
+      "Draft a Jira ticket from a Polarion requirement. To create, edit, link, or move tickets to another status, you need access to the tool and an action review.",
     ],
-    note: 'For "find tickets like this one", use the Knowledge Base Agent instead.',
+    note: "To find similar tickets, use the Knowledge Base Agent.",
   },
   "VSDA Teams Agent": {
     description:
@@ -128,7 +128,7 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   "VSDA SharePoint Agent": {
     description:
-      "Searches the SharePoint and OneDrive files you already have access to. It can pull a file into the conversation so its contents can be read and quoted.",
+      "Find files you can already open in SharePoint or OneDrive. The agent can bring a file into the chat to read and quote it.",
     useCases: [
       "Find the latest version of a spec or slide deck by name or topic.",
       "Check who changed a file last, and when.",
@@ -138,7 +138,7 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   [KNOWLEDGE_BASE_ASSISTANT_ID]: {
     description:
-      "Searches the OpenSearch document library by meaning, explains its available indices and fields, and searches or reads pages in the shared LLM Wiki when configured.",
+      "Find documents about a topic even if they use different words. The agent can explain which search indexes and fields are available. It can also search or read the shared LLM Wiki when it’s set up.",
     useCases: [
       "Find past tickets or work items that look like a new problem.",
       "Pull together internal documents on a concept, filtered by source, type or date.",
@@ -150,12 +150,12 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   "VSDA Polarion Agent": {
     description:
-      "Works with live Polarion data: work items, LiveDocs, links and comments, plus test runs, verdicts and step results. You review its Lucene queries before they run.",
+      "Look up live Polarion work items, LiveDocs, links, and comments. You can also check test runs, verdicts, and step results. Review the agent’s Lucene search before it runs.",
     useCases: [
       "Summarize a work item with its links, comments and attachments.",
       "List the requirements or test cases in a project that match a condition.",
       "Check a test run's verdicts and step results.",
-      "Draft requirements or verification cases from source evidence. Changes in Polarion are limited to administrators and need a review.",
+      "Draft requirements or test cases using source evidence. To make a change in Polarion, you need access to the tool and an action review.",
     ],
   },
   "VSDA Confluence Agent": {
@@ -165,7 +165,7 @@ const AGENT_INFO: Record<string, AgentInfo> = {
       "Find the runbook for a service and summarize the steps.",
       "List the child pages under a space or parent page.",
       "Turn meeting notes or a set of tickets into a formatted wiki page.",
-      "Create or update a page, or attach a file, once an administrator approves it.",
+      "Create or update a page, or attach a file. Your account needs access to the tool, and the action needs approval.",
     ],
   },
   "VSDA Jenkins Agent": {
@@ -180,17 +180,17 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   "VSDA Log Analyzer Agent": {
     description:
-      "Finds Aspera recordings, plots signals from MAT logs, and checks recordings against scenario conditions.",
+      "Find recordings in Aspera. Ask the agent to plot signals from a MAT log or look for moments that match your rules.",
     useCases: [
       "Find MAT recordings under an Aspera Shares link.",
       "Extract or plot one or more signals over a selected window.",
       "Find recordings with intervals that match a set of thresholds.",
     ],
-    note: "Save your Aspera login in the token settings before retrieving recordings.",
+    note: "Save your Aspera login in Workspace → Tokens before asking for a recording.",
   },
   [CODE_ANALYZER_AGENT_ID]: {
     description:
-      "Answers questions about code in the configured source repositories. It pins each answer to an exact revision and cites files and lines. Analysis runs in an isolated worker that never builds the code or runs its scripts or tests.",
+      "Ask about code in a connected repository. The agent names the exact version it read and points to the files and lines it used. It reads the code in a separate worker, where builds, scripts, and tests stay off.",
     useCases: [
       "Explain how a code path works at a given revision, with file-and-line evidence.",
       "Compare two revisions and describe what changed in behavior.",
@@ -418,7 +418,7 @@ export function ConfigDialog({
             {loading && assistants.length === 0 ? (
               <div className="text-muted-foreground flex h-10 items-center gap-2 rounded-md border px-3 text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Loading assistants...
+                Loading agents…
               </div>
             ) : (
               <Select
@@ -426,7 +426,7 @@ export function ConfigDialog({
                 onValueChange={setAssistantId}
               >
                 <SelectTrigger id="assistantId">
-                  <SelectValue placeholder="Select an assistant" />
+                  <SelectValue placeholder="Choose an agent" />
                 </SelectTrigger>
                 <SelectContent>
                   {assistants.map((a) => (
@@ -475,9 +475,8 @@ export function ConfigDialog({
                   )}
                   {info.isSupervisor && (
                     <p className="bg-primary/5 text-muted-foreground rounded-md px-3 py-2 text-xs leading-relaxed">
-                      If the job only touches one system, pick that agent
-                      directly. It will be faster and stay on topic. Keep a
-                      supervisor for work that crosses systems or takes several
+                      Choose a specialist for a question about one system.
+                      Choose a supervisor for work that needs several systems or
                       steps.
                     </p>
                   )}

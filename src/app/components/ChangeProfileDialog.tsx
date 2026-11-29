@@ -156,7 +156,10 @@ export function ChangeProfileDialog({
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="username">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList
+            aria-label="Account settings sections"
+            className="grid h-auto w-full grid-cols-3 *:min-h-10"
+          >
             <TabsTrigger value="username">Username</TabsTrigger>
             <TabsTrigger value="password">Password</TabsTrigger>
             <TabsTrigger value="requests">Requests</TabsTrigger>

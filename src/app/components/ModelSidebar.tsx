@@ -1,7 +1,5 @@
 "use client";
 
-import { MeterFill } from "@/components/ui/meter-fill";
-
 import { SettingsContent, SettingsFooter } from "./settings/SettingsLayout";
 
 import {
@@ -24,7 +22,6 @@ import {
 import {
   Brain,
   CheckCircle,
-  Gauge,
   Leaf,
   Loader2,
   Save,
@@ -43,14 +40,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTokenUsage } from "@/app/hooks/useTokenUsage";
-import { RequestActions } from "@/app/components/account-requests/RequestActions";
-import {
-  formatUsageAmount,
-  splitUsageByEnforcement,
-  type UsageDimension,
-} from "@/lib/usage";
-import { UsageDimensionToggle } from "@/app/components/UsageDimensionToggle";
 import { RunLimitSettings } from "@/app/components/RunLimitSettings";
 import {
   AdaptiveThinkingControl,
@@ -157,91 +146,6 @@ function draftsEqual(a: DraftState, b: DraftState): boolean {
   );
 }
 
-function usageBarClass(pct: number, isUnlimited: boolean): string {
-  if (isUnlimited) return "bg-muted-foreground/50";
-  if (pct >= 100) return "bg-destructive";
-  if (pct >= 80) return "bg-(--color-warning)";
-  return "bg-(--color-success)";
-}
-
-type UsageMeterProps = {
-  label: string;
-  used: number;
-  limit: number;
-  pct: number;
-  isUnlimited: boolean;
-  ariaLabel: string;
-  dimension: UsageDimension;
-};
-
-/** One labelled usage meter for tokens, calls, or estimated model cost. */
-function UsageMeter({
-  label,
-  used,
-  limit,
-  pct,
-  isUnlimited,
-  ariaLabel,
-  dimension,
-}: UsageMeterProps) {
-  const clampedPct = Math.min(Math.max(pct, 0), 100);
-  const detail = isUnlimited
-    ? `${formatUsageAmount(used, dimension)} used · Unlimited`
-    : `${formatUsageAmount(used, dimension)} / ${formatUsageAmount(
-        limit,
-        dimension
-      )}`;
-  return (
-    <div className="settings-surface p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <Gauge className="h-4 w-4 shrink-0 text-(--color-primary)" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-foreground text-sm font-semibold">
-                {label}
-              </span>
-            </div>
-            <div className="text-muted-foreground truncate text-xs tabular-nums">
-              {detail}
-            </div>
-          </div>
-        </div>
-        <span className="text-foreground font-mono text-sm font-semibold tabular-nums">
-          {isUnlimited ? "∞" : `${Math.round(pct)}%`}
-        </span>
-      </div>
-      <div
-        role="meter"
-        aria-label={ariaLabel}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={isUnlimited ? undefined : Math.round(clampedPct)}
-        aria-valuetext={isUnlimited ? "Unlimited" : `${Math.round(pct)}% used`}
-        className="bg-muted/70 mt-2.5 h-1.5 overflow-hidden rounded-full"
-      >
-        <MeterFill
-          percent={isUnlimited ? 100 : pct}
-          className={usageBarClass(pct, isUnlimited)}
-        />
-      </div>
-      {!isUnlimited && pct >= 80 && (
-        <div className="mt-2 flex items-center justify-end text-xs">
-          <span
-            className={
-              pct >= 100
-                ? "text-destructive font-semibold"
-                : "font-semibold text-(--color-warning)"
-            }
-          >
-            {pct >= 100 ? "Limit reached" : "Approaching limit"}
-          </span>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export function ModelSidebar() {
   const [selection, setSelection] = useState<UserModelSelection | null>(null);
   const [allowed, setAllowed] = useState<ModelEntry[]>([]);
@@ -259,8 +163,6 @@ export function ModelSidebar() {
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failedDraftRef = useRef<DraftState | null>(null);
   const externalChangeSeqRef = useRef(0);
-  const usage = useTokenUsage();
-  const [usageView, setUsageView] = useState<UsageDimension>("tokens");
 
   useEffect(() => {
     let mounted = true;
@@ -371,7 +273,7 @@ export function ModelSidebar() {
             setSaved(false);
             savedTimerRef.current = null;
           }, 2000);
-          if (!silent) toast.success("Saved custom configuration");
+          if (!silent) toast.success("Custom model settings saved");
         })
         .catch((err) => {
           failedDraftRef.current = draft;
@@ -433,7 +335,7 @@ export function ModelSidebar() {
       })
       .catch((err) =>
         toast.error(
-          err instanceof Error ? err.message : "Failed to load preset"
+          err instanceof Error ? err.message : "Couldn’t load that preset"
         )
       )
       .finally(() => {
@@ -468,67 +370,16 @@ export function ModelSidebar() {
     draft?.effort ?? null
   );
 
-  const resetLabel =
-    usage?.display_reset && usage.display_reset !== "-"
-      ? `Resets in ${usage.display_reset}`
-      : "Starts on first use";
-
   return (
     <div className="absolute inset-0 flex flex-col">
       {/* Navigation and section context are supplied by WorkspacePanel. */}
       <ScrollArea className="h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
         <SettingsContent>
-          {usage && (
-            <section
-              className="space-y-2.5"
-              aria-labelledby="usage-section-heading"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span
-                    className="text-foreground text-sm font-semibold"
-                    id="usage-section-heading"
-                  >
-                    Usage
-                  </span>
-                  <span className="text-muted-foreground mt-0.5 block truncate text-xs">
-                    {resetLabel}
-                  </span>
-                </div>
-                <UsageDimensionToggle
-                  value={usageView}
-                  onChange={setUsageView}
-                />
-              </div>
-              {(() => {
-                const { primary } = splitUsageByEnforcement(usage, usageView);
-                const label =
-                  primary.dimension === "calls"
-                    ? "Weekly call budget"
-                    : primary.dimension === "cost"
-                      ? "Weekly cost budget"
-                      : "Weekly token budget";
-                return (
-                  <UsageMeter
-                    label={label}
-                    used={primary.used}
-                    limit={primary.limit}
-                    pct={primary.pct}
-                    isUnlimited={primary.isUnlimited}
-                    ariaLabel={`${label} usage`}
-                    dimension={primary.dimension}
-                  />
-                );
-              })()}
-              <RequestActions location="usage" />
-            </section>
-          )}
-
           {isLoading ? (
             <SettingsLoading />
           ) : loadFailed ? (
             <SettingsLoadError
-              message="Could not load your model settings. Retry before making changes."
+              message="Couldn’t load your model settings."
               onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
             />
           ) : !draft || allowed.length === 0 ? (
@@ -669,10 +520,10 @@ export function ModelSidebar() {
                 description={
                   thinkingRequired
                     ? currentModelEntry?.thinking_required
-                      ? "Always on for this model; choose effort to adjust depth"
-                      : "Required at this effort; choose a lower effort to turn it off"
+                      ? "This model always thinks before it answers. Use Effort to choose how much."
+                      : "This effort level requires thinking. Choose a lower level to turn thinking off."
                     : currentModelEntry?.supports_thinking
-                      ? "Let the model take longer on hard prompts"
+                      ? "Give the model more time to think about harder questions"
                       : "Not supported by this model"
                 }
                 onChange={(thinking) => updateDraft({ thinking })}
@@ -694,7 +545,7 @@ export function ModelSidebar() {
               {!currentModelEntry?.supports_task_budget &&
                 draft.task_budget != null && (
                   <div className="text-muted-foreground text-xs">
-                    Saved task budget is inactive on this connection.{" "}
+                    This connection can’t use your saved task budget.{" "}
                     <button
                       type="button"
                       className="underline"
@@ -718,10 +569,10 @@ export function ModelSidebar() {
             {isSaving
               ? "Saving model preferences…"
               : dirty
-                ? "Changes save automatically. Use Save to retry immediately."
+                ? "Model settings save automatically. Select Save to try again now."
                 : saved
                   ? "Model preferences saved."
-                  : "Model changes save automatically. Step limits use Save limit."}
+                  : "Model settings save automatically. Select Save limit to save a step limit."}
           </p>
           <Button
             onClick={() => handleSave()}
@@ -741,7 +592,7 @@ export function ModelSidebar() {
             ) : (
               <>
                 <Save className="mr-2 h-4 w-4" />
-                Save custom configuration
+                Save custom settings
               </>
             )}
           </Button>

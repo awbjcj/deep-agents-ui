@@ -178,8 +178,7 @@ export function TokenManagementSidebar({
               className="border-border space-y-3 rounded-lg border p-4 text-sm"
             >
               <p>
-                Could not load your token settings. Your saved credentials have
-                not changed.
+                Couldn’t load your token settings. Your saved tokens are safe.
               </p>
               <Button
                 variant="outline"
@@ -198,7 +197,7 @@ export function TokenManagementSidebar({
                 description={
                   missingCount > 0
                     ? `${missingCount} ${missingCount === 1 ? "service needs" : "services need"} a token`
-                    : "Manage the tokens you use to access connected services."
+                    : "Add a token to give the agent access to a service."
                 }
                 action={
                   <Button
@@ -211,7 +210,7 @@ export function TokenManagementSidebar({
                     disabled={dirty || isSaving}
                   >
                     <Wand2 aria-hidden="true" />
-                    Guided setup
+                    Help getting a token
                   </Button>
                 }
               >
@@ -277,8 +276,8 @@ export function TokenManagementSidebar({
             {isSaving
               ? "Saving tokens…"
               : dirty
-                ? "Unsaved token changes"
-                : "Only edited tokens are saved."}
+                ? "You have unsaved token changes."
+                : "Saving updates only the tokens you changed."}
           </p>
           <div className="flex items-center gap-2">
             {dirty && (

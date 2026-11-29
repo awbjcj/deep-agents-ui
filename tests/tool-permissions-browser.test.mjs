@@ -42,7 +42,7 @@ async function openWorkspaceTools(page) {
       })}`
     );
   }
-  await page.getByRole("heading", { name: "Account permissions" }).waitFor();
+  await page.getByRole("heading", { name: "Tools for your account" }).waitFor();
 }
 
 async function openAdminTools(page) {
@@ -74,7 +74,7 @@ async function assertWorkspaceTabsFullyVisible(page, context) {
   const rail = page.getByRole("tablist", { name: "Workspace sections" });
   const railBox = await rail.boundingBox();
   const tabs = rail.getByRole("tab");
-  assert.equal(await tabs.count(), 6, `${context}: all six tabs must render`);
+  assert.equal(await tabs.count(), 8, `${context}: all eight tabs must render`);
   const tabBoxes = [];
   for (let index = 0; index < (await tabs.count()); index++) {
     const tab = tabs.nth(index);
@@ -268,7 +268,7 @@ test(
                 await page
                   .getByText(
                     panel === "personal"
-                      ? "Your account-wide tool selection was saved."
+                      ? "Tool choices saved."
                       : "User tier tools saved."
                   )
                   .waitFor();
@@ -372,7 +372,7 @@ test(
                 .getByText(
                   panel === "admin"
                     ? "User tier tools saved."
-                    : "Your account-wide tool selection was saved."
+                    : "Tool choices saved."
                 )
                 .waitFor();
               const body =
@@ -570,7 +570,7 @@ test(
       );
       await page.getByRole("button", { name: "Save changes" }).click();
       await page
-        .getByText("Your account-wide tool selection was saved.")
+        .getByText("Tool choices saved.")
         .waitFor();
       await emailDetails.getByText("Active", { exact: true }).waitFor();
       assert.equal(
@@ -659,7 +659,7 @@ test(
       await page.getByRole("checkbox", { name: "Edit Jira ticket" }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
       await page
-        .getByText("Your account-wide tool selection was saved.")
+        .getByText("Tool choices saved.")
         .waitFor();
       assert.deepEqual(policy.userPutBodies.at(-1).body.selected_tool_ids, [
         "edit_jira_ticket",
@@ -707,7 +707,7 @@ test(
       await page.getByRole("checkbox", { name: "Send draft email" }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
       await page
-        .getByText("Your account-wide tool selection was saved.")
+        .getByText("Tool choices saved.")
         .waitFor();
 
       await page.getByRole("button", { name: "Close workspace panel" }).click();
@@ -752,7 +752,7 @@ test(
       await page.keyboard.press("Home");
       await page.keyboard.press("End");
       await page
-        .getByRole("heading", { name: "Account permissions" })
+        .getByRole("heading", { name: "Tools for your account" })
         .scrollIntoViewIfNeeded();
       const overflow = await page.evaluate(() => ({
         clientWidth: document.documentElement.clientWidth,
@@ -769,7 +769,7 @@ test(
       });
       await page.setViewportSize({ width: 1440, height: 1000 });
       const previousAccountHeading = await page
-        .getByRole("heading", { name: "Account permissions" })
+        .getByRole("heading", { name: "Tools for your account" })
         .elementHandle();
       assert(
         previousAccountHeading,
@@ -841,7 +841,7 @@ test(
       );
       await page.getByRole("button", { name: "Save changes" }).click();
       await page
-        .getByText("Your account-wide tool selection was saved.")
+        .getByText("Tool choices saved.")
         .waitFor();
       assert.deepEqual(
         policy.userPutBodies.slice(-2).map(({ account }) => account),
@@ -868,7 +868,7 @@ test(
         }
         await session.page.getByText(`${role} tier`).waitFor();
         await session.page
-          .getByRole("heading", { name: "Account permissions" })
+          .getByRole("heading", { name: "Tools for your account" })
           .waitFor();
         assert.deepEqual(session.pageErrors, []);
         assertOnlyExpectedHttpDiagnostics(

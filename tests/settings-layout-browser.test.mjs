@@ -6,7 +6,11 @@ import {
   authenticatedPage,
   staticServer,
 } from "./tool-permissions-browser-fixture.mjs";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  clippedSettingsTabs,
+  compileBrowserStyles,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 import { settingsReviewFixture } from "./settings-review-fixture.mjs";
 
 test(
@@ -122,10 +126,7 @@ test(
           .getByRole("button", { name: "Save credential", exact: true })
           .click();
         await page.evaluate(() => window.finishSave());
-        await page.waitForFunction(() =>
-          document.activeElement?.textContent?.includes("Review credential")
-        );
-        assert.equal(await summary.getAttribute("aria-expanded"), "false");
+        await summary.and(page.locator('[aria-expanded="false"]:focus')).waitFor();
       }
       assert.deepEqual(errors, []);
       if (process.env.SETTINGS_LAYOUT_EVIDENCE) {
@@ -538,7 +539,7 @@ test(
             .click();
           await workspace
             .getByRole("alert")
-            .filter({ hasText: "Could not load your token settings" })
+            .filter({ hasText: "Couldn’t load your token settings" })
             .waitFor();
           assert.equal(await workspace.locator("#graphToken").count(), 0);
           policy.failTokens = false;
@@ -560,7 +561,7 @@ test(
             .click();
           await workspace
             .getByRole("alert")
-            .filter({ hasText: "Could not load your model settings" })
+            .filter({ hasText: "Couldn’t load your model settings" })
             .waitFor();
           assert.equal(
             await workspace
@@ -642,11 +643,13 @@ test(
                   "Workspace sections",
                   [
                     "Models",
+                    "Usage",
                     "Tools",
                     "Skills",
                     "Tokens",
                     "Bots",
                     "Connections",
+                    "Attachments",
                   ],
                 ],
                 [
@@ -658,10 +661,12 @@ test(
                     "Models",
                     "Tools",
                     "Runtime",
+                    "Code analysis",
                     "Memories",
                     "Search",
                     "Sources",
                     "Newsletters",
+                    "RL Dataset",
                   ],
                 ],
               ]) {
@@ -673,6 +678,12 @@ test(
                   name: sectionLabel,
                   exact: true,
                 });
+                await navigation.waitFor();
+                await page.evaluate(() => document.fonts.ready);
+                assert.deepEqual(
+                  await navigation.getByRole("tab").allTextContents(),
+                  sections
+                );
                 for (const tab of await navigation.getByRole("tab").all()) {
                   const box = await tab.boundingBox();
                   assert.ok(
@@ -681,12 +692,48 @@ test(
                   );
                 }
                 for (const section of sections) {
-                  await navigation
-                    .getByRole("tab", { name: section, exact: true })
-                    .click();
+                  const tab = navigation.getByRole("tab", {
+                    name: section,
+                    exact: true,
+                  });
+                  await tab.click();
                   await panel
                     .getByRole("tabpanel", { name: section, exact: true })
                     .waitFor();
+                  assert.deepEqual(
+                    await clippedSettingsTabs(navigation),
+                    [],
+                    `${width} ${theme}: ${sectionLabel} labels fit with ${section} selected`
+                  );
+                  if (width === 320 && theme === "light") {
+                    if (section === "Usage") {
+                      await panel
+                        .getByRole("meter", {
+                          name: "Weekly token budget usage",
+                        })
+                        .waitFor();
+                      await panel
+                        .getByRole("button", { name: "Cost", exact: true })
+                        .click();
+                      await panel
+                        .getByRole("meter", {
+                          name: "Weekly cost budget usage",
+                        })
+                        .waitFor();
+                    }
+                    if (section === "Attachments") {
+                      const preference = panel.getByRole("switch", {
+                        name: "Include source images",
+                      });
+                      await preference.click();
+                      await page.waitForFunction(
+                        () =>
+                          document
+                            .querySelector("#source-image-attachments:enabled")
+                            ?.getAttribute("aria-checked") === "false"
+                      );
+                    }
+                  }
                   await capture(
                     page,
                     `${panelId}-${section.toLowerCase()}-${width}-${theme}`
@@ -706,6 +753,7 @@ test(
                   const active = navigation.getByRole("tab", {
                     selected: true,
                   });
+                  assert.deepEqual(await clippedSettingsTabs(navigation), []);
                   await active.focus();
                   await page.keyboard.press("ArrowDown");
                   assert.equal(

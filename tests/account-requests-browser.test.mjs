@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
@@ -7,7 +8,7 @@ test(
   { skip: process.env.ACCOUNT_REQUESTS_BROWSER_TEST !== "1", timeout: 60_000 },
   async () => {
     const { build } = await import("esbuild");
-    const root = new URL("../", import.meta.url).pathname;
+    const root = fileURLToPath(new URL("../", import.meta.url));
     const bundle = await build({
       absWorkingDir: root,
       stdin: {

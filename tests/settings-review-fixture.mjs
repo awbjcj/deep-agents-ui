@@ -38,6 +38,7 @@ export function settingsReviewFixture({
     graph_api_token_preview: "••••abcd",
     jira_api_token_preview: "••••efgh",
   };
+  let imageFetching = true;
   const tiers = Object.fromEntries(
     ["user", "developer", "admin"].map((tier) => [
       tier,
@@ -166,8 +167,14 @@ export function settingsReviewFixture({
         if (payload) connection = { ...connection, ...payload };
         return json(connection);
       }
-      if (path === "/api/user/image-fetching")
-        return json({ enabled: true, effective: true, sources });
+      if (path === "/api/user/image-fetching") {
+        imageFetching = payload?.enabled ?? imageFetching;
+        return json({
+          enabled: imageFetching,
+          effective: imageFetching,
+          sources,
+        });
+      }
       if (path === "/api/user/tokens") {
         if (fixture.failTokens)
           return json(
@@ -216,13 +223,11 @@ export function settingsReviewFixture({
           engines: [
             {
               id: "deep_agent",
-              label: "Deep Agent",
               ready: true,
               blockers: [],
             },
             {
               id: "copilot",
-              label: "Copilot",
               ready: false,
               blockers: ["not_configured"],
             },
@@ -236,6 +241,26 @@ export function settingsReviewFixture({
           updated_at: null,
           expires_at: null,
         });
+      if (path === "/api/admin/code-analysis/settings") return json({});
+      if (path === "/api/admin/code-analysis/engine-settings")
+        return json({ default_engine: "deep_agent" });
+      if (path === "/api/admin/rl-dataset/settings")
+        return json({ enabled: true, source: "default" });
+      if (path === "/api/admin/rl-dataset/stats")
+        return json({
+          total_sessions: 0,
+          total_ratings: 0,
+          star_histogram: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+          curation_counts: {},
+          target_type_counts: {},
+          top_tags: [],
+          graphs: {},
+          models: {},
+          compressed_bytes: 0,
+          uncompressed_bytes: 0,
+        });
+      if (path === "/api/admin/rl-dataset/sessions")
+        return json({ sessions: [], next_cursor: null });
       if (path.startsWith("/api/admin/tier-models/")) {
         const tier = path.split("/").at(-1);
         return json({ tier, models: tiers[tier] });

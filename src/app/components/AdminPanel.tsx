@@ -5,6 +5,7 @@ import { SettingsContent } from "./settings/SettingsLayout";
 import { useState, type ComponentType } from "react";
 import {
   Activity,
+  Code2,
   Database,
   GitBranch,
   Layers,
@@ -20,7 +21,6 @@ import { SettingsPanel } from "./settings/SettingsPanel";
 import { SettingsDrafts } from "./settings/SettingsDrafts";
 import { useSettingsLeaveGuard } from "./settings/useSettingsDrafts";
 import { useAuth } from "@/providers/AuthProvider";
-import { panelTabPanelProps } from "@/components/ui/panel-tabs-utils";
 
 import { PeopleSection } from "@/app/components/admin/PeopleSection";
 import { ScopesSection } from "@/app/components/admin/ScopesSection";
@@ -31,6 +31,7 @@ import { NewsletterSection } from "@/app/components/admin/NewsletterSection";
 import { SourcesSection } from "@/app/components/admin/SourcesSection";
 import { ToolPermissionsSection } from "@/app/components/admin/ToolPermissionsSection";
 import { RlDatasetSection } from "@/app/components/admin/RlDatasetSection";
+import { CodeAnalysisSettings } from "@/app/components/admin/CodeAnalysisSettings";
 
 type AdminTab =
   | "users"
@@ -38,6 +39,7 @@ type AdminTab =
   | "library"
   | "newsletters"
   | "runmode"
+  | "code-analysis"
   | "tiers"
   | "tools"
   | "scm"
@@ -53,57 +55,65 @@ const TABS: readonly {
     id: "users",
     label: "People",
     icon: Users,
-    description: "Manage accounts, access levels, and registration.",
+    description: "Manage accounts, assign roles, and decide who can sign up.",
   },
   {
     id: "tiers",
     label: "Models",
     icon: Sliders,
-    description: "Set model access and usage limits for each role.",
+    description: "Choose which models each role can use and set usage limits.",
   },
   {
     id: "tools",
     label: "Tools",
     icon: Wrench,
-    description: "Set which tools each role can use across the service.",
+    description: "Choose which tools each role can use.",
   },
   {
     id: "runmode",
     label: "Runtime",
     icon: Activity,
+    description: "Set how the app connects to model providers.",
+  },
+  {
+    id: "code-analysis",
+    label: "Code analysis",
+    icon: Code2,
     description:
-      "Configure shared routing, provider endpoints, and execution limits.",
+      "Choose analysis engines and set limits for jobs and model use.",
   },
   {
     id: "scopes",
     label: "Memories",
     icon: Layers,
-    description: "Manage shared memory scopes and their membership.",
+    description: "Choose who can access each shared memory group.",
   },
   {
     id: "library",
     label: "Search",
     icon: Search,
-    description: "Manage the document library, search indices, and embeddings.",
+    description:
+      "Manage library documents and how the app indexes them for search.",
   },
   {
     id: "scm",
     label: "Sources",
     icon: GitBranch,
-    description: "Manage source-control servers and attachment policies.",
+    description:
+      "Set up code servers and choose which attachments users can access.",
   },
   {
     id: "newsletters",
     label: "Newsletters",
     icon: Mail,
-    description: "Compose, review, and send updates to account holders.",
+    description: "Write and send email updates to users.",
   },
   {
     id: "rl-dataset",
     label: "RL Dataset",
     icon: Database,
     description:
-      "Review anonymized trajectories, curate ratings, and export JSONL.",
+      "Review anonymized chat runs and ratings, then export them as JSONL.",
   },
 ];
 
@@ -113,6 +123,7 @@ const SECTIONS: Record<AdminTab, ComponentType> = {
   library: SearchSection,
   newsletters: NewsletterSection,
   runmode: RuntimeSection,
+  "code-analysis": CodeAnalysisSettings,
   tiers: TiersSection,
   tools: ToolPermissionsSection,
   scm: SourcesSection,
@@ -164,11 +175,11 @@ function AdminPanelContent({
     >
       {/* Only the active section is mounted, so an unopened section never
           issues its requests. */}
-      <ScrollArea className="h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-        <SettingsContent
-          {...panelTabPanelProps("admin", active)}
-          className="focus-visible:outline-none"
-        >
+      <ScrollArea
+        key={active}
+        className="h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!"
+      >
+        <SettingsContent>
           <ActiveSection />
         </SettingsContent>
       </ScrollArea>

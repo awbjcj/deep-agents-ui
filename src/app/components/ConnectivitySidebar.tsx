@@ -14,58 +14,16 @@ import {
   ConnectivityLoadingState,
 } from "@/components/connectivity/ConnectivityLoadState";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Switch } from "@/components/ui/switch";
+import { CheckCircle, Clock, Loader2, RotateCcw, Save } from "lucide-react";
 import {
-  AlertCircle,
-  CheckCircle,
-  Clock,
-  Image as ImageIcon,
-  Loader2,
-  RotateCcw,
-  Save,
-} from "lucide-react";
-import {
-  apiGetImageFetching,
   apiGetUserConnectivity,
-  apiSetImageFetching,
   apiSetUserConnectivity,
   RunMode,
   UserConnectivityResponse,
 } from "@/lib/auth";
-import {
-  SOURCE_IMAGE_LABELS,
-  SOURCE_IMAGE_SOURCES,
-  type EffectiveSourceImagePolicy,
-  type SourceImagePolicyMap,
-} from "@/lib/source-images";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useConnectivity } from "@/providers/ConnectivityProvider";
-
-function sourcePolicyDescription(
-  policy: EffectiveSourceImagePolicy,
-  userEnabled: boolean
-): string {
-  const images = userEnabled && policy.effective_enabled;
-  const documents = policy.documents_enabled ?? false;
-  if (!images && !documents) {
-    return policy.enabled ? "Text only" : "Admin disabled";
-  }
-  const types = images
-    ? documents
-      ? "Images & documents"
-      : "Images"
-    : "Documents";
-  const scope =
-    policy.default_scope === "all"
-      ? "Embedded + attachments"
-      : policy.default_scope === "attachments"
-        ? "Attachments only"
-        : policy.allow_all
-          ? "Embedded · attachments on request"
-          : "Embedded only";
-  return `${types} · ${scope}`;
-}
 
 export function ConnectivitySidebar() {
   const { setRunModeLocal } = useConnectivity();
@@ -76,42 +34,9 @@ export function ConnectivitySidebar() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [imageFetching, setImageFetching] = useState(false);
-  const [isSavingImageFetching, setIsSavingImageFetching] = useState(false);
-  const [sourceImagePolicies, setSourceImagePolicies] =
-    useState<SourceImagePolicyMap | null>(null);
-  const [imageFetchingLoaded, setImageFetchingLoaded] = useState(false);
-  const [isLoadingImageFetching, setIsLoadingImageFetching] = useState(false);
-  const [imageFetchingError, setImageFetchingError] = useState<string | null>(
-    null
-  );
-  const imageFetchingRequestRef = useRef(0);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutosavedModeRef = useRef<RunMode | null>(null);
-
-  const loadImageFetching = useCallback(async () => {
-    const request = ++imageFetchingRequestRef.current;
-    setIsLoadingImageFetching(true);
-    setImageFetchingError(null);
-    try {
-      const status = await apiGetImageFetching();
-      if (imageFetchingRequestRef.current !== request) return;
-      setImageFetching(status.enabled ?? status.effective);
-      setSourceImagePolicies(status.sources);
-    } catch {
-      if (imageFetchingRequestRef.current !== request) return;
-      setSourceImagePolicies(null);
-      setImageFetchingError(
-        "Source image preference could not be loaded. Its status is unknown."
-      );
-    } finally {
-      if (imageFetchingRequestRef.current === request) {
-        setIsLoadingImageFetching(false);
-        setImageFetchingLoaded(true);
-      }
-    }
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -131,13 +56,10 @@ export function ConnectivitySidebar() {
         if (mounted) setIsLoading(false);
       });
 
-    void loadImageFetching();
-
     return () => {
       mounted = false;
-      imageFetchingRequestRef.current += 1;
     };
-  }, [loadImageFetching, setRunModeLocal, loadAttempt]);
+  }, [setRunModeLocal, loadAttempt]);
 
   useEffect(() => {
     return () => {
@@ -156,12 +78,6 @@ export function ConnectivitySidebar() {
     data !== null &&
     (pendingMode !== data.run_mode || proxyUrl !== data.proxy_url);
   useSettingsDraft(dirty || isSaving);
-  const imageFetchingDisabledByAdmin =
-    sourceImagePolicies !== null &&
-    SOURCE_IMAGE_SOURCES.every(
-      (source) => !sourceImagePolicies[source]?.enabled
-    );
-
   const applyUpdate = useCallback(
     async (
       payload: { run_mode?: RunMode | null; proxy_url?: string | null },
@@ -188,7 +104,7 @@ export function ConnectivitySidebar() {
         setRunModeLocal(updated.run_mode);
         setSaved(true);
         if (!silent) {
-          toast.success("Connectivity saved");
+          toast.success("Connection settings saved");
         }
         if (savedTimerRef.current !== null) {
           clearTimeout(savedTimerRef.current);
@@ -278,29 +194,11 @@ export function ConnectivitySidebar() {
       // Clear the autosave guard so re-selecting the just-reset mode still
       // triggers an autosave (the guard only exists to stop failed-save loops).
       lastAutosavedModeRef.current = updated.run_mode;
-      toast.success("Reset to system defaults");
+      toast.success("System defaults restored");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to reset");
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const handleImageFetchingChange = async (checked: boolean) => {
-    const previous = imageFetching;
-    const previousPolicies = sourceImagePolicies;
-    setImageFetching(checked);
-    setIsSavingImageFetching(true);
-    try {
-      const status = await apiSetImageFetching(checked);
-      setImageFetching(status.enabled === true);
-      setSourceImagePolicies(status.sources);
-    } catch {
-      setImageFetching(previous);
-      setSourceImagePolicies(previousPolicies);
-      toast.error("Failed to update source image attachments");
-    } finally {
-      setIsSavingImageFetching(false);
     }
   };
 
@@ -310,12 +208,12 @@ export function ConnectivitySidebar() {
           only owns its content. Keeping the close button out avoids a
           double X next to the parent's. */}
       <ScrollArea className="h-0 flex-1">
-        <SettingsContent>
+        <SettingsContent className="@max-[22.5rem]/panel:space-y-3">
           {isLoading ? (
             <ConnectivityLoadingState />
           ) : !data ? (
             <ConnectivityLoadError
-              message="Connectivity settings could not be loaded."
+              message="Couldn’t load your connection settings."
               onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
             />
           ) : (
@@ -327,6 +225,9 @@ export function ConnectivitySidebar() {
                   value={pendingMode}
                   onValueChange={selectMode}
                 />
+                <p className="text-muted-foreground text-xs">
+                  Your connection mode saves automatically.
+                </p>
 
                 {data && (
                   <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
@@ -339,7 +240,7 @@ export function ConnectivitySidebar() {
                     </span>
                     {data.run_mode_source === "user" && (
                       <span className="text-(--color-primary)">
-                        &middot; Your override active
+                        &middot; Using your setting
                       </span>
                     )}
                   </div>
@@ -363,137 +264,19 @@ export function ConnectivitySidebar() {
                     spellCheck={false}
                     value={proxyUrl}
                     onChange={(e) => setProxyUrl(e.target.value)}
-                    placeholder="System proxy when blank"
+                    placeholder="Leave blank to use the system proxy"
+                    aria-describedby="user-proxy-url-hint"
                     className={cn(
                       "h-10 rounded-md font-mono text-lg sm:text-xs",
                       proxyUrl ? "border-(--color-primary)/40" : ""
                     )}
                   />
-                </div>
-              )}
-
-              {imageFetchingLoaded && (
-                <div className="border-border/40 space-y-3 border-t pt-4">
-                  <div className="settings-surface overflow-hidden">
-                    <div className="flex items-start gap-3 p-3.5">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-(--color-primary)/10 text-(--color-primary)">
-                        <ImageIcon
-                          className="h-4 w-4"
-                          aria-hidden="true"
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <label
-                          htmlFor="source-image-attachments"
-                          className="text-foreground text-sm font-semibold"
-                        >
-                          Include source images
-                        </label>
-                        <p
-                          id="source-image-attachments-description"
-                          className="text-muted-foreground text-xs leading-relaxed"
-                        >
-                          {imageFetchingError
-                            ? "Status unavailable. Retry before changing this preference."
-                            : isLoadingImageFetching
-                              ? "Checking your source image preference…"
-                              : imageFetchingDisabledByAdmin
-                                ? "Unavailable because no connected source is enabled for your tier."
-                                : "Controls images from connected sources. Chat uploads and document access use separate settings."}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                        {isSavingImageFetching && (
-                          <Loader2
-                            className="text-muted-foreground h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <Switch
-                          id="source-image-attachments"
-                          checked={imageFetching}
-                          onCheckedChange={handleImageFetchingChange}
-                          disabled={
-                            imageFetchingError !== null ||
-                            isLoadingImageFetching ||
-                            isSavingImageFetching ||
-                            imageFetchingDisabledByAdmin
-                          }
-                          aria-label={
-                            imageFetchingError
-                              ? "Include source images (status unavailable)"
-                              : "Include source images"
-                          }
-                          aria-describedby="source-image-attachments-description"
-                        />
-                      </div>
-                    </div>
-                    {sourceImagePolicies && (
-                      <div className="border-border/60 bg-muted/20 border-t px-3.5 py-2.5">
-                        <p className="text-muted-foreground mb-2 text-xs font-semibold tracking-[0.14em] uppercase">
-                          Effective access
-                        </p>
-                        <div className="divide-border/50 divide-y">
-                          {SOURCE_IMAGE_SOURCES.map((source) => {
-                            const policy = sourceImagePolicies[source];
-                            if (!policy) return null;
-                            return (
-                              <div
-                                key={source}
-                                className="flex min-w-0 items-center gap-2 py-1.5 first:pt-0 last:pb-0"
-                              >
-                                <span
-                                  className={cn(
-                                    "ring-background h-1.5 w-1.5 shrink-0 rounded-full ring-2",
-                                    policy.effective_enabled ||
-                                      policy.documents_enabled
-                                      ? "bg-(--color-primary)"
-                                      : "bg-muted-foreground/35"
-                                  )}
-                                  aria-hidden="true"
-                                />
-                                <span className="text-foreground min-w-0 flex-1 text-xs font-semibold">
-                                  {SOURCE_IMAGE_LABELS[source]}
-                                </span>
-                                <span className="text-muted-foreground max-w-[58%] text-right text-xs leading-relaxed">
-                                  {sourcePolicyDescription(
-                                    policy,
-                                    imageFetching
-                                  )}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    {imageFetchingError && (
-                      <div
-                        role="alert"
-                        className="border-destructive/25 bg-destructive/5 flex items-start gap-2 border-t px-3.5 py-3"
-                      >
-                        <AlertCircle
-                          className="text-destructive mt-0.5 h-3.5 w-3.5 shrink-0"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-destructive text-xs leading-relaxed">
-                            {imageFetchingError}
-                          </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={loadImageFetching}
-                            className="mt-2 h-10 px-3 text-xs"
-                            disabled={isLoadingImageFetching}
-                          >
-                            {isLoadingImageFetching ? "Retrying…" : "Retry"}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <p
+                    id="user-proxy-url-hint"
+                    className="text-muted-foreground text-xs"
+                  >
+                    Select Save connection to save the address.
+                  </p>
                 </div>
               )}
             </>
@@ -503,12 +286,6 @@ export function ConnectivitySidebar() {
       {!isLoading && data && (
         <SettingsFooter>
           <div className="grid grid-cols-2 gap-2">
-            <p
-              role="status"
-              className="text-muted-foreground col-span-2 m-0 text-xs leading-relaxed"
-            >
-              Connection mode saves automatically. Save proxy URL changes below.
-            </p>
             <Button
               type="button"
               onClick={handleSave}
@@ -534,7 +311,7 @@ export function ConnectivitySidebar() {
               ) : (
                 <>
                   <Save className="h-4 w-4" />
-                  Save connectivity
+                  Save connection
                 </>
               )}
             </Button>
@@ -547,7 +324,7 @@ export function ConnectivitySidebar() {
               className="text-muted-foreground hover:text-foreground min-h-touch h-auto min-w-0 whitespace-normal"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset defaults
+              Restore defaults
             </Button>
           </div>
         </SettingsFooter>

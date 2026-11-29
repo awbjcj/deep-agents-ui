@@ -40,7 +40,8 @@ export function WorkspaceSources({
           Add source revisions
         </h3>
         <p className="text-muted-foreground mt-2 mb-5 text-sm leading-relaxed">
-          Browse a repository or enter its name, then choose a revision to add.
+          Find a repository or type its name. Then choose the version you want
+          to read.
         </p>
         <div className="mt-5">
           {state.serverLoading ? (
@@ -77,10 +78,9 @@ export function WorkspaceSources({
             </div>
           ) : !state.servers.length ? (
             <div className="border-border space-y-2 rounded-lg border border-dashed p-4 text-sm">
-              <p className="font-medium">No source servers available</p>
+              <p className="font-medium">No code servers available</p>
               <p className="text-muted-foreground">
-                Ask an administrator to enable a source server, then refresh
-                this list.
+                Ask an admin to turn on a code server, then refresh this list.
               </p>
               <Button
                 type="button"
