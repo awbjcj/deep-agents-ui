@@ -20,7 +20,10 @@ test(
           window.refreshRequest = (id) => mutate(["admin-account-request", "admin", id]);
           import { createRoot } from "react-dom/client";
           import { AuthProvider } from "./src/providers/AuthProvider";
+          import { NotificationsProvider, useNotifications } from "./src/providers/NotificationsProvider";
           import { ChangeProfileDialog } from "./src/app/components/ChangeProfileDialog";
+          import { NotificationBanner } from "./src/app/components/NotificationBanner";
+          import { ModelQuickPicker } from "./src/app/components/composer/ModelQuickPicker";
           import { AdminRequestInbox } from "./src/app/components/account-requests/AdminRequestInbox";
           import { UsersSection } from "./src/app/components/admin/UsersSection";
           function AdminPeople() {
@@ -33,10 +36,29 @@ test(
               <UsersSection revision={revision} />
             </>;
           }
+          function Account() {
+            const { pendingAccountRequestFocus, requestAccountRequestsFocus } = useNotifications();
+            const [open, setOpen] = React.useState(!location.search.includes("notice="));
+            return <>
+              <NotificationBanner />
+              <ChangeProfileDialog
+                open={open || !!pendingAccountRequestFocus}
+                focusRequestId={pendingAccountRequestFocus ?? undefined}
+                onRequestFocusConsumed={() => {
+                  setOpen(true);
+                  requestAccountRequestsFocus(null);
+                }}
+                onOpenChange={(value) => {
+                  setOpen(value);
+                  if (!value) requestAccountRequestsFocus(null);
+                }}
+              />
+            </>;
+          }
           createRoot(document.getElementById("root")).render(
-            <AuthProvider><main className="@container/panel space-y-4 p-4">
-              {location.pathname === "/admin-view" ? <AdminPeople /> : <ChangeProfileDialog open onOpenChange={() => {}} />}
-            </main></AuthProvider>
+            <AuthProvider><NotificationsProvider><main className="@container/panel space-y-4 p-4">
+              {location.pathname === "/admin-view" ? <AdminPeople /> : location.search.includes("model=") ? <ModelQuickPicker accountId="user" /> : <Account />}
+            </main></NotificationsProvider></AuthProvider>
           );
         `,
       },
@@ -55,9 +77,15 @@ test(
     const username = "long.account.name.".repeat(5);
     const accounts = [
       { username: "admin", user_id: "admin", role: "admin" },
-      { username, user_id: "other", role: "user" },
+      { username, user_id: "other", role: "user", active_grant_count: 1 },
     ];
-    async function open(role, width, dark = false) {
+    const hits = [];
+    let notifications = [];
+    let email = "old@aptiv.com";
+    let pendingEmail = null;
+    let activeGrant = true;
+    let exportAttempts = 0;
+    async function open(role, width, dark = false, search = "") {
       const page = await browser.newPage({
         viewport: { width, height: 800 },
         reducedMotion: width < 400 ? "reduce" : "no-preference",
@@ -86,13 +114,123 @@ test(
             body: `<!doctype html><html class="${dark ? "dark" : ""}"><body><div id="root"></div></body></html>`,
           });
         }
+        hits.push({
+          path,
+          method: req.method(),
+          query: new URL(req.url()).searchParams,
+        });
         if (path.endsWith("/profile")) {
           return route.fulfill({
-            json: { role, username: role, user_id: role },
+            json: {
+              role,
+              username: role,
+              user_id: role,
+              email,
+              email_verified_at: date,
+              email_change_available: true,
+              pending_email_change: pendingEmail,
+            },
+          });
+        }
+        if (path === "/api/user/allowed-models") {
+          return route.fulfill({
+            json: {
+              models: [
+                {
+                  provider: "openai",
+                  model: "gpt-5-mini",
+                  supports_effort: false,
+                  efforts: [],
+                  supports_thinking: false,
+                  thinking_required: false,
+                  source: "grant",
+                  expires_at: date,
+                },
+              ],
+            },
+          });
+        }
+        if (path === "/api/user/model") {
+          return route.fulfill({
+            json: {
+              effective: {
+                provider: "openai",
+                model: "gpt-5-mini",
+                effort: null,
+                thinking: null,
+                max_tokens: 16384,
+              },
+            },
+          });
+        }
+        if (path === "/api/user/notifications")
+          return route.fulfill({ json: notifications });
+        if (path.endsWith("/acknowledge")) {
+          notifications = notifications.filter(
+            (notice) => notice.id !== Number(path.split("/").at(-2))
+          );
+          return route.fulfill({ status: 204 });
+        }
+        if (path === "/api/user/email-change/init") {
+          const body = req.postDataJSON();
+          assert.deepEqual(body, {
+            new_email: "new@aptiv.com",
+            current_password: "correct password",
+          });
+          pendingEmail = { email: body.new_email, expires_at: date };
+          return route.fulfill({ json: pendingEmail });
+        }
+        if (path === "/api/user/email-change/verify") {
+          assert.deepEqual(req.postDataJSON(), { verification_code: "123456" });
+          email = pendingEmail.email;
+          pendingEmail = null;
+          return route.fulfill({ json: { email, email_verified_at: date } });
+        }
+        if (path === "/api/user/data-export") {
+          assert.deepEqual(req.postDataJSON(), {
+            current_password: "correct password",
+            include_conversations: false,
+          });
+          if (exportAttempts++ === 0)
+            return route.fulfill({
+              status: 429,
+              json: { detail: { message: "Try your export again later." } },
+            });
+          return route.fulfill({
+            headers: {
+              "Content-Type": "application/zip",
+              "Content-Disposition":
+                'attachment; filename="vsda-account-export-2026-11-23.zip"',
+            },
+            body: Buffer.from([0x50, 0x4b, 0x05, 0x06, ...Array(18).fill(0)]),
           });
         }
         if (path === "/api/admin/users") {
           return route.fulfill({ json: { users: accounts } });
+        }
+        if (path === "/api/admin/users/other/grants")
+          return route.fulfill({
+            json: {
+              models: activeGrant
+                ? [
+                    {
+                      provider: "openai",
+                      model: "test/model",
+                      expires_at: date,
+                    },
+                  ]
+                : [],
+              tools: [],
+            },
+          });
+        if (path === "/api/admin/users/other/model-grants") {
+          assert.equal(
+            new URL(req.url()).searchParams.get("model"),
+            "test/model"
+          );
+          activeGrant = false;
+          accounts[1].active_grant_count = 0;
+          return route.fulfill({ status: 204 });
         }
         if (path === "/api/admin/users/other/role") {
           accounts[1].role = req.postDataJSON().role;
@@ -132,8 +270,85 @@ test(
                   available: true,
                   pending_request_id: null,
                 },
+                {
+                  type: "call_limit_increase",
+                  available: true,
+                  current_limit: 25,
+                },
+                {
+                  type: "cost_limit_increase",
+                  available: true,
+                  current_limit: 10_000_000,
+                },
+                {
+                  type: "scope_access",
+                  available: true,
+                  has_requestable_targets: true,
+                },
+                {
+                  type: "model_access",
+                  available: true,
+                  has_requestable_targets: true,
+                },
+                {
+                  type: "tool_access",
+                  available: true,
+                  has_requestable_targets: true,
+                },
+                {
+                  type: "usage_discrepancy_report",
+                  available: true,
+                  pending_count: 0,
+                  pending_cap: 5,
+                },
+                {
+                  type: "missing_data_source_report",
+                  available: true,
+                  pending_count: 0,
+                  pending_cap: 5,
+                },
               ],
             },
+          });
+        }
+        if (path.endsWith("/account-request-targets")) {
+          const type = new URL(req.url()).searchParams.get("type");
+          if (type === "model_access")
+            return route.fulfill({
+              json: {
+                type,
+                targets: [
+                  {
+                    provider: "openai",
+                    model: "test/another",
+                    display_name: "Another model",
+                    pending_request_id: null,
+                  },
+                ],
+              },
+            });
+          return route.fulfill({
+            json: {
+              type,
+              targets: [
+                {
+                  scope_type: "team",
+                  scope_id: "integration",
+                  display_name: "Integration Team",
+                  current_access: "none",
+                  pending_request_id: null,
+                },
+              ],
+            },
+          });
+        }
+        if (path.endsWith("/summary")) {
+          const pending = rows.filter((row) => row.status === "pending");
+          const by_type = {};
+          for (const row of pending)
+            by_type[row.type] = (by_type[row.type] ?? 0) + 1;
+          return route.fulfill({
+            json: { pending_count: pending.length, by_type },
           });
         }
         const id = path.split("/").at(-1);
@@ -147,7 +362,23 @@ test(
               type: payload.type,
               status: "pending",
               reason: payload.reason,
-              requested_limit: null,
+              requested_limit: payload.requested_limit ?? null,
+              details:
+                payload.type === "scope_access"
+                  ? {
+                      type: payload.type,
+                      scope_type: payload.scope_type,
+                      scope_id: payload.scope_id,
+                      scope_display_name: "Integration Team",
+                      requested_access: payload.requested_access,
+                    }
+                  : payload.type === "missing_data_source_report"
+                    ? {
+                        type: payload.type,
+                        source_system: payload.source_system,
+                        source_identifier: payload.source_identifier,
+                      }
+                    : null,
               created_at: date,
               updated_at: date,
               decided_at: null,
@@ -163,6 +394,11 @@ test(
           }
           row.status =
             payload.action === "withdraw" ? "withdrawn" : "fulfilled";
+          if (payload.action === "resolve")
+            row.result = {
+              type: row.type,
+              resolution_note: payload.resolution_note,
+            };
           return route.fulfill({ json: row });
         }
         if (row) {
@@ -173,6 +409,17 @@ test(
                   review_version: row.review_version ?? "review-1",
                   review: {
                     developer_capabilities: ["Access repository analysis"],
+                    scope_access:
+                      row.type === "scope_access"
+                        ? {
+                            scope_type: "team",
+                            scope_id: "integration",
+                            display_name: "Integration Team",
+                            current_access: "none",
+                            explicit_access: null,
+                            default_access: "closed",
+                          }
+                        : null,
                   },
                 }
               : row,
@@ -198,7 +445,7 @@ test(
         });
       });
       await page.goto(
-        `${origin}/${role === "admin" ? "admin-view" : "account-view"}`
+        `${origin}/${role === "admin" ? "admin-view" : "account-view"}${search}`
       );
       await page.addStyleTag({ content: css });
       await page.addScriptTag({
@@ -211,15 +458,25 @@ test(
       const user = await open("user", 320);
       await user.getByRole("tab", { name: "Requests" }).click();
       const requestsPanel = user.getByRole("tabpanel", { name: "Requests" });
+      const newRequest = requestsPanel.getByRole("button", {
+        name: "New request",
+      });
+      await newRequest.focus();
+      await user.keyboard.press("Enter");
+      const hub = user.getByRole("dialog", { name: "New request" });
       for (const name of [
         "Request account deletion",
         "Request a usage reset",
         "Request a higher token limit",
-        "My requests",
+        "Report incorrect usage",
+        "Report a missing data source",
       ]) {
-        await requestsPanel.getByRole("button", { name }).waitFor();
+        await hub.getByRole("button", { name }).waitFor();
       }
-      const action = requestsPanel.getByRole("button", {
+      assert.ok(
+        !hits.some(({ path }) => path.endsWith("/account-request-targets"))
+      );
+      const action = hub.getByRole("button", {
         name: "Request developer access",
       });
       await action.focus();
@@ -236,7 +493,8 @@ test(
       await user
         .getByRole("dialog", { name: "My requests" })
         .waitFor({ state: "hidden" });
-      await action.and(user.locator(":focus")).waitFor();
+      await newRequest.and(user.locator(":focus")).waitFor();
+      await newRequest.click();
       await action.click();
       await user.getByLabel("Reason", { exact: true }).fill("Review firmware");
       await user.getByRole("button", { name: "Submit request" }).click();
@@ -360,6 +618,253 @@ test(
           .isDisabled(),
         true
       );
+      await reviewer.close();
+
+      const mobile = await open("user", 375, true);
+      await mobile.getByRole("tab", { name: "Requests" }).click();
+      await mobile.getByRole("button", { name: "New request" }).click();
+      if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
+        await mobile.screenshot({
+          animations: "disabled",
+          path:
+            process.env.ACCOUNT_REQUESTS_SCREENSHOTS +
+            "/request-hub-narrow.png",
+        });
+      }
+      await mobile
+        .getByRole("button", { name: "Request knowledge scope access" })
+        .click();
+      await mobile.getByRole("combobox", { name: "Knowledge scope" }).click();
+      await mobile.getByRole("option", { name: /Integration Team/ }).click();
+      await mobile.getByRole("combobox", { name: "Requested access" }).click();
+      await mobile.getByRole("option", { name: "Write" }).click();
+      await mobile
+        .getByLabel("Reason", { exact: true })
+        .fill("Maintain team records");
+      await mobile.getByRole("button", { name: "Submit request" }).click();
+      await mobile
+        .getByText("Integration Team · write access requested")
+        .waitFor();
+      assert.deepEqual(requests.at(-1).payload, {
+        type: "scope_access",
+        scope_type: "team",
+        scope_id: "integration",
+        requested_access: "write",
+        reason: "Maintain team records",
+      });
+      await mobile.keyboard.press("Escape");
+      await mobile.getByRole("button", { name: "New request" }).click();
+      await mobile
+        .getByRole("button", { name: "Request a higher cost limit" })
+        .click();
+      await mobile
+        .getByLabel("Requested weekly model cost limit (USD)")
+        .fill("12.000025");
+      await mobile
+        .getByLabel("Reason", { exact: true })
+        .fill("Run source analysis this week");
+      await mobile.getByRole("button", { name: "Submit request" }).click();
+      await mobile.getByText("Request sent to the admins.").waitFor();
+      assert.equal(requests.at(-1).payload.requested_limit, 12_000_025);
+      await mobile.keyboard.press("Escape");
+      await mobile.getByRole("button", { name: "New request" }).click();
+      await mobile
+        .getByRole("button", { name: "Report a missing data source" })
+        .click();
+      await mobile.getByRole("combobox", { name: "Source system" }).click();
+      await mobile.getByRole("option", { name: "Jira" }).click();
+      await mobile.getByLabel("Source identifier").fill("PROJECT-123");
+      await mobile
+        .getByLabel("Reason", { exact: true })
+        .fill("The issue is absent from search results");
+      await mobile.getByRole("button", { name: "Submit report" }).click();
+      await mobile.getByText("Jira · PROJECT-123").waitFor();
+      const reportId = rows[0].id;
+      await mobile.keyboard.press("Escape");
+      await mobile.getByRole("tab", { name: "Privacy" }).click();
+      await mobile.getByText("Verified", { exact: true }).waitFor();
+      if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
+        await mobile.screenshot({
+          animations: "disabled",
+          path:
+            process.env.ACCOUNT_REQUESTS_SCREENSHOTS +
+            "/account-privacy-narrow.png",
+        });
+      }
+      await mobile.getByRole("button", { name: "Change email" }).click();
+      await mobile.getByLabel("New email address").fill("new@aptiv.com");
+      await mobile.getByLabel("Current password").fill("correct password");
+      await mobile
+        .getByRole("button", { name: "Send verification code" })
+        .click();
+      await mobile
+        .getByLabel("Verification code")
+        .and(mobile.locator(":focus"))
+        .waitFor();
+      await mobile.getByRole("button", { name: "Finish later" }).click();
+      await mobile.getByRole("button", { name: "Resume verification" }).click();
+      await mobile.getByLabel("Verification code").fill("123456");
+      await mobile.getByRole("button", { name: "Verify email" }).click();
+      await mobile.getByText("Email verified and updated.").waitFor();
+      await mobile.getByText("new@aptiv.com", { exact: true }).waitFor();
+      await mobile.getByRole("button", { name: "Export my data" }).click();
+      await mobile
+        .getByRole("checkbox", { name: "Include conversation history" })
+        .uncheck();
+      await mobile.getByLabel("Current password").fill("correct password");
+      await mobile.getByRole("button", { name: "Download ZIP" }).click();
+      await mobile
+        .getByRole("alert")
+        .filter({ hasText: "Try your export again later." })
+        .waitFor();
+      const download = mobile.waitForEvent("download");
+      await mobile.getByRole("button", { name: "Download ZIP" }).click();
+      assert.equal(
+        (await download).suggestedFilename(),
+        "vsda-account-export-2026-11-23.zip"
+      );
+      await mobile
+        .getByRole("button", { name: "Export my data" })
+        .and(mobile.locator(":focus"))
+        .waitFor();
+      assert.equal(
+        await mobile.evaluate(() => document.documentElement.scrollWidth),
+        375
+      );
+
+      const triage = await open("admin", 1440);
+      await triage.getByText(/^\d+ pending$/).waitFor();
+      await triage
+        .getByRole("button", {
+          name: "Review Missing data source report for user",
+        })
+        .click();
+      await triage
+        .getByLabel("Resolution note shown to the requester")
+        .fill("The issue has been indexed.");
+      await triage.getByRole("button", { name: "Resolve report" }).click();
+      await triage.getByText("Report resolved.").waitFor();
+      assert.deepEqual(requests.at(-1).payload, {
+        action: "resolve",
+        resolution_note: "The issue has been indexed.",
+        review_version: "review-1",
+      });
+      await triage
+        .getByRole("button", { name: "Review Knowledge scope access for user" })
+        .click();
+      await triage.getByRole("combobox", { name: "Approved access" }).click();
+      await triage.getByRole("option", { name: "Read" }).click();
+      await triage.getByRole("button", { name: "Approve and apply" }).click();
+      await triage.getByText("Request completed.").waitFor();
+      assert.deepEqual(requests.at(-1).payload, {
+        action: "approve",
+        review_version: "review-1",
+        approved_access: "read",
+      });
+      assert.ok(!hits.some(({ path }) => path.endsWith("/grants")));
+      await triage
+        .locator("summary")
+        .filter({ hasText: "Accounts" })
+        .first()
+        .click();
+      await triage.getByRole("button", { name: "Manage grants" }).click();
+      await triage.getByRole("button", { name: /Revoke / }).click();
+      await triage.getByText("This account has no active grants.").waitFor();
+      assert.ok(
+        !hits.some(({ path }) => path === "/api/admin/users/admin/grants")
+      );
+
+      notifications = [
+        {
+          id: 1,
+          code: "account_request_outcome:" + reportId,
+          severity: "info",
+          title: "Report resolved",
+          message: "Your missing data source report was resolved.",
+          action_label: "View request",
+          action_target: "account_requests",
+          action_params: { request_id: reportId },
+        },
+        {
+          id: 2,
+          code: "account_request_outcome:other",
+          severity: "warning",
+          title: "Request declined",
+          message: "Your request was declined.",
+          action_label: "View request",
+          action_target: "account_requests",
+          action_params: { request_id: "other" },
+        },
+      ];
+      const notices = await open("user", 1200, false, "?notice=1");
+      await notices
+        .getByRole("button", { name: "Dismiss notification" })
+        .last()
+        .click();
+      await notices
+        .getByText("Request declined", { exact: true })
+        .waitFor({ state: "hidden" });
+      await notices.getByRole("button", { name: "View request" }).click();
+      const history = notices.getByRole("dialog", { name: "My requests" });
+      await history.getByText("The issue has been indexed.").waitFor();
+      await history
+        .locator("[aria-current=true]")
+        .and(notices.locator(":focus"))
+        .waitFor();
+      assert.equal(notifications.length, 0);
+      assert.ok(!hits.some(({ path }) => path.endsWith("/snooze")));
+      await notices.keyboard.press("Escape");
+      await notices.getByRole("button", { name: "New request" }).click();
+      await notices
+        .getByRole("button", { name: "Report a missing data source" })
+        .waitFor();
+      if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
+        await notices.screenshot({
+          animations: "disabled",
+          path:
+            process.env.ACCOUNT_REQUESTS_SCREENSHOTS +
+            "/request-hub-desktop.png",
+        });
+      }
+      await notices.keyboard.press("Escape");
+      await notices.getByRole("tab", { name: "Privacy" }).click();
+      await notices.getByText("new@aptiv.com", { exact: true }).waitFor();
+      if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
+        await notices.screenshot({
+          animations: "disabled",
+          path:
+            process.env.ACCOUNT_REQUESTS_SCREENSHOTS +
+            "/account-privacy-desktop.png",
+        });
+      }
+      const composer = await open("user", 375, false, "?model=1");
+      await composer.getByRole("button", { name: /^Model:/ }).click();
+      await composer.getByRole("option", { name: /Expires/ }).waitFor();
+      assert.ok(
+        !hits.some(
+          ({ path, query }) =>
+            path.endsWith("/account-request-targets") &&
+            query.get("type") === "model_access"
+        )
+      );
+      await composer
+        .getByRole("button", { name: "Request another model" })
+        .click();
+      await composer
+        .getByRole("combobox", { name: "Model", exact: true })
+        .click();
+      await composer.getByRole("option", { name: /Another model/ }).click();
+      await composer
+        .getByLabel("Reason", { exact: true })
+        .fill("Use the multimodal workflow");
+      await composer.getByRole("button", { name: "Submit request" }).click();
+      await composer.getByText("Request sent to the admins.").waitFor();
+      assert.deepEqual(requests.at(-1).payload, {
+        type: "model_access",
+        provider: "openai",
+        model: "test/another",
+        reason: "Use the multimodal workflow",
+      });
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

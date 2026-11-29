@@ -411,6 +411,19 @@ export interface UserProfile {
   /** Developer/admin. */
   can_use_code_analyzer: boolean;
   password_recovery_available?: boolean;
+  email_verified_at?: string | null;
+  email_change_available?: boolean;
+  pending_email_change?: PendingEmailChange | null;
+}
+
+export interface PendingEmailChange {
+  email: string;
+  expires_at: string;
+}
+
+export interface VerifiedEmailChange {
+  email: string;
+  email_verified_at: string;
 }
 
 /** Fetch the caller's profile; access flags default to false on older servers. */
@@ -425,12 +438,110 @@ export async function apiGetProfile(
   return { ...profile, ...agentAccessFlags(profile) };
 }
 
+async function emailChangeRequest(path: string, options: RequestInit) {
+  const response = await apiFetch("/user/email-change" + path, options);
+  if (response.ok) return response;
+  const { detail } = await response.json().catch(() => ({}));
+  throw new Error(
+    extractErrorMessage(
+      detail,
+      response.status === 429
+        ? "Too many attempts. Wait a moment and try again."
+        : "Could not update your email. Try again."
+    )
+  );
+}
+
+export async function apiStartEmailChange(payload: {
+  new_email: string;
+  current_password: string;
+}): Promise<PendingEmailChange> {
+  const response = await emailChangeRequest("/init", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  return response.json();
+}
+
+export async function apiVerifyEmailChange(
+  verification_code: string
+): Promise<VerifiedEmailChange> {
+  const response = await emailChangeRequest("/verify", {
+    method: "POST",
+    body: JSON.stringify({ verification_code }),
+  });
+  return response.json();
+}
+
+export async function apiCancelEmailChange() {
+  await emailChangeRequest("", { method: "DELETE" });
+}
+
 // --- Admin: user management ---
 
 export interface AdminUser {
   user_id: string;
   username: string;
   role: Role;
+  active_grant_count?: number;
+}
+
+interface UserGrant {
+  expires_at: string | null;
+  granted_by: string | null;
+  granted_at: string;
+}
+
+export interface AdminUserGrants {
+  models: (UserGrant & TierModelEntry)[];
+  tools: (UserGrant & { tool_id: string })[];
+}
+
+function adminUserPath(userId: string) {
+  return "/admin/users/" + encodeURIComponent(userId);
+}
+
+async function adminGrantRequest(path: string, method: "GET" | "DELETE") {
+  const response = await apiFetch(path, { method });
+  if (response.ok) return response;
+  const { detail } = await response.json().catch(() => ({}));
+  throw new Error(
+    extractErrorMessage(
+      detail,
+      method === "GET"
+        ? "Could not load grants."
+        : "Could not revoke the grant."
+    )
+  );
+}
+
+export async function apiListUserGrants(
+  userId: string
+): Promise<AdminUserGrants> {
+  const response = await adminGrantRequest(
+    adminUserPath(userId) + "/grants",
+    "GET"
+  );
+  return response.json();
+}
+
+export async function apiRevokeUserModelGrant(
+  userId: string,
+  provider: string,
+  model: string
+) {
+  const query = new URLSearchParams({ provider, model });
+  await adminGrantRequest(
+    adminUserPath(userId) + "/model-grants?" + query,
+    "DELETE"
+  );
+}
+
+export async function apiRevokeUserToolGrant(userId: string, toolId: string) {
+  await adminGrantRequest(
+    adminUserPath(userId) + "/tool-grants/" + encodeURIComponent(toolId),
+    "DELETE"
+  );
 }
 
 export async function apiListUsers(signal?: AbortSignal): Promise<AdminUser[]> {
@@ -512,6 +623,8 @@ export interface TierModelEntry {
 }
 
 export interface ModelEntry extends TierModelEntry {
+  source?: "tier" | "grant";
+  expires_at?: string | null;
   supports_effort: boolean;
   efforts: string[];
   supports_thinking: boolean;

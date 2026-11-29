@@ -37,16 +37,13 @@ import {
   Role,
 } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
+import { AccountPrivacySettings } from "@/app/components/account-requests/AccountPrivacySettings";
 import { RequestActions } from "@/app/components/account-requests/RequestActions";
 import { PasswordRecoveryAction } from "@/app/components/settings/PasswordRecoveryAction";
 import { toast } from "sonner";
 import { RoleBadge } from "@/app/utils/roles";
 import { ModelSelector } from "./ModelSelector";
 import { downloadBlob } from "@/app/components/admin/primitives-utils";
-import {
-  ALLOWED_EMAIL_ERROR_MESSAGE,
-  isAllowedRegistrationEmail,
-} from "@/lib/email";
 
 interface UserManagementSidebarProps {
   onClose: () => void;
@@ -66,15 +63,7 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
     null
   );
 
-  // --- Change email ---
-  const [profileEmail, setProfileEmail] = useState<string>(user?.email ?? "");
   const [recoveryAvailable, setRecoveryAvailable] = useState<boolean>();
-  const [newEmail, setNewEmail] = useState("");
-  const [isSavingEmail, setIsSavingEmail] = useState(false);
-  const [emailSaved, setEmailSaved] = useState(false);
-  const emailSavedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
 
   // --- Change password ---
   const [currentPassword, setCurrentPassword] = useState("");
@@ -133,7 +122,6 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
     apiGetProfile()
       .then((profile) => {
         if (active) {
-          setProfileEmail(profile.email ?? "");
           setRecoveryAvailable(profile.password_recovery_available === true);
         }
       })
@@ -150,9 +138,6 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
       if (usernameSavedTimeoutRef.current) {
         clearTimeout(usernameSavedTimeoutRef.current);
       }
-      if (emailSavedTimeoutRef.current) {
-        clearTimeout(emailSavedTimeoutRef.current);
-      }
       if (passwordSavedTimeoutRef.current) {
         clearTimeout(passwordSavedTimeoutRef.current);
       }
@@ -168,14 +153,6 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
         : !USERNAME_PATTERN.test(trimmedUsername)
           ? "Username may only contain letters, digits, underscores, hyphens, and dots"
           : "";
-
-  const trimmedEmail = newEmail.trim().toLowerCase();
-  const emailValidationError =
-    trimmedEmail.length === 0
-      ? ""
-      : !isAllowedRegistrationEmail(trimmedEmail)
-        ? ALLOWED_EMAIL_ERROR_MESSAGE
-        : "";
 
   const handleRoleChange = async (targetUserId: string, role: Role) => {
     if (targetUserId === user?.user_id && role !== "admin") {
@@ -298,41 +275,6 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
     }
   };
 
-  const handleSaveEmail = async () => {
-    if (!trimmedEmail || trimmedEmail === profileEmail || emailValidationError)
-      return;
-    setIsSavingEmail(true);
-    try {
-      const result = await apiUpdateProfile({ email: trimmedEmail });
-      updateUser({
-        user_id: result.user_id,
-        username: result.username,
-        role: result.role,
-        email: result.email !== undefined ? result.email : trimmedEmail,
-        access_token: result.access_token,
-      });
-      setProfileEmail(
-        result.email === undefined ? trimmedEmail : (result.email ?? "")
-      );
-      setNewEmail("");
-      setEmailSaved(true);
-      toast.success("Email updated");
-      if (emailSavedTimeoutRef.current) {
-        clearTimeout(emailSavedTimeoutRef.current);
-      }
-      emailSavedTimeoutRef.current = setTimeout(() => {
-        setEmailSaved(false);
-        emailSavedTimeoutRef.current = null;
-      }, 2000);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to update email"
-      );
-    } finally {
-      setIsSavingEmail(false);
-    }
-  };
-
   const handleSavePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       toast.error("All password fields are required");
@@ -416,9 +358,9 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
                 <div className="mt-0.5">
                   <RoleBadge role={user?.role || "user"} />
                 </div>
-                {profileEmail && (
+                {user?.email && (
                   <p className="text-muted-foreground truncate text-xs">
-                    {profileEmail}
+                    {user?.email}
                   </p>
                 )}
                 <p className="text-muted-foreground truncate text-xs">
@@ -489,58 +431,7 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
             </Button>
           </div>
 
-          {/* Change Email */}
-          <div className="border-border space-y-3 border-t pt-4">
-            <h3 className="text-sm font-semibold">Aptiv Email</h3>
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="newEmail"
-                className="text-sm font-medium"
-              >
-                Current: {profileEmail || "Not set"}
-              </Label>
-              <Input
-                id="newEmail"
-                type="email"
-                placeholder={profileEmail || "first.last@aptiv.com"}
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                autoComplete="email"
-              />
-              {emailValidationError && (
-                <p className="text-destructive text-xs">
-                  {emailValidationError}
-                </p>
-              )}
-            </div>
-            <Button
-              onClick={handleSaveEmail}
-              disabled={
-                isSavingEmail ||
-                !trimmedEmail ||
-                trimmedEmail === profileEmail ||
-                !!emailValidationError
-              }
-              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full"
-            >
-              {isSavingEmail ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : emailSaved ? (
-                <>
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Saved!
-                </>
-              ) : (
-                <>
-                  <Save className="mr-2 h-4 w-4" />
-                  Save Email
-                </>
-              )}
-            </Button>
-          </div>
+          <AccountPrivacySettings />
 
           {/* Change Password */}
           <div className="border-border space-y-3 border-t pt-4">

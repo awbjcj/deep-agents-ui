@@ -2,20 +2,26 @@
 
 import { useId, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Inbox } from "lucide-react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
+import { useAdminRequestSummary } from "@/app/hooks/useAdminRequestSummary";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import {
+  adminAccountRequestSummaryKey,
   getAdminAccountRequest,
+  isReport,
   listAdminAccountRequests,
+  requestGroups,
   requestLabels,
   type AccountRequestType,
   type AdminAccountRequest,
@@ -31,6 +37,8 @@ export function AdminRequestInbox({
   onFulfilled: () => void;
 }) {
   const { user } = useAuth();
+  const { data: summary } = useAdminRequestSummary();
+  const { mutate: mutateCache } = useSWRConfig();
   const filtersId = useId();
   const [status, setStatus] = useState<"pending" | "history">("pending");
   const [type, setType] = useState<AccountRequestType>();
@@ -55,7 +63,9 @@ export function AdminRequestInbox({
   function onChanged(row: AdminAccountRequest) {
     const message =
       row.status === "fulfilled"
-        ? "Request completed."
+        ? isReport(row.type)
+          ? "Report resolved."
+          : "Request completed."
         : row.status === "declined"
           ? "Request declined."
           : "Request closed.";
@@ -64,6 +74,7 @@ export function AdminRequestInbox({
     setSelected(undefined);
     if (cursor && data?.items.length === 1) setCursor(undefined);
     void mutate();
+    if (user) void mutateCache(adminAccountRequestSummaryKey(user.user_id));
   }
 
   return (
@@ -83,9 +94,14 @@ export function AdminRequestInbox({
             ref={heading}
             tabIndex={-1}
             id={`${filtersId}-heading`}
-            className="text-base font-semibold tracking-tight"
+            className="flex flex-wrap items-center gap-2 text-base font-semibold tracking-tight"
           >
             Requests
+            {!!summary?.pending_count && (
+              <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs font-medium">
+                {summary.pending_count} pending
+              </span>
+            )}
           </h3>
         </div>
       </header>
@@ -130,13 +146,18 @@ export function AdminRequestInbox({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
-              {Object.entries(requestLabels).map(([value, label]) => (
-                <SelectItem
-                  key={value}
-                  value={value}
-                >
-                  {label}
-                </SelectItem>
+              {Object.entries(requestGroups).map(([group, types]) => (
+                <SelectGroup key={group}>
+                  <SelectLabel>{group}</SelectLabel>
+                  {types.map((value) => (
+                    <SelectItem
+                      key={value}
+                      value={value}
+                    >
+                      {requestLabels[value]}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>

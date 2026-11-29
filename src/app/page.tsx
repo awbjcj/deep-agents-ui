@@ -44,6 +44,7 @@ import { Assistant } from "@langchain/langgraph-sdk";
 import { ClientProvider, useClient } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useNotifications } from "@/app/hooks/useNotifications";
+import { useAdminRequestSummary } from "@/app/hooks/useAdminRequestSummary";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useConnectivity } from "@/providers/ConnectivityProvider";
 import {
@@ -249,6 +250,8 @@ function HomePageInner({
     pendingTokenFocus,
     requestTokenFocus,
     refreshNotifications,
+    pendingAccountRequestFocus,
+    requestAccountRequestsFocus,
     connectivityFocusNonce,
     requestConnectivityFocus,
   } = useNotifications();
@@ -260,6 +263,7 @@ function HomePageInner({
     personalCopilotGithubLogin,
     personalCopilotStatus,
   } = useConnectivity();
+  const { data: adminRequestSummary } = useAdminRequestSummary();
   const personalCopilotBadgeLabel =
     personalCopilotStatus === "quota_exhausted"
       ? "Copilot quota exhausted"
@@ -270,6 +274,11 @@ function HomePageInner({
           : !personalCopilotAvailable
             ? "Personal Copilot paused"
             : "Reconnect Copilot";
+  const pendingRequests = adminRequestSummary?.pending_count ?? 0;
+  const consumeAccountRequestFocus = useCallback(() => {
+    setAccountDialogOpen(true);
+    requestAccountRequestsFocus(null);
+  }, [requestAccountRequestsFocus]);
 
   // `mutateThreads` is swapped in by ThreadList after it mounts. Reading it
   // through a ref keeps `handleHistoryRevalidate` referentially stable, so
@@ -515,11 +524,16 @@ function HomePageInner({
           />
         </Suspense>
       )}
-      {accountDialogEverOpened && (
+      {(accountDialogEverOpened || pendingAccountRequestFocus) && (
         <Suspense fallback={null}>
           <ChangeProfileDialog
-            open={accountDialogOpen}
-            onOpenChange={setAccountDialogOpen}
+            open={accountDialogOpen || !!pendingAccountRequestFocus}
+            focusRequestId={pendingAccountRequestFocus ?? undefined}
+            onRequestFocusConsumed={consumeAccountRequestFocus}
+            onOpenChange={(open) => {
+              setAccountDialogOpen(open);
+              if (!open) requestAccountRequestsFocus(null);
+            }}
           />
         </Suspense>
       )}
@@ -712,6 +726,11 @@ function HomePageInner({
                       }
                     }}
                     aria-label="Admin console"
+                    aria-description={
+                      pendingRequests > 0
+                        ? pendingRequests + " pending requests"
+                        : undefined
+                    }
                     aria-pressed={adminOpen}
                     className={
                       adminOpen
@@ -719,10 +738,24 @@ function HomePageInner({
                         : "text-muted-foreground hover:text-foreground"
                     }
                   >
-                    <Shield className="h-4 w-4" />
+                    <span
+                      className="relative"
+                      aria-hidden="true"
+                    >
+                      <Shield className="h-4 w-4" />
+                      {pendingRequests > 0 && (
+                        <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                          {pendingRequests > 99 ? "99+" : pendingRequests}
+                        </span>
+                      )}
+                    </span>
                   </HeaderButton>
                 </TooltipTrigger>
-                <TooltipContent>Admin console</TooltipContent>
+                <TooltipContent>
+                  Admin console
+                  {pendingRequests > 0 &&
+                    " · " + pendingRequests + " pending requests"}
+                </TooltipContent>
               </Tooltip>
             )}
             <Tooltip>
@@ -850,6 +883,7 @@ function HomePageInner({
                 >
                   <Suspense fallback={<PanelFallback label="Workspace" />}>
                     <WorkspacePanel
+                      threadId={threadId}
                       key={user?.user_id ?? "signed-out"}
                       initialTab={workspaceTab}
                       initialTokenFocus={pendingTokenFocus}

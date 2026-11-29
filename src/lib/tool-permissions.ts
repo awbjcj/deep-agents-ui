@@ -32,6 +32,9 @@ export interface UserToolPermissions {
   blocked_tool_ids: string[];
   connection_mode?: "remote" | "gateway" | "proxy";
   unavailable_tools?: Record<string, string>;
+  granted_tool_expiries?: Record<string, string | null>;
+  requestable_tool_ids?: string[];
+  developer_access_tool_ids?: string[];
 }
 
 export interface TierToolPermissionsUpdate {

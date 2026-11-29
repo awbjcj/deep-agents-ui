@@ -44,6 +44,8 @@ interface NotificationsContextValue {
   /** Records a requested deep-link target ("graph", "jira", ...) for the sidebar. */
   pendingTokenFocus: string | null;
   requestTokenFocus: (service: string | null) => void;
+  pendingAccountRequestFocus: string | null;
+  requestAccountRequestsFocus: (requestId: string | null) => void;
   /** Monotonic event used to open Connectivity even on repeated actions. */
   connectivityFocusNonce: number;
   requestConnectivityFocus: () => void;
@@ -59,11 +61,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [pendingTokenFocus, setPendingTokenFocus] = useState<string | null>(
     null
   );
+  const [pendingAccountRequestFocus, requestAccountRequestsFocus] = useState<
+    string | null
+  >(null);
   const [connectivityFocusNonce, setConnectivityFocusNonce] = useState(0);
   const { data: notifications = EMPTY_NOTIFICATIONS, mutate } = useSWR(
     user?.access_token ? ["user-notifications", user.user_id] : null,
     apiListNotifications,
     {
+      refreshInterval: 60_000,
       shouldRetryOnError: false,
       onError: (err) => console.warn("Failed to load notifications:", err),
     }
@@ -128,6 +134,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       applyClearedNotifications,
       pendingTokenFocus,
       requestTokenFocus,
+      pendingAccountRequestFocus,
+      requestAccountRequestsFocus,
       connectivityFocusNonce,
       requestConnectivityFocus,
     }),
@@ -140,6 +148,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       applyClearedNotifications,
       pendingTokenFocus,
       requestTokenFocus,
+      pendingAccountRequestFocus,
+      requestAccountRequestsFocus,
       connectivityFocusNonce,
       requestConnectivityFocus,
     ]

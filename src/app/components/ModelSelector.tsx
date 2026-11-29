@@ -6,19 +6,22 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { GrantExpiry } from "@/app/components/account-requests/GrantExpiry";
+import { RequestActions } from "@/app/components/account-requests/RequestActions";
+import { requestDate } from "@/lib/account-requests";
 import {
-  TierModelEntry,
+  type ModelEntry,
   apiGetAllowedModels,
   apiGetUserModel,
   apiSetUserModel,
 } from "@/lib/auth";
 
-function modelKey(entry: TierModelEntry): string {
+function modelKey(entry: ModelEntry): string {
   return `${entry.provider}:${entry.model}`;
 }
 
 export function ModelSelector() {
-  const [models, setModels] = useState<TierModelEntry[]>([]);
+  const [models, setModels] = useState<ModelEntry[]>([]);
   const [selected, setSelected] = useState("");
   const [savedSelection, setSavedSelection] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -126,11 +129,18 @@ export function ModelSelector() {
                 value={key}
               >
                 {key}
+                {entry.expires_at
+                  ? " · Expires " + requestDate(entry.expires_at)
+                  : ""}
               </option>
             );
           })}
         </select>
+        {selectedEntry?.expires_at && (
+          <GrantExpiry date={selectedEntry.expires_at} />
+        )}
       </div>
+      <RequestActions location="model" />
       <Button
         onClick={handleSave}
         disabled={isSaving || !selectedEntry || selected === savedSelection}

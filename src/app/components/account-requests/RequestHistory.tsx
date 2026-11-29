@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import useSWR from "swr";
 import { v4 as uuidv4 } from "uuid";
 import { Button } from "@/components/ui/button";
@@ -38,11 +38,21 @@ export function RequestHistory({
   const heading = useId();
   const focus = useRef<HTMLDivElement>(null);
   const rows = new Map<string, AccountRequest>();
-  if (featured.data) rows.set(featured.data.id, featured.data);
-  for (const row of data?.items ?? []) rows.set(row.id, row);
+  const featuredRow =
+    featured.data ?? data?.items.find((row) => row.id === requestId);
+  if (featuredRow) rows.set(featuredRow.id, featuredRow);
+  for (const row of data?.items ?? [])
+    if (!rows.has(row.id)) rows.set(row.id, row);
   for (const row of older) {
     if (!rows.has(row.id)) rows.set(row.id, row);
   }
+  const focusedId = featuredRow?.id;
+  useEffect(() => {
+    if (focusedId)
+      focus.current
+        ?.querySelector<HTMLElement>('[aria-current="true"]')
+        ?.focus();
+  }, [focusedId]);
 
   function updateRow(row: AccountRequest) {
     setOlder((previous) =>
@@ -149,6 +159,7 @@ export function RequestHistory({
           {[...rows.values()].map((row) => (
             <RequestRow
               row={row}
+              focused={row.id === focusedId}
               key={row.id}
             >
               {row.status === "pending" && (

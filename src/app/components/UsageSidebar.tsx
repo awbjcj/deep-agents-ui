@@ -117,7 +117,7 @@ const BUDGET_LABELS: Record<UsageDimension, string> = {
 };
 
 /** Review weekly model usage and request changes to account limits. */
-export function UsageSidebar() {
+export function UsageSidebar({ threadId }: { threadId?: string | null } = {}) {
   const { data: usage, isLoading, mutate } = useTokenUsage();
   const {
     personalCopilotActive,
@@ -234,9 +234,12 @@ export function UsageSidebar() {
                 </div>
               </section>
             )}
-            <RequestActions location="usage" />
           </section>
         )}
+        <RequestActions
+          location="usage"
+          threadId={threadId}
+        />
       </SettingsContent>
     </ScrollArea>
   );

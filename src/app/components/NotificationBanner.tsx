@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { AlertCircle, AlertTriangle, Info, ArrowRight, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/app/hooks/useNotifications";
@@ -49,8 +50,10 @@ export function NotificationBanner() {
   const {
     notifications,
     snooze,
+    acknowledge,
     requestTokenFocus,
     requestConnectivityFocus,
+    requestAccountRequestsFocus,
   } = useNotifications();
 
   const handleAction = useCallback(
@@ -73,9 +76,13 @@ export function NotificationBanner() {
         const visual = SEVERITY_VISUAL[n.severity] ?? SEVERITY_VISUAL.error;
         const { Icon } = visual;
         const service = n.action_params?.service ?? null;
+        const requestId = n.action_params?.request_id;
+        const isAccountNotice = n.action_target === "account_requests";
         const showActionButton =
           !!n.action_label &&
-          (n.action_target === "tokens" || n.action_target === "connectivity");
+          (n.action_target === "tokens" ||
+            n.action_target === "connectivity" ||
+            (isAccountNotice && !!requestId));
         const isTokenNotice =
           showActionButton &&
           n.action_target === "tokens" &&
@@ -141,7 +148,14 @@ export function NotificationBanner() {
                 size="sm"
                 variant="outline"
                 aria-describedby={titleId}
-                onClick={() => handleAction(n.action_target, service)}
+                onClick={() => {
+                  if (isAccountNotice && requestId) {
+                    requestAccountRequestsFocus(requestId);
+                    void acknowledge(n.id).catch(() =>
+                      toast.error("Could not dismiss the notification.")
+                    );
+                  } else handleAction(n.action_target, service);
+                }}
                 className="col-start-2 row-start-2 min-h-9 justify-self-start text-left text-xs whitespace-normal @sm/notices:col-start-3 @sm/notices:row-start-1"
               >
                 {n.action_label}
@@ -155,9 +169,18 @@ export function NotificationBanner() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Snooze for one hour"
+              aria-label={
+                isAccountNotice ? "Dismiss notification" : "Snooze for one hour"
+              }
               aria-describedby={titleId}
-              onClick={() => snooze(n.id, 1)}
+              onClick={() => {
+                const dismiss = isAccountNotice
+                  ? acknowledge(n.id)
+                  : snooze(n.id, 1);
+                void dismiss.catch(() =>
+                  toast.error("Could not dismiss the notification.")
+                );
+              }}
               className={cn(
                 "text-muted-foreground col-start-3 row-start-1 size-9",
                 showActionButton && "@sm/notices:col-start-4"

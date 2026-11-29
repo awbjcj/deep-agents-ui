@@ -41,6 +41,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RunLimitSettings } from "@/app/components/RunLimitSettings";
+import { RequestActions } from "@/app/components/account-requests/RequestActions";
+import { GrantExpiry } from "@/app/components/account-requests/GrantExpiry";
 import {
   AdaptiveThinkingControl,
   OutputTokenControl,
@@ -146,7 +148,7 @@ function draftsEqual(a: DraftState, b: DraftState): boolean {
   );
 }
 
-export function ModelSidebar() {
+export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   const [selection, setSelection] = useState<UserModelSelection | null>(null);
   const [allowed, setAllowed] = useState<ModelEntry[]>([]);
   const [draft, setDraft] = useState<DraftState | null>(null);
@@ -383,9 +385,12 @@ export function ModelSidebar() {
               onRetry={() => setLoadAttempt((attempt) => attempt + 1)}
             />
           ) : !draft || allowed.length === 0 ? (
-            <div className="border-border bg-muted/30 text-muted-foreground rounded-md border border-dashed px-3 py-6 text-center text-sm">
-              No models are available for your account.
-            </div>
+            <>
+              <div className="border-border bg-muted/30 text-muted-foreground rounded-md border border-dashed px-3 py-6 text-center text-sm">
+                No models are available for your account.
+              </div>
+              <RequestActions location="model" />
+            </>
           ) : (
             <>
               <section className="space-y-3">
@@ -496,10 +501,12 @@ export function ModelSidebar() {
                         <span className="text-muted-foreground ml-1.5 text-xs">
                           {providerDisplayName(m.provider)}
                         </span>
+                        {m.expires_at && <GrantExpiry date={m.expires_at} />}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <RequestActions location="model" />
               </section>
 
               <ReasoningEffortControl
@@ -558,6 +565,10 @@ export function ModelSidebar() {
                 )}
             </>
           )}
+          <RequestActions
+            location="usage"
+            threadId={threadId}
+          />
         </SettingsContent>
       </ScrollArea>
       {!isLoading && draft && allowed.length > 0 && (

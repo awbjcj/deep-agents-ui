@@ -15,6 +15,7 @@ import {
   AUTH_CLEARED_EVENT,
   AuthUser,
   RegisterInitResponse,
+  type UserProfile,
   apiGetProfile,
   apiLogin,
   apiRegisterInit,
@@ -40,6 +41,7 @@ interface AuthContextValue {
   }) => Promise<void>;
   logout: () => void;
   updateUser: (user: AuthUser) => void;
+  applyUserProfile: (profile: UserProfile) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const mountedRef = useRef(false);
+  const profileRevision = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -56,31 +59,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const applyUserProfile = useCallback((profile: UserProfile) => {
+    if (!mountedRef.current) return;
+    // Merge into the latest stored session so a concurrent token rotation
+    // survives, and drop the result if another account signed in.
+    const current = getAuthUser();
+    if (!current || current.user_id !== profile.user_id) return;
+    profileRevision.current += 1;
+    const updated: AuthUser = {
+      ...current,
+      role: profile.role,
+      email: profile.email,
+      can_use_task_agent: profile.can_use_task_agent,
+      can_use_code_analyzer: profile.can_use_code_analyzer,
+    };
+    saveAuthUser(updated);
+    setUser(updated);
+  }, []);
+
   // Login and registration responses carry only identity and role, so the
   // restricted-assistant flags arrive from a background profile refresh.
-  const refreshProfile = useCallback((base: AuthUser) => {
-    apiGetProfile()
-      .then((profile) => {
-        if (!mountedRef.current) return;
-        // Merge into the latest stored session so a concurrent token rotation
-        // survives, and drop the result if another account signed in.
-        const current = getAuthUser();
-        if (!current || current.user_id !== base.user_id) return;
-        const updated: AuthUser = {
-          ...current,
-          role: profile.role,
-          email: profile.email,
-          can_use_task_agent: profile.can_use_task_agent,
-          can_use_code_analyzer: profile.can_use_code_analyzer,
-        };
-        saveAuthUser(updated);
-        setUser(updated);
-      })
-      .catch(() => {
-        // Keep the stored role and flags; protected backend routes still
-        // enforce access.
-      });
-  }, []);
+  const refreshProfile = useCallback(
+    (base: AuthUser) => {
+      const revision = ++profileRevision.current;
+      apiGetProfile()
+        .then((profile) => {
+          if (
+            revision === profileRevision.current &&
+            profile.user_id === base.user_id
+          )
+            applyUserProfile(profile);
+        })
+        .catch(() => {
+          // Keep the stored role and flags; protected backend routes still
+          // enforce access.
+        });
+    },
+    [applyUserProfile]
+  );
 
   useEffect(() => {
     const stored = getAuthUser();
@@ -184,8 +200,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerVerify,
       logout,
       updateUser,
+      applyUserProfile,
     }),
-    [user, isLoading, login, registerInit, registerVerify, logout, updateUser]
+    [
+      user,
+      isLoading,
+      login,
+      registerInit,
+      registerVerify,
+      logout,
+      updateUser,
+      applyUserProfile,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

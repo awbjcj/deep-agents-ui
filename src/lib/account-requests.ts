@@ -3,7 +3,14 @@ import { apiFetch, extractErrorMessage } from "@/lib/auth";
 export const requestLabels = {
   usage_reset: "Weekly usage reset",
   token_limit_increase: "Token limit increase",
+  call_limit_increase: "Model call limit increase",
+  cost_limit_increase: "Model cost limit increase",
   developer_access: "Developer access",
+  scope_access: "Knowledge scope access",
+  model_access: "Model access",
+  tool_access: "Tool access",
+  usage_discrepancy_report: "Incorrect usage report",
+  missing_data_source_report: "Missing data source report",
   account_deletion: "Account deletion",
 } as const;
 
@@ -15,19 +22,169 @@ export function requestDate(date: string) {
 }
 
 export type AccountRequestType = keyof typeof requestLabels;
+export const requestGroups = {
+  Quotas: [
+    "usage_reset",
+    "token_limit_increase",
+    "call_limit_increase",
+    "cost_limit_increase",
+  ],
+  Access: ["scope_access", "model_access", "tool_access", "developer_access"],
+  Reports: ["usage_discrepancy_report", "missing_data_source_report"],
+  Account: ["account_deletion"],
+} as const satisfies Record<string, readonly AccountRequestType[]>;
+
+const quotaLabels = {
+  token_limit_increase: "token",
+  call_limit_increase: "model call",
+  cost_limit_increase: "model cost",
+} as const;
+export type QuotaRequestType = keyof typeof quotaLabels;
+export type TargetRequestType = "scope_access" | "model_access" | "tool_access";
+export type ScopeAccess = "read" | "write";
+type ReportType = (typeof requestGroups.Reports)[number];
+export const sourceSystems = {
+  polarion: "Polarion",
+  jira: "Jira",
+  confluence: "Confluence",
+  gerrit: "Gerrit",
+  sharepoint: "SharePoint",
+  library: "Library",
+  other: "Other",
+} as const;
+type SourceSystem = keyof typeof sourceSystems;
+
+export function isQuotaRequest(
+  type: AccountRequestType
+): type is QuotaRequestType {
+  return Object.hasOwn(quotaLabels, type);
+}
+
+export function isTargetRequest(
+  type: AccountRequestType
+): type is TargetRequestType {
+  return (
+    type === "scope_access" || type === "model_access" || type === "tool_access"
+  );
+}
+
+export function isReport(type: AccountRequestType): type is ReportType {
+  return (
+    type === "usage_discrepancy_report" || type === "missing_data_source_report"
+  );
+}
+
+export function quotaLabel(type: QuotaRequestType) {
+  return quotaLabels[type];
+}
+
+const microsPerDollar = BigInt(1_000_000);
+
+export function quotaAmountInput(type: QuotaRequestType, value: number) {
+  if (type !== "cost_limit_increase") return String(value);
+  const micros = BigInt(value);
+  const dollars = micros / microsPerDollar;
+  const decimals = String(micros % microsPerDollar)
+    .padStart(6, "0")
+    .replace(/0+$/, "");
+  return `${dollars}.${decimals.padEnd(2, "0")}`;
+}
+
+export function parseQuotaAmount(type: QuotaRequestType, input: string) {
+  const value = input.trim();
+  if (value.length > 30) return NaN;
+  if (type === "cost_limit_increase") {
+    if (!/^(?:\d+(?:\.\d{0,6})?|\.\d{1,6})$/.test(value)) return NaN;
+    const [dollars, fraction = ""] = value.split(".");
+    const micros =
+      BigInt(dollars || "0") * microsPerDollar +
+      BigInt(fraction.padEnd(6, "0"));
+    return micros <= Number.MAX_SAFE_INTEGER ? Number(micros) : NaN;
+  }
+  return /^\d+$/.test(value) ? Number(value) : NaN;
+}
+
+export function formatQuotaAmount(type: QuotaRequestType, value: number) {
+  if (type === "cost_limit_increase")
+    return `US$${quotaAmountInput(type, value)}`;
+  return `${value.toLocaleString()} ${type === "token_limit_increase" ? "weighted tokens" : "calls"}`;
+}
 export type AccountRequestStatus =
   "pending" | "fulfilled" | "declined" | "withdrawn" | "closed";
 
 export type CreateAccountRequest =
   | { type: "usage_reset" | "developer_access"; reason: string }
-  | { type: "token_limit_increase"; reason: string; requested_limit: number }
+  | { type: QuotaRequestType; reason: string; requested_limit: number }
+  | {
+      type: "scope_access";
+      reason: string;
+      scope_type: string;
+      scope_id: string;
+      requested_access: ScopeAccess;
+    }
+  | { type: "model_access"; reason: string; provider: string; model: string }
+  | { type: "tool_access"; reason: string; tool_id: string }
+  | { type: "usage_discrepancy_report"; reason: string; thread_id?: string }
+  | {
+      type: "missing_data_source_report";
+      reason: string;
+      source_system: SourceSystem;
+      source_identifier: string;
+    }
   | { type: "account_deletion"; current_password: string };
 
 type AccountRequestResult =
   | { type: "usage_reset"; cycle_end: string | null }
-  | { type: "token_limit_increase"; approved_limit: number; expires_at: string }
+  | { type: QuotaRequestType; approved_limit: number; expires_at: string }
+  | { type: "scope_access"; approved_access: ScopeAccess }
+  | {
+      type: "model_access";
+      provider: string;
+      model: string;
+      expires_at: string | null;
+    }
+  | { type: "tool_access"; tool_id: string; expires_at: string | null }
+  | { type: ReportType; resolution_note?: string | null }
   | { type: "developer_access"; role: "developer" }
   | { type: "account_deletion" };
+
+export interface RequestUsage {
+  cycle_start?: string | null;
+  cycle_end?: string | null;
+  token_limit?: number | null;
+  used?: number | null;
+  calls_used?: number | null;
+  calls_limit?: number | null;
+  cost_used_micros?: number | null;
+  cost_limit_micros?: number | null;
+  reset_generation?: number;
+}
+
+type RequestDetails =
+  | {
+      type: "scope_access";
+      scope_type: string;
+      scope_id: string;
+      scope_display_name: string | null;
+      requested_access: ScopeAccess;
+    }
+  | {
+      type: "model_access";
+      provider: string;
+      model: string;
+      display_name?: string;
+    }
+  | { type: "tool_access"; tool_id: string; display_name?: string }
+  | {
+      type: "usage_discrepancy_report";
+      thread_id?: string | null;
+      usage_snapshot: RequestUsage;
+    }
+  | {
+      type: "missing_data_source_report";
+      source_system: SourceSystem;
+      source_identifier: string;
+    };
 
 export interface AccountRequest {
   id: string;
@@ -40,6 +197,7 @@ export interface AccountRequest {
   decided_at: string | null;
   decision_reason: string | null;
   result: AccountRequestResult | null;
+  details?: RequestDetails | null;
 }
 
 export interface AccountRequestOption {
@@ -50,7 +208,30 @@ export interface AccountRequestOption {
   current_limit: number | null;
   cycle_end: string | null;
   developer_capabilities?: string[];
+  pending_count?: number | null;
+  pending_cap?: number | null;
+  has_requestable_targets?: boolean | null;
 }
+
+interface TargetBase {
+  display_name: string | null;
+  pending_request_id: string | null;
+}
+export type ScopeTarget = TargetBase & {
+  scope_type: string;
+  scope_id: string;
+  current_access: "none" | ScopeAccess;
+};
+export type ModelTarget = TargetBase & { provider: string; model: string };
+export type ToolTarget = TargetBase & {
+  tool_id: string;
+  available: boolean;
+  unavailable_reason?: string | null;
+};
+type TargetCatalog =
+  | { type: "scope_access"; targets: ScopeTarget[] }
+  | { type: "model_access"; targets: ModelTarget[] }
+  | { type: "tool_access"; targets: ToolTarget[] };
 
 export interface AdminAccountRequest extends AccountRequest {
   account_id: string;
@@ -59,17 +240,16 @@ export interface AdminAccountRequest extends AccountRequest {
   decision_actor_id: string | null;
 }
 
-export interface AccountRequestReview {
-  cycle_end?: string | null;
-  cycle_start?: string | null;
-  token_limit?: number | null;
-  used?: number | null;
-  calls_used?: number | null;
-  cost_used_micros?: number | null;
+export interface AccountRequestReview extends RequestUsage {
   developer_capabilities?: string[];
   starts_cycle_on_approval?: boolean;
   unavailable_reason?: string | null;
   closes_if_applied?: boolean;
+  scope_access?: {
+    current_access: "none" | ScopeAccess;
+    explicit_access: ScopeAccess | null;
+    default_access: string;
+  } | null;
 }
 
 export interface AdminAccountRequestDetail extends AdminAccountRequest {
@@ -78,7 +258,14 @@ export interface AdminAccountRequestDetail extends AdminAccountRequest {
 }
 
 export type AccountRequestDecision =
-  | { action: "approve"; review_version: string; approved_limit?: number }
+  | {
+      action: "approve";
+      review_version: string;
+      approved_limit?: number;
+      approved_access?: ScopeAccess;
+      expires_at?: string | null;
+    }
+  | { action: "resolve"; review_version: string; resolution_note: string }
   | { action: "decline"; reason: string }
   | {
       action: "fulfill";
@@ -142,6 +329,23 @@ export async function getAccountRequestOptions(): Promise<
     "/user/account-request-options"
   );
   return result.items;
+}
+
+export function getAccountRequestTargets(type: TargetRequestType) {
+  return request<TargetCatalog>(
+    `/user/account-request-targets?${new URLSearchParams({ type })}`
+  );
+}
+
+export function getAdminAccountRequestSummary() {
+  return request<{
+    pending_count: number;
+    by_type: Partial<Record<AccountRequestType, number>>;
+  }>(`${adminRequests}/summary`);
+}
+
+export function adminAccountRequestSummaryKey(userId: string) {
+  return ["admin-account-requests-summary", userId] as const;
 }
 
 export function createAccountRequest(input: CreateAccountRequest, key: string) {

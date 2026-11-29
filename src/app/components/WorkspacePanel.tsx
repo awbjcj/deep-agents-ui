@@ -37,6 +37,7 @@ export type WorkspaceTab =
   | "attachments";
 
 interface WorkspacePanelProps {
+  threadId?: string | null;
   /** Tab to show on mount; falls back to "models" if undefined. */
   initialTab?: WorkspaceTab;
   /** Token-section deep link (e.g. "graph" / "jira") passed through to TokenManagementSidebar. */
@@ -129,6 +130,7 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
 }
 
 function WorkspacePanelContent({
+  threadId,
   initialTab,
   initialTokenFocus,
   onTokenFocusConsumed,
@@ -201,8 +203,8 @@ function WorkspacePanelContent({
       onToggleExpanded={onToggleExpanded}
     >
       {/* Mount only the selected destination so inactive forms never fetch. */}
-      {active === "models" && <ModelSidebar />}
-      {active === "usage" && <UsageSidebar />}
+      {active === "models" && <ModelSidebar threadId={threadId} />}
+      {active === "usage" && <UsageSidebar threadId={threadId} />}
       {active === "tools" && <ToolPermissionsSidebar />}
       {active === "skills" && (
         <SkillsSidebar

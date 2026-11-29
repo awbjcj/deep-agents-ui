@@ -56,6 +56,7 @@ import {
 } from "@/app/components/admin/primitives";
 import { ROLES, downloadBlob } from "@/app/components/admin/primitives-utils";
 import { SETTINGS_CARD_GRID } from "@/app/components/settings/SettingsLayout";
+import { UserGrantsDialog } from "@/app/components/admin/UserGrantsDialog";
 
 export function UsersSection({ revision = 0 }: { revision?: number }) {
   const { user } = useAuth();
@@ -426,6 +427,30 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                         </PopoverContent>
                       </Popover>
                     </div>
+                    {account.active_grant_count !== undefined && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <UserGrantsDialog
+                          account={account}
+                          onRevoked={(count) =>
+                            setUsers((current) =>
+                              current.map((entry) =>
+                                entry.user_id === account.user_id
+                                  ? { ...entry, active_grant_count: count }
+                                  : entry
+                              )
+                            )
+                          }
+                        />
+                        {account.active_grant_count > 0 && (
+                          <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs font-medium">
+                            {account.active_grant_count}{" "}
+                            {account.active_grant_count === 1
+                              ? "grant"
+                              : "grants"}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     {accountUsage && (
                       <UsageStrip
                         usage={accountUsage}

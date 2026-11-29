@@ -7,15 +7,30 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AccountRequestError,
   decideAccountRequest,
+  formatQuotaAmount,
+  isQuotaRequest,
+  isReport,
+  parseQuotaAmount,
+  quotaAmountInput,
+  quotaLabel,
   requestDate,
   type AccountRequestDecision,
   type AdminAccountRequest,
   type AdminAccountRequestDetail,
+  type ScopeAccess,
 } from "@/lib/account-requests";
+import { UsageCounts } from "./RequestRow";
 
 export function ReviewRequestForm({
   detail,
@@ -27,8 +42,21 @@ export function ReviewRequestForm({
   onRefresh: () => void;
 }) {
   const id = useId();
+  const { review, type } = detail;
   const [reason, setReason] = useState("");
-  const [amount, setAmount] = useState(String(detail.requested_limit ?? ""));
+  const [resolution, setResolution] = useState("");
+  const [amount, setAmount] = useState(() =>
+    isQuotaRequest(type) && detail.requested_limit != null
+      ? quotaAmountInput(type, detail.requested_limit)
+      : ""
+  );
+  const [access, setAccess] = useState<ScopeAccess>(
+    detail.details?.type === "scope_access"
+      ? detail.details.requested_access
+      : "read"
+  );
+  const [expiration, setExpiration] = useState("");
+  const [temporary, setTemporary] = useState(false);
   const [confirmedVersion, setConfirmedVersion] = useState<string>();
   const confirmed =
     confirmedVersion !== undefined &&
@@ -37,22 +65,46 @@ export function ReviewRequestForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<{ payload: string; key: string }>(undefined);
-  const { review, type } = detail;
   const deleting = type === "account_deletion";
-  const increasing = type === "token_limit_increase";
-  const limit = Number(amount);
-  const minimum = (review?.token_limit ?? 0) + 1;
+  const increasing = isQuotaRequest(type);
+  const reporting = isReport(type);
+  const expiring = type === "model_access" || type === "tool_access";
+  const cost = type === "cost_limit_increase";
+  const limit = increasing ? parseQuotaAmount(type, amount) : NaN;
+  const current = cost
+    ? review?.cost_limit_micros
+    : type === "call_limit_increase"
+      ? review?.calls_limit
+      : review?.token_limit;
+  const minimum = (current ?? 0) + 1;
   const maximum = detail.requested_limit ?? 0;
   const unavailable = review?.unavailable_reason;
   const superseded = review?.closes_if_applied === true;
   const invalidLimit =
     increasing &&
+    !superseded &&
     (!Number.isSafeInteger(limit) || limit < minimum || limit > maximum);
+  const expires = temporary ? new Date(expiration) : null;
+  const invalidExpiry =
+    temporary && (!expires || Number.isNaN(expires.getTime()));
+  const scope = detail.details?.type === "scope_access" ? detail.details : null;
+  const scopeReview = review?.scope_access;
+  const approvedAccess =
+    scopeReview?.current_access === "read" ? "write" : access;
 
   async function decide() {
+    if (busy) return;
     let decision: AccountRequestDecision;
     if (declining) {
+      if (!reason.trim()) return;
       decision = { action: "decline", reason: reason.trim() };
+    } else if (reporting) {
+      if (!resolution.trim() && !superseded) return;
+      decision = {
+        action: "resolve",
+        resolution_note: resolution.trim(),
+        review_version: detail.review_version,
+      };
     } else if (deleting) {
       if (!confirmed) return;
       decision = {
@@ -61,10 +113,18 @@ export function ReviewRequestForm({
         review_version: detail.review_version,
       };
     } else {
+      if (!superseded && expires && !(expires.getTime() > Date.now())) {
+        setError("Choose an expiration date and time in the future.");
+        return;
+      }
       decision = {
         action: "approve",
         review_version: detail.review_version,
-        ...(increasing ? { approved_limit: limit } : {}),
+        ...(increasing && !superseded ? { approved_limit: limit } : {}),
+        ...(scope && !superseded ? { approved_access: approvedAccess } : {}),
+        ...(expiring && !superseded
+          ? { expires_at: expires?.toISOString() ?? null }
+          : {}),
       };
     }
     const payload = JSON.stringify(decision);
@@ -111,29 +171,33 @@ export function ReviewRequestForm({
           .
         </p>
       )}
-      {review?.cycle_end && (
+      {review?.cycle_end && type !== "usage_discrepancy_report" && (
         <p className="text-muted-foreground text-sm">
           Current cycle ends {requestDate(review.cycle_end)}.
         </p>
       )}
-      {increasing && !declining && (
+      {increasing && !declining && !superseded && (
         <div className="space-y-1.5">
-          <Label htmlFor={`${id}-amount`}>Approved token limit</Label>
+          <Label htmlFor={`${id}-amount`}>
+            Approved {quotaLabel(type)} limit{cost && " (USD)"}
+          </Label>
           <Input
             id={`${id}-amount`}
-            type="number"
-            inputMode="numeric"
-            step={1}
-            min={minimum}
-            max={maximum}
+            type={cost ? "text" : "number"}
+            inputMode={cost ? "decimal" : "numeric"}
+            step={cost ? undefined : 1}
+            min={cost ? undefined : minimum}
+            max={cost ? undefined : maximum}
+            maxLength={30}
             value={amount}
             required
             disabled={busy}
             onChange={(event) => setAmount(event.target.value)}
           />
           <p className="text-muted-foreground text-xs">
-            Current limit {review?.token_limit?.toLocaleString() ?? "unlimited"}{" "}
-            · Requested {maximum.toLocaleString()}
+            Current limit{" "}
+            {current ? formatQuotaAmount(type, current) : "unlimited"} ·
+            Requested {formatQuotaAmount(type, maximum)}
           </p>
           {review?.starts_cycle_on_approval && (
             <p className="text-muted-foreground text-xs">
@@ -141,6 +205,101 @@ export function ReviewRequestForm({
               seven days later.
             </p>
           )}
+        </div>
+      )}
+      {scope && !declining && !superseded && (
+        <div className="space-y-1.5">
+          {scopeReview && (
+            <p className="text-muted-foreground text-sm">
+              Current access {scopeReview.current_access} · Explicit access{" "}
+              {scopeReview.explicit_access ?? "none"} · Scope default{" "}
+              {scopeReview.default_access}
+            </p>
+          )}
+          <Label htmlFor={`${id}-scope`}>Approved access</Label>
+          <Select
+            value={approvedAccess}
+            onValueChange={(value) =>
+              setAccess(value === "write" ? "write" : "read")
+            }
+            disabled={
+              busy ||
+              scope.requested_access === "read" ||
+              scopeReview?.current_access === "read"
+            }
+          >
+            <SelectTrigger
+              id={`${id}-scope`}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {scopeReview?.current_access !== "read" && (
+                <SelectItem value="read">Read</SelectItem>
+              )}
+              {scope.requested_access === "write" && (
+                <SelectItem value="write">Write</SelectItem>
+              )}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {expiring && !declining && !superseded && (
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-grant-duration`}>Grant duration</Label>
+          <Select
+            value={temporary ? "temporary" : "permanent"}
+            onValueChange={(value) => setTemporary(value === "temporary")}
+            disabled={busy}
+          >
+            <SelectTrigger
+              id={`${id}-grant-duration`}
+              className="w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="permanent">Permanent</SelectItem>
+              <SelectItem value="temporary">Until a date and time</SelectItem>
+            </SelectContent>
+          </Select>
+          {temporary && (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-expires`}>
+                Expiration in your local time
+              </Label>
+              <Input
+                id={`${id}-expires`}
+                type="datetime-local"
+                value={expiration}
+                required
+                disabled={busy}
+                onChange={(event) => setExpiration(event.target.value)}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {type === "usage_discrepancy_report" && review && (
+        <div className="bg-muted/50 rounded-lg px-3 py-2 text-sm">
+          <p className="font-medium">Current usage</p>
+          <UsageCounts usage={review} />
+        </div>
+      )}
+      {reporting && !declining && !superseded && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${id}-resolution`}>
+            Resolution note shown to the requester
+          </Label>
+          <Textarea
+            id={`${id}-resolution`}
+            value={resolution}
+            required
+            maxLength={500}
+            disabled={busy}
+            onChange={(event) => setResolution(event.target.value)}
+          />
         </div>
       )}
       {type === "developer_access" && (
@@ -220,6 +379,8 @@ export function ReviewRequestForm({
               ? !reason.trim()
               : (Boolean(unavailable) && !superseded) ||
                 invalidLimit ||
+                (!superseded && reporting && !resolution.trim()) ||
+                (!superseded && expiring && invalidExpiry) ||
                 (deleting && !confirmed))
           }
         >
@@ -231,7 +392,9 @@ export function ReviewRequestForm({
                 ? "Close request"
                 : deleting
                   ? "Delete account"
-                  : "Approve and apply"}
+                  : reporting
+                    ? "Resolve report"
+                    : "Approve and apply"}
         </Button>
       </DialogFooter>
     </form>
