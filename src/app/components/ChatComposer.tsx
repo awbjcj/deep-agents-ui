@@ -4,12 +4,14 @@ import React, {
   useState,
   useRef,
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
-  FormEvent,
+  type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
 import { Square, ArrowUp, CornerDownLeft, ListPlus } from "lucide-react";
+import { toast } from "sonner";
 import { ApprovalModeControl } from "./ApprovalModeControl";
 import { AttachMenu } from "./AttachMenu";
 import { DeliveryModeControl } from "./DeliveryModeControl";
@@ -135,9 +137,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     const submissionRef = useRef(false);
     // Keep unsent text (including selected evidence) with its conversation.
     const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
-    const createdThreadRef = useRef(createdThreadId);
-    createdThreadRef.current = createdThreadId;
-    useEffect(() => {
+    useLayoutEffect(() => {
       if (!createdThreadId) return;
       const source = `${accountId ?? ""}:new-thread`;
       const target = `${accountId ?? ""}:${createdThreadId}`;
@@ -153,8 +153,6 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     }, [accountId, createdThreadId]);
     const draftKey = `${accountId ?? ""}:${threadId ?? "new-thread"}`;
     const draft = drafts[draftKey] ?? EMPTY_DRAFT;
-    const draftRef = useRef(draft);
-    draftRef.current = draft;
     const input = draft.text;
     const skillCatalog = useSkillReferenceCatalog(accountId);
     const setInput = useCallback(
@@ -163,6 +161,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           const oldDraft = previous[draftKey] ?? EMPTY_DRAFT;
           const text =
             typeof value === "function" ? value(oldDraft.text) : value;
+          if (text === oldDraft.text) return previous;
           return {
             ...previous,
             [draftKey]: {
@@ -248,22 +247,6 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     }, [evidenceRequest, onEvidenceConsumed, threadId, setInput]);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    const ensureAttachmentThreadId = useCallback(async () => {
-      const id = await ensureThreadId();
-      if (!threadId && id) {
-        setDrafts((previous) => {
-          if (!Object.hasOwn(previous, draftKey)) return previous;
-          const next = {
-            ...previous,
-            [`${accountId ?? ""}:${id}`]: previous[draftKey],
-          };
-          delete next[draftKey];
-          return next;
-        });
-      }
-      return id;
-    }, [ensureThreadId, threadId, draftKey, accountId]);
-
     // Attachments are available in every run mode. Proxy mode follows the
     // admin switch, and the server supplies the file size limit.
     const { attachmentsEnabled, uploadMaxMb } = useConnectivity();
@@ -279,7 +262,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     } = useAttachments({
       threadId,
       createdThreadId,
-      ensureThreadId: ensureAttachmentThreadId,
+      ensureThreadId,
       files,
       uploadMaxMb,
       onFilesChanged: onThreadFilesChanged,
@@ -355,22 +338,19 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     );
     const handleTextChange = useCallback(
       (text: string) => {
-        const current = draftRef.current;
         const kept = new Set(
-          reconcileFileReferences(
-            current.text,
-            text,
-            current.fileReferences
-          ).map((ref) => ref.path)
+          reconcileFileReferences(draft.text, text, draft.fileReferences).map(
+            (ref) => ref.path
+          )
         );
         setInput(text);
         releaseMentions(
-          current.fileReferences
+          draft.fileReferences
             .map((ref) => ref.path)
             .filter((path) => !kept.has(path))
         );
       },
-      [setInput, releaseMentions]
+      [draft, setInput, releaseMentions]
     );
     const handleRemoveAttachment = useCallback(
       (localId: string) => {
@@ -383,9 +363,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
     );
     const selectSkill = useCallback(
       (entry: SkillCatalogEntry, query: SkillQuery) => {
-        const current = draftRef.current;
         const next = insertSkillReference(
-          current.text,
+          draft.text,
           query,
           entry,
           skillReferences
@@ -396,15 +375,15 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             text: next.text,
             references: next.references,
             fileReferences: reconcileFileReferences(
-              current.text,
+              draft.text,
               next.text,
-              current.fileReferences
+              draft.fileReferences
             ),
           },
         }));
         return next;
       },
-      [draftKey, skillReferences]
+      [draft, draftKey, skillReferences]
     );
     const selectFile = useCallback(
       (entry: FileReferenceEntry, query: FileQuery) => {
@@ -414,28 +393,27 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         ]);
         if (!attached.includes(entry.path)) return null;
         added.forEach((path) => mentionOwnedPaths.current.add(path));
-        const current = draftRef.current;
         const next = insertFileReference(
-          current.text,
+          draft.text,
           query,
           entry,
-          current.fileReferences
+          draft.fileReferences
         );
         setDrafts((previous) => ({
           ...previous,
           [draftKey]: {
             text: next.text,
             references: reconcileSkillReferences(
-              current.text,
+              draft.text,
               next.text,
-              current.references
+              draft.references
             ),
             fileReferences: next.references,
           },
         }));
         return next;
       },
-      [fileUnavailableReason, addReferences, files, draftKey]
+      [fileUnavailableReason, addReferences, files, draft, draftKey]
     );
     const hasDraft =
       !!input.trim() ||
@@ -452,7 +430,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         ));
 
     const handleSubmit = useCallback(
-      async (e?: FormEvent, override?: MessageDelivery) => {
+      async (e?: FormEvent<HTMLFormElement>, override?: MessageDelivery) => {
         if (e) e.preventDefault();
         if (
           submissionRef.current ||
@@ -523,18 +501,23 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           }
           if (accepted !== false) {
             prepared.commit();
-            // Preserve text typed while the request was being accepted.
+            // A new conversation can move this draft while submission is pending.
+            // Match the submitted snapshot so edits made in the meantime survive.
             setDrafts((previous) => {
-              const keys = [draftKey];
-              if (!threadId && createdThreadRef.current)
-                keys.push(`${accountId ?? ""}:${createdThreadRef.current}`);
+              if (draft === EMPTY_DRAFT) return previous;
+              const submitted = Object.keys(previous).find(
+                (key) => previous[key] === draft
+              );
+              if (!submitted) return previous;
               const next = { ...previous };
-              for (const key of keys) {
-                if (next[key]?.text === input) next[key] = EMPTY_DRAFT;
-              }
+              delete next[submitted];
               return next;
             });
           }
+        } catch (error) {
+          toast.error("Message was not sent", {
+            description: error instanceof Error ? error.message : "Try again.",
+          });
         } finally {
           prepared.release();
           submissionRef.current = false;
@@ -552,9 +535,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         isLoading,
         hasQueue,
         delivery,
-        draftKey,
-        threadId,
-        accountId,
+        draft,
       ]
     );
 

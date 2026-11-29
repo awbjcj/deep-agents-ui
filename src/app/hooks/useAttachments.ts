@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { v4 as uuidv4 } from "uuid";
 import { toast } from "sonner";
 import {
@@ -105,6 +111,7 @@ function attachmentName(item: AttachmentState): string {
   }
 }
 
+/** Manage attachment uploads and reservations for the active conversation. */
 export function useAttachments({
   threadId,
   createdThreadId,
@@ -119,35 +126,21 @@ export function useAttachments({
   const draftCreationBaseline = useRef(createdThreadId);
   const itemsRef = useRef<AttachmentState[]>([]);
   const reserved = useRef(new Set<string>());
+  const pendingRemovals = useRef(new Set<string>());
   const uploadQueue = useRef<Promise<void>>(Promise.resolve());
 
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
-
-  useEffect(() => {
-    const stale = itemsRef.current.filter(
-      (item) =>
-        item.phase === "reference" &&
-        item.source_image_ref !== undefined &&
-        !(item.source_image_ref.artifact_path in files)
-    );
-    if (stale.length === 0) return;
-    const staleIds = new Set(stale.map((item) => item.localId));
-    setItems((previous) => {
-      const next = previous.filter((item) => !staleIds.has(item.localId));
+  // Upload callbacks and composer events can run before React commits a render.
+  const updateItems = useCallback(
+    (update: (current: AttachmentState[]) => AttachmentState[]) => {
+      const next = update(itemsRef.current);
       itemsRef.current = next;
-      return next;
-    });
-    toast.warning(
-      stale.length === 1
-        ? `Removed unavailable source image "${attachmentName(stale[0]!)}"`
-        : `Removed ${stale.length} unavailable source image references`
-    );
-  }, [files]);
+      setItems(next);
+    },
+    []
+  );
 
   // Keep draft uploads only when that draft became the new conversation.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = previousThreadId.current;
     const openedDraftConversation =
       previous === null &&
@@ -168,37 +161,50 @@ export function useAttachments({
       });
       aborters.current.forEach((c) => c.abort());
       aborters.current.clear();
-      setItems([]);
+      pendingRemovals.current.clear();
+      updateItems(() => []);
     }
     if (threadId === null && previous !== null)
       draftCreationBaseline.current = createdThreadId;
     previousThreadId.current = threadId;
-  }, [createdThreadId, threadId]);
+  }, [createdThreadId, threadId, updateItems]);
+
+  useEffect(() => {
+    const stale = itemsRef.current.filter(
+      (item) =>
+        item.phase === "reference" &&
+        item.source_image_ref !== undefined &&
+        !(item.source_image_ref.artifact_path in files)
+    );
+    if (stale.length === 0) return;
+    const staleIds = new Set(stale.map((item) => item.localId));
+    updateItems((items) => items.filter((item) => !staleIds.has(item.localId)));
+    toast.warning(
+      stale.length === 1
+        ? `Removed unavailable source image "${attachmentName(stale[0]!)}"`
+        : `Removed ${stale.length} unavailable source image references`
+    );
+  }, [files, updateItems]);
 
   // Abort in-flight uploads on unmount
   useEffect(() => {
-    const ref = aborters;
+    const uploads = aborters.current;
+    const removals = pendingRemovals.current;
     return () => {
-      ref.current.forEach((c) => c.abort());
+      uploads.forEach((c) => c.abort());
+      removals.clear();
     };
   }, []);
 
   const update = useCallback(
     (localId: string, next: AttachmentState | null) => {
-      setItems((prev) => {
-        let updated: AttachmentState[];
-        if (next === null) {
-          updated = prev.filter((it) => it.localId !== localId);
-        } else {
-          updated = prev.map((it) => (it.localId === localId ? next : it));
-        }
-        // Keep event handlers in the same tick from observing a removed chip.
-        // The effect remains the general render-to-ref synchronisation path.
-        itemsRef.current = updated;
-        return updated;
-      });
+      updateItems((items) =>
+        next === null
+          ? items.filter((item) => item.localId !== localId)
+          : items.map((item) => (item.localId === localId ? next : item))
+      );
     },
-    []
+    [updateItems]
   );
 
   const beginUpload = useCallback(
@@ -261,8 +267,11 @@ export function useAttachments({
 
   const addFiles = useCallback(
     (incoming: File[]) => {
-      // Read the ref, not render state, so two adds in one tick share the cap.
-      const remaining = UPLOAD_MAX_PER_SEND - itemsRef.current.length;
+      // Every addition uses the current batch size, including queued removals.
+      const remaining =
+        UPLOAD_MAX_PER_SEND -
+        itemsRef.current.length -
+        pendingRemovals.current.size;
       if (remaining <= 0) {
         toast.warning(`Max ${UPLOAD_MAX_PER_SEND} attachments per message.`);
         return;
@@ -293,13 +302,12 @@ export function useAttachments({
       if (accepted.length === 0) return;
 
       const states = accepted.map((a) => a.state);
-      itemsRef.current = [...itemsRef.current, ...states];
-      setItems((prev) => [...prev, ...states]);
+      updateItems((items) => [...items, ...states]);
       accepted.forEach((a) => {
         void beginUpload({ localId: a.state.localId, file: a.file });
       });
     },
-    [beginUpload, uploadMaxMb]
+    [beginUpload, updateItems, uploadMaxMb]
   );
 
   /**
@@ -323,7 +331,10 @@ export function useAttachments({
         .map((ref) => ref.path)
         .filter((path) => existingPaths.has(path));
       const added: string[] = [];
-      const remaining = UPLOAD_MAX_PER_SEND - itemsRef.current.length;
+      const remaining =
+        UPLOAD_MAX_PER_SEND -
+        itemsRef.current.length -
+        pendingRemovals.current.size;
 
       const accepted: AttachmentState[] = [];
       for (const ref of refs) {
@@ -347,15 +358,10 @@ export function useAttachments({
         });
       }
 
-      if (accepted.length > 0)
-        setItems((prev) => {
-          const next = [...prev, ...accepted];
-          itemsRef.current = next;
-          return next;
-        });
+      if (accepted.length > 0) updateItems((items) => [...items, ...accepted]);
       return { attached, added };
     },
-    []
+    [updateItems]
   );
 
   const remove = useCallback(
@@ -377,27 +383,26 @@ export function useAttachments({
         // outcome so the user knows the file left the conversation.
         const stateFilesKey = target.meta.state_files_key;
         const cleanupThreadId = target.threadId;
+        // Keep this slot available for rollback until the server confirms deletion.
+        pendingRemovals.current.add(localId);
         void (async () => {
           try {
             await deleteUpload(cleanupThreadId, stateFilesKey);
+            pendingRemovals.current.delete(localId);
             onFilesChanged?.(cleanupThreadId);
             toast.success(`Removed "${name}" from thread`);
           } catch (err) {
             // The server still owns the artifact, so put the chip back instead
             // of leaving the composer in a falsely-clean state. Do not restore
             // it after the user has moved to another conversation.
-            if (previousThreadId.current === cleanupThreadId) {
-              setItems((prev) => {
-                if (prev.some((item) => item.localId === target.localId)) {
-                  return prev;
-                }
-                const restored = [...prev];
+            if (pendingRemovals.current.delete(localId)) {
+              updateItems((items) => {
+                const restored = [...items];
                 restored.splice(
                   Math.min(targetIndex, restored.length),
                   0,
                   target
                 );
-                itemsRef.current = restored;
                 return restored;
               });
             }
@@ -413,14 +418,15 @@ export function useAttachments({
         toast.success(`Removed "${name}"`);
       }
     },
-    [onFilesChanged, update]
+    [onFilesChanged, update, updateItems]
   );
 
   const clear = useCallback(() => {
     aborters.current.forEach((c) => c.abort());
     aborters.current.clear();
-    setItems([]);
-  }, []);
+    pendingRemovals.current.clear();
+    updateItems(() => []);
+  }, [updateItems]);
 
   const prepareAttachments = useCallback((): PreparedAttachments => {
     const current = itemsRef.current;
@@ -489,16 +495,12 @@ export function useAttachments({
       release,
       commit: () => {
         release();
-        setItems((previous) => {
-          const next = previous.filter(
-            (item) => !reservedIds.has(item.localId)
-          );
-          itemsRef.current = next;
-          return next;
-        });
+        updateItems((items) =>
+          items.filter((item) => !reservedIds.has(item.localId))
+        );
       },
     };
-  }, [files]);
+  }, [files, updateItems]);
 
   const hasUploading = items.some((it) => it.phase === "uploading");
 
