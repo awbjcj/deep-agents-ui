@@ -317,7 +317,7 @@ test(
           const workspace = page.locator("#right-panel");
           await workspace.waitFor();
           await workspace
-            .getByRole("heading", { name: "Account permissions" })
+            .getByRole("heading", { name: "Tools for your account" })
             .waitFor();
           const box = await workspace.boundingBox();
           assert(

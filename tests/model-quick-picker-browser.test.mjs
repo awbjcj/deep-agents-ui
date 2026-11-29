@@ -551,7 +551,7 @@ test(
       await modelSelect.click();
       await page.getByRole("option", { name: /GPT-6/ }).click();
       await page
-        .getByRole("button", { name: "Save custom configuration" })
+        .getByRole("button", { name: "Save custom settings" })
         .click();
       await page.getByRole("button", { name: /^Model: GPT-6,/ }).waitFor();
       await releaseRead(page, pickerRead);
