@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Gauge } from "lucide-react";
+import { Gauge, GitBranch } from "lucide-react";
 import { MeterFill } from "@/components/ui/meter-fill";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTokenUsage } from "@/app/hooks/useTokenUsage";
@@ -17,6 +17,7 @@ import {
   splitUsageByEnforcement,
   type UsageDimension,
 } from "@/lib/usage";
+import { useConnectivity } from "@/providers/ConnectivityProvider";
 
 function usageBarClass(pct: number): string {
   if (pct >= 100) return "bg-destructive";
@@ -118,7 +119,28 @@ const BUDGET_LABELS: Record<UsageDimension, string> = {
 /** Review weekly model usage and request changes to account limits. */
 export function UsageSidebar() {
   const { data: usage, isLoading, mutate } = useTokenUsage();
+  const {
+    personalCopilotActive,
+    personalCopilotGithubLogin,
+    personalCopilotStatus,
+  } = useConnectivity();
   const [usageView, setUsageView] = useState<UsageDimension>("tokens");
+  const personalCopilotUsageHeading =
+    personalCopilotStatus === "quota_exhausted"
+      ? "Copilot quota exhausted"
+      : personalCopilotStatus === "auth_error"
+        ? "Copilot authorization required"
+        : personalCopilotActive
+          ? "Using personal GitHub Copilot credit"
+          : "Personal Copilot activity";
+  const personalCopilotUsageDescription =
+    personalCopilotStatus === "quota_exhausted"
+      ? "Your personal Copilot quota is exhausted. Organization usage remains separate."
+      : personalCopilotStatus === "auth_error"
+        ? "Re-authorize your personal Copilot account before agent calls can use it. Organization usage remains separate."
+        : personalCopilotActive
+          ? `Organization weekly quota is paused for agent calls${personalCopilotGithubLogin ? ` from @${personalCopilotGithubLogin}` : ""}.`
+          : "These calls are audited separately from organization weekly limits.";
   const budget = usage
     ? splitUsageByEnforcement(usage, usageView).primary
     : null;
@@ -166,6 +188,52 @@ export function UsageSidebar() {
               ariaLabel={`${BUDGET_LABELS[budget.dimension]} usage`}
               dimension={budget.dimension}
             />
+            {(personalCopilotActive ||
+              (usage.personal_copilot_calls ?? 0) > 0 ||
+              (usage.personal_copilot_weighted_tokens ?? 0) > 0) && (
+              <section
+                className="border-primary/25 bg-primary/5 rounded-lg border p-3"
+                aria-labelledby="personal-copilot-usage-heading"
+              >
+                <div className="flex items-start gap-2.5">
+                  <GitBranch
+                    className="text-primary mt-0.5 h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h4
+                      id="personal-copilot-usage-heading"
+                      className="text-sm font-semibold"
+                    >
+                      {personalCopilotUsageHeading}
+                    </h4>
+                    <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                      {personalCopilotUsageDescription}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="border-border/60 bg-background/70 rounded-md border p-2">
+                        <dt className="text-xxs text-muted-foreground font-medium tracking-wide uppercase">
+                          Calls
+                        </dt>
+                        <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
+                          {(usage.personal_copilot_calls ?? 0).toLocaleString()}
+                        </dd>
+                      </div>
+                      <div className="border-border/60 bg-background/70 rounded-md border p-2">
+                        <dt className="text-xxs text-muted-foreground font-medium tracking-wide uppercase">
+                          Weighted tokens
+                        </dt>
+                        <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums">
+                          {(
+                            usage.personal_copilot_weighted_tokens ?? 0
+                          ).toLocaleString()}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+              </section>
+            )}
             <RequestActions location="usage" />
           </section>
         )}

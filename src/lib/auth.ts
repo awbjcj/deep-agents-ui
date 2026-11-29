@@ -1567,6 +1567,7 @@ export interface AdminConnectivityUpdatePayload {
   xai_api_key_remote?: string;
   xai_api_key_gateway?: string;
   cf_aig_token?: string;
+  copilot_api_admin_key?: string;
   proxy_attachments_enabled?: boolean;
 }
 
@@ -1622,6 +1623,14 @@ export interface UserConnectivityResponse {
   proxy_attachments_enabled?: boolean;
   /** Per-file upload limit in whole decimal MB. */
   upload_max_mb?: number;
+  /** Personal Copilot connection metadata. Optional for older backends. */
+  personal_copilot_available?: boolean;
+  personal_copilot_connected?: boolean;
+  personal_copilot_active?: boolean;
+  personal_copilot_github_login?: string | null;
+  personal_copilot_enterprise_domain?: string | null;
+  personal_copilot_status?:
+    "disconnected" | "active" | "auth_error" | "quota_exhausted";
 }
 
 export interface UserConnectivityUpdatePayload {

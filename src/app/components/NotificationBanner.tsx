@@ -46,13 +46,19 @@ const SEVERITY_VISUAL: Record<string, SeverityVisual> = {
 };
 
 export function NotificationBanner() {
-  const { notifications, snooze, requestTokenFocus } = useNotifications();
+  const {
+    notifications,
+    snooze,
+    requestTokenFocus,
+    requestConnectivityFocus,
+  } = useNotifications();
 
   const handleAction = useCallback(
-    (service: string | null | undefined) => {
-      requestTokenFocus(service ?? null);
+    (target: string | null, service: string | null | undefined) => {
+      if (target === "connectivity") requestConnectivityFocus();
+      else requestTokenFocus(service ?? null);
     },
-    [requestTokenFocus]
+    [requestConnectivityFocus, requestTokenFocus]
   );
 
   if (notifications.length === 0) return null;
@@ -68,9 +74,12 @@ export function NotificationBanner() {
         const { Icon } = visual;
         const service = n.action_params?.service ?? null;
         const showActionButton =
-          !!n.action_label && n.action_target === "tokens";
+          !!n.action_label &&
+          (n.action_target === "tokens" || n.action_target === "connectivity");
         const isTokenNotice =
-          showActionButton && /_token_(expired|not_configured)$/.test(n.code);
+          showActionButton &&
+          n.action_target === "tokens" &&
+          /_token_(expired|not_configured)$/.test(n.code);
         const titleId = `notification-${n.id}-title`;
         // The title identifies the credential and the action opens its field.
         // Preserve Graph's cross-service impact and any other notice's detail.
@@ -132,7 +141,7 @@ export function NotificationBanner() {
                 size="sm"
                 variant="outline"
                 aria-describedby={titleId}
-                onClick={() => handleAction(service)}
+                onClick={() => handleAction(n.action_target, service)}
                 className="col-start-2 row-start-2 min-h-9 justify-self-start text-left text-xs whitespace-normal @sm/notices:col-start-3 @sm/notices:row-start-1"
               >
                 {n.action_label}

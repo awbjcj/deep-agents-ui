@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bot,
   BookOpen,
@@ -24,6 +24,7 @@ import { readBrowserStorage, writeBrowserStorage } from "@/lib/browserStorage";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SettingsDrafts } from "./settings/SettingsDrafts";
 import { useSettingsLeaveGuard } from "./settings/useSettingsDrafts";
+import { useNotifications } from "@/app/hooks/useNotifications";
 
 export type WorkspaceTab =
   | "models"
@@ -138,6 +139,8 @@ function WorkspacePanelContent({
   onEditingChange,
 }: WorkspacePanelProps) {
   const { user } = useAuth();
+  const { connectivityFocusNonce } = useNotifications();
+  const lastConnectivityFocus = useRef(connectivityFocusNonce);
   const [teamsTokenFocus, setTeamsTokenFocus] = useState<string | null>(null);
   const confirmLeave = useSettingsLeaveGuard();
   // Remember the last-opened tab across sessions so a user doing iterative
@@ -167,6 +170,12 @@ function WorkspacePanelContent({
     // A deep link is a navigation event, not a controlled tab value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTab]);
+
+  useEffect(() => {
+    if (lastConnectivityFocus.current === connectivityFocusNonce) return;
+    lastConnectivityFocus.current = connectivityFocusNonce;
+    changeTab("connectivity");
+  }, [changeTab, connectivityFocusNonce]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

@@ -24,9 +24,10 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useConnectivity } from "@/providers/ConnectivityProvider";
+import { PersonalCopilotPanel } from "@/app/components/PersonalCopilotPanel";
 
 export function ConnectivitySidebar() {
-  const { setRunModeLocal } = useConnectivity();
+  const { setRunModeLocal, refresh } = useConnectivity();
   const [data, setData] = useState<UserConnectivityResponse | null>(null);
   const [pendingMode, setPendingMode] = useState<RunMode>("gateway");
   const [proxyUrl, setProxyUrl] = useState("");
@@ -38,6 +39,20 @@ export function ConnectivitySidebar() {
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutosavedModeRef = useRef<RunMode | null>(null);
 
+  const reconcilePersonalCopilot = useCallback(async () => {
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+    const updated = await apiGetUserConnectivity();
+    lastAutosavedModeRef.current = updated.run_mode;
+    setData(updated);
+    setPendingMode(updated.run_mode);
+    setProxyUrl(updated.proxy_url);
+    setRunModeLocal(updated.run_mode);
+    await refresh();
+  }, [refresh, setRunModeLocal]);
+
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
@@ -48,6 +63,7 @@ export function ConnectivitySidebar() {
         setPendingMode(res.run_mode);
         setProxyUrl(res.proxy_url);
         setRunModeLocal(res.run_mode);
+        lastAutosavedModeRef.current = res.run_mode;
       })
       .catch(() => {
         if (mounted) setData(null);
@@ -127,6 +143,7 @@ export function ConnectivitySidebar() {
   // to the manual Save button. The guard ref stops a failed mode from looping.
   useEffect(() => {
     if (isLoading || isSaving || !data) return;
+    if (data.personal_copilot_active) return;
     if (pendingMode === data.run_mode) return;
     if (pendingMode === lastAutosavedModeRef.current) return;
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
@@ -218,16 +235,33 @@ export function ConnectivitySidebar() {
             />
           ) : (
             <>
+              {(data.personal_copilot_available ||
+                data.personal_copilot_connected) && (
+                <PersonalCopilotPanel
+                  showAdminDisabled={!data.personal_copilot_available}
+                  onConnectionChange={reconcilePersonalCopilot}
+                />
+              )}
+
               <h3 className="text-sm font-semibold tracking-tight">Run mode</h3>
 
               <div className="settings-surface space-y-3 p-4">
                 <ConnectivityModeSelector
                   value={pendingMode}
                   onValueChange={selectMode}
+                  disabled={data.personal_copilot_active === true}
                 />
-                <p className="text-muted-foreground text-xs">
-                  Your connection mode saves automatically.
-                </p>
+                {data.personal_copilot_active ? (
+                  <p className="border-primary/20 bg-primary/5 text-foreground rounded-md border p-2.5 text-xs leading-relaxed">
+                    Personal Copilot is active, so agent calls use the system
+                    Copilot proxy. Turn off personal credit above to edit
+                    connection mode.
+                  </p>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Your connection mode saves automatically.
+                  </p>
+                )}
 
                 {data && (
                   <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
@@ -263,6 +297,7 @@ export function ConnectivitySidebar() {
                     autoComplete="off"
                     spellCheck={false}
                     value={proxyUrl}
+                    disabled={data.personal_copilot_active === true}
                     onChange={(e) => setProxyUrl(e.target.value)}
                     placeholder="Leave blank to use the system proxy"
                     aria-describedby="user-proxy-url-hint"
@@ -275,7 +310,9 @@ export function ConnectivitySidebar() {
                     id="user-proxy-url-hint"
                     className="text-muted-foreground text-xs"
                   >
-                    Select Save connection to save the address.
+                    {data.personal_copilot_active
+                      ? "Managed by your active personal Copilot connection."
+                      : "Select Save connection to save the address."}
                   </p>
                 </div>
               )}
@@ -289,7 +326,9 @@ export function ConnectivitySidebar() {
             <Button
               type="button"
               onClick={handleSave}
-              disabled={isSaving || !dirty}
+              disabled={
+                isSaving || !dirty || data.personal_copilot_active === true
+              }
               className="min-h-touch h-auto min-w-0 whitespace-normal"
             >
               {isSaving ? (
@@ -320,7 +359,7 @@ export function ConnectivitySidebar() {
               type="button"
               variant="ghost"
               onClick={handleReset}
-              disabled={isSaving}
+              disabled={isSaving || data.personal_copilot_active === true}
               className="text-muted-foreground hover:text-foreground min-h-touch h-auto min-w-0 whitespace-normal"
             >
               <RotateCcw className="h-3 w-3" />

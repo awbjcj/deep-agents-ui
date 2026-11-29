@@ -22,6 +22,8 @@ export type TokenUsageSnapshot = {
   cost_pct: number;
   cost_is_unlimited: boolean;
   enforced: "tokens" | "calls";
+  personal_copilot_calls?: number;
+  personal_copilot_weighted_tokens?: number;
 };
 
 const POLL_MS = 30_000;

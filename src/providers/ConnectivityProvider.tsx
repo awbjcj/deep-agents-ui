@@ -36,6 +36,11 @@ interface ConnectivityContextValue {
    * mode change immediately.
    */
   setRunModeLocal: (mode: RunMode) => void;
+  personalCopilotAvailable: boolean;
+  personalCopilotConnected: boolean;
+  personalCopilotActive: boolean;
+  personalCopilotGithubLogin: string | null;
+  personalCopilotStatus: string;
 }
 
 const ConnectivityContext = createContext<ConnectivityContextValue | null>(
@@ -50,6 +55,13 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
   const [proxyAttachmentsEnabled, setProxyAttachmentsEnabled] = useState(true);
   const [uploadMaxMb, setUploadMaxMb] = useState<number>();
   const [isLoading, setIsLoading] = useState(false);
+  const [personalCopilot, setPersonalCopilot] = useState({
+    available: false,
+    connected: false,
+    active: false,
+    githubLogin: null as string | null,
+    status: "disconnected",
+  });
   // Only the latest request may commit, so a slow response for a previous
   // session cannot overwrite the current account's connectivity.
   const requestRef = useRef(0);
@@ -59,6 +71,13 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
     if (!user?.access_token) {
       setRunMode(null);
       setUploadMaxMb(undefined);
+      setPersonalCopilot({
+        available: false,
+        connected: false,
+        active: false,
+        githubLogin: null,
+        status: "disconnected",
+      });
       setIsLoading(false);
       return;
     }
@@ -69,6 +88,13 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       setRunMode(res.run_mode);
       setProxyAttachmentsEnabled(res.proxy_attachments_enabled ?? true);
       setUploadMaxMb(res.upload_max_mb);
+      setPersonalCopilot({
+        available: res.personal_copilot_available ?? false,
+        connected: res.personal_copilot_connected ?? false,
+        active: res.personal_copilot_active ?? false,
+        githubLogin: res.personal_copilot_github_login ?? null,
+        status: res.personal_copilot_status ?? "disconnected",
+      });
     } catch {
       // Best effort: keep the previous value. Attachment gating fails open
       // (enabled) so a transient fetch error never strands the upload UI.
@@ -94,6 +120,11 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       isLoading,
       refresh,
       setRunModeLocal,
+      personalCopilotAvailable: personalCopilot.available,
+      personalCopilotConnected: personalCopilot.connected,
+      personalCopilotActive: personalCopilot.active,
+      personalCopilotGithubLogin: personalCopilot.githubLogin,
+      personalCopilotStatus: personalCopilot.status,
     }),
     [
       runMode,
@@ -102,6 +133,7 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       isLoading,
       refresh,
       setRunModeLocal,
+      personalCopilot,
     ]
   );
 
