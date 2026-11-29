@@ -1,166 +1,51 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement, isValidElement } from "react";
+import { createElement } from "react";
 import { prerender } from "react-dom/static";
 import { renderToStaticMarkup } from "react-dom/server";
+import { PendingToolApprovals } from "../src/app/components/PendingToolApproval.tsx";
 
-import { BatchToolApprovalInterrupt } from "../src/app/components/BatchToolApprovalInterrupt.tsx";
-import {
-  PendingToolApproval,
-  PendingToolApprovals,
-} from "../src/app/components/PendingToolApproval.tsx";
-import { ToolApprovalInterrupt } from "../src/app/components/ToolApprovalInterrupt.tsx";
-import {
-  buildInterruptResume,
-  createInterruptResumeHandler,
-  selectPendingInterrupt,
-} from "../src/app/utils/interruptResume.ts";
-
-const sameNamedWrites = [
-  {
-    id: "first-write",
-    value: {
-      action_requests: [
-        {
-          name: "create_jira_ticket",
-          args: { title: "First ticket" },
-          description: "Create the **first** reviewed ticket.",
-        },
-      ],
-    },
-  },
-  {
-    id: "second-write",
-    value: {
-      action_requests: [
-        {
-          name: "create_jira_ticket",
-          args: { title: "Second ticket" },
-          description: "Create the **second** reviewed ticket.",
-        },
-      ],
-    },
-  },
-];
-
-function approvalHarness(initialPending) {
-  let pending = initialPending;
-  const submissions = [];
-  const staleIds = [];
-
-  return {
-    get pending() {
-      return pending;
-    },
-    submissions,
-    staleIds,
-    respondWith(nextPending) {
-      pending = nextPending;
-    },
-    async renderSelected() {
-      const interrupt = selectPendingInterrupt(pending);
-      const onResume = createInterruptResumeHandler({
-        getPending: () => pending,
-        selectedId: interrupt?.id,
-        submit: (resume) => submissions.push(resume),
-        onStale: () => staleIds.push(interrupt?.id),
-      });
-      const panel = PendingToolApproval({ interrupt, onResume });
-      const { prelude } = await prerender(panel);
-      return {
-        interrupt,
-        panel,
-        // Hydratable output separates adjacent text nodes with comments.
-        html: (await new Response(prelude).text()).replaceAll("<!-- -->", ""),
-      };
-    },
-  };
+function approvalPanel(interrupts, submittingIds = []) {
+  return createElement(PendingToolApprovals, {
+    interrupts,
+    submittingIds,
+    onSubmit() {},
+  });
 }
 
-function singleApprovalElement(panel) {
-  assert.ok(isValidElement(panel));
-  assert.equal(panel.type, "div");
-  const approval = panel.props.children;
-  assert.ok(isValidElement(approval));
-  assert.equal(approval.type, ToolApprovalInterrupt);
-  return approval;
-}
-
-test("same-named rendered writes advance by ID with fresh controls and deny stale callbacks", async () => {
-  const h = approvalHarness(sameNamedWrites);
-  const first = await h.renderSelected();
-  assert.equal(first.interrupt.id, "first-write");
-  assert.match(
-    first.html,
-    /Create the <strong>first<\/strong> reviewed ticket/
-  );
-  assert.doesNotMatch(first.html, /<strong>second<\/strong> reviewed ticket/);
-  assert.match(first.html, />Reject<\/button>/);
-  assert.match(first.html, />Edit<\/button>/);
-  assert.match(first.html, />Approve<\/button>/);
-
-  const firstApproval = singleApprovalElement(first.panel);
-  const rejection = {
-    decisions: [{ type: "reject", message: "Reject only the first" }],
-  };
-  firstApproval.props.onResume(rejection);
-  assert.deepEqual(h.submissions, [{ "first-write": rejection }]);
-
-  h.respondWith([sameNamedWrites[1]]);
-  const second = await h.renderSelected();
-  assert.equal(second.interrupt.id, "second-write");
-  assert.notEqual(second.panel.key, first.panel.key);
-  assert.match(
-    second.html,
-    /Create the <strong>second<\/strong> reviewed ticket/
-  );
-  assert.doesNotMatch(second.html, /<strong>first<\/strong> reviewed ticket/);
-  assert.match(second.html, />Reject<\/button>/);
-  assert.match(second.html, />Edit<\/button>/);
-  assert.match(second.html, />Approve<\/button>/);
-
-  firstApproval.props.onResume({ decisions: [{ type: "approve" }] });
-  assert.deepEqual(h.submissions, [{ "first-write": rejection }]);
-  assert.deepEqual(h.staleIds, ["first-write"]);
-
-  const edit = {
-    decisions: [
+const sameNamedWrites = ["First", "Second"].map((title) => ({
+  id: title.toLowerCase(),
+  value: {
+    action_requests: [
       {
-        type: "edit",
-        edited_action: {
-          name: "create_jira_ticket",
-          args: { title: "Edited second ticket" },
-        },
+        name: "create_jira_ticket",
+        args: { title },
+        description: `Create the **${title.toLowerCase()}** reviewed ticket.`,
       },
     ],
-  };
-  singleApprovalElement(second.panel).props.onResume(edit);
-  assert.deepEqual(h.submissions[1], { "second-write": edit });
+  },
+}));
+
+test("same-named approvals render the arguments for each interrupt", async () => {
+  const { prelude } = await prerender(approvalPanel(sameNamedWrites));
+  const html = (await new Response(prelude).text()).replaceAll("<!-- -->", "");
+  assert.match(html, /Create the <strong>first<\/strong> reviewed ticket/);
+  assert.match(html, /Create the <strong>second<\/strong> reviewed ticket/);
+  assert.equal([...html.matchAll(/>Approve<\/button>/g)].length, 2);
 });
 
-test("the selected single panel routes approval only to its interrupt ID", async () => {
-  const h = approvalHarness(sameNamedWrites);
-  h.respondWith([sameNamedWrites[1]]);
-  const second = await h.renderSelected();
-  const approval = { decisions: [{ type: "approve" }] };
-  singleApprovalElement(second.panel).props.onResume(approval);
-  assert.deepEqual(h.submissions, [{ "second-write": approval }]);
-});
-
-test("the selected multi-action search interrupt renders the real ordered batch panel", async () => {
-  const batchInterrupt = {
+test("a multi-action interrupt renders an ordered review with its allowed decisions", () => {
+  const batch = {
     id: "search-batch",
     value: {
       action_requests: [
         {
           name: "search_jira_tickets",
           args: { jql: "project = DEMO ORDER BY created DESC" },
-          description: "Search Jira before Confluence.",
         },
         {
           name: "search_confluence",
           args: { cql: 'space = "DEMO"' },
-          description: "Search Confluence after Jira.",
         },
       ],
       review_configs: [
@@ -175,81 +60,19 @@ test("the selected multi-action search interrupt renders the real ordered batch 
       ],
     },
   };
-  const h = approvalHarness([batchInterrupt]);
-  const rendered = await h.renderSelected();
-  assert.ok(isValidElement(rendered.panel));
-  assert.equal(rendered.panel.type, BatchToolApprovalInterrupt);
-  h.respondWith([structuredClone(batchInterrupt)]);
-  assert.equal((await h.renderSelected()).panel.key, rendered.panel.key);
-  const updated = structuredClone(batchInterrupt);
-  updated.value.action_requests[0].args.jql = "project = NEW";
-  h.respondWith([updated]);
-  assert.notEqual((await h.renderSelected()).panel.key, rendered.panel.key);
-  h.respondWith([batchInterrupt]);
-  assert.match(rendered.html, /Review pending actions/);
-  assert.match(rendered.html, /0 of 2 reviewed/);
+  const html = renderToStaticMarkup(approvalPanel([batch]));
+  assert.match(html, /Review pending actions/);
+  assert.match(html, /0 of 2 reviewed/);
   assert.ok(
-    rendered.html.indexOf("Search Jira before Confluence") <
-      rendered.html.indexOf("Search Confluence after Jira")
+    html.indexOf("Approval for search_jira_tickets") <
+      html.indexOf("Approval for search_confluence")
   );
-  assert.doesNotMatch(rendered.html, /Action [12] of 2/);
-  assert.match(
-    rendered.html,
-    /<button[^>]*disabled=""[^>]*>Continue<\/button>/
-  );
-
-  const decisions = {
-    decisions: [
-      {
-        type: "edit",
-        edited_action: {
-          name: "search_jira_tickets",
-          args: { jql: "project = DEMO ORDER BY priority DESC" },
-        },
-      },
-      { type: "reject", message: "Skip Confluence" },
-    ],
-  };
-  rendered.panel.props.onResume(decisions);
-  assert.deepEqual(h.submissions, [{ "search-batch": decisions }]);
-  assert.deepEqual(
-    h.submissions[0]["search-batch"].decisions.map((decision) =>
-      decision.type === "edit" ? decision.edited_action.name : decision.type
-    ),
-    ["search_jira_tickets", "reject"]
-  );
-});
-
-test("resume helpers preserve exact payloads and reject missing IDs", () => {
-  const pending = [
-    {
-      id: "first",
-    },
-  ];
-  const decision = { decisions: [{ type: "approve" }] };
-  assert.equal(selectPendingInterrupt(pending).id, "first");
-  assert.deepEqual(buildInterruptResume(pending, "first", decision), {
-    first: decision,
-  });
-  assert.throws(
-    () => buildInterruptResume([], "first", decision),
-    /no longer pending/
-  );
-  assert.equal(selectPendingInterrupt([]), undefined);
-  assert.throws(
-    () => buildInterruptResume([], undefined, decision),
-    /no longer pending/
-  );
+  assert.equal([...html.matchAll(/>Edit<\/button>/g)].length, 1);
+  assert.match(html, /<button[^>]*disabled=""[^>]*>Continue<\/button>/);
 });
 
 test("concurrent panels disable only their own submission", () => {
-  const html = renderToStaticMarkup(
-    createElement(PendingToolApprovals, {
-      interrupts: sameNamedWrites,
-      submittingIds: ["first-write"],
-      onResume: () => {},
-    })
-  );
+  const html = renderToStaticMarkup(approvalPanel(sameNamedWrites, ["first"]));
   assert.match(html, /Approving\.\.\./);
   assert.match(html, />Approve<\/button>/);
 });

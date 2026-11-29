@@ -20,12 +20,11 @@ import { v4 as uuidv4 } from "uuid";
 import type { TodoItem } from "@/app/types/types";
 import {
   ApprovalReviewError,
-  buildInterruptResume,
-  createInterruptResumeHandler,
   currentApprovalDecisions,
   pendingApprovalInterrupts,
-  selectPendingInterrupt,
   validateResumeIds,
+  type ApprovalDecisions,
+  type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
@@ -40,7 +39,6 @@ import {
   MessageDeliveryError,
   type MessageDelivery,
 } from "@/lib/message-delivery";
-import type { ResumeInterruptValue } from "@/app/types/types";
 import {
   isUserTurn,
   useProcessedMessages,
@@ -1384,38 +1382,51 @@ export function useChat({
 
   const submitApproval = useCallback(
     async (
-      resume: Record<string, ResumeInterruptValue>,
-      mode?: AutomaticApprovalMode,
-      signal?: AbortSignal
+      resume: ApprovalDecisions,
+      reviewed: readonly ApprovalInterrupt[],
+      automation?: { mode: AutomaticApprovalMode; signal: AbortSignal }
     ): Promise<false | readonly string[]> => {
-      validateResumeIds(Object.keys(resume));
+      const { mode, signal } = automation ?? {};
+      const requestedIds = Object.keys(resume);
+      validateResumeIds(requestedIds);
       if (!activeAssistant?.assistant_id) {
         throw new ApprovalReviewError(
           "The assistant is still loading. Try again shortly."
         );
       }
       let dispatchedIds: string[] | null = null;
-      const reviewed = [...pendingApprovalsRef.current];
       try {
         await trackApprovalSubmission(
-          Object.keys(resume),
+          requestedIds,
           async (isCurrent, actionSignal, onAccepted) => {
             if (!threadId) throw new Error("No conversation is selected.");
-            // Read the server: React may not have rendered the preceding resume yet.
-            const preflightSignal = AbortSignal.any([
-              actionSignal,
-              AbortSignal.timeout(15000),
-            ]);
+            const readHead = () =>
+              client.threads.getState<StateType>(threadId, undefined, {
+                subgraphs: true,
+                signal: AbortSignal.any([
+                  actionSignal,
+                  AbortSignal.timeout(15000),
+                ]),
+              });
+            const publishHead = async (
+              state: ThreadState<StateType>,
+              interrupts: ReturnType<typeof pendingApprovalInterrupts>
+            ) => {
+              setVerifiedApprovalHead({
+                threadId,
+                connection: client,
+                state,
+              });
+              if (!streamRef.current.isLoading) {
+                restoredValues.current = { values: state.values, interrupts };
+                await detachStream(threadId, () => streamRef.current.stop());
+                setApprovalSnapshotVersion((previous) => previous + 1);
+              }
+            };
+            // Check the snapshot the reviewer saw against the current server head.
             let snapshot;
             try {
-              snapshot = await client.threads.getState<StateType>(
-                threadId,
-                undefined,
-                {
-                  subgraphs: true,
-                  signal: preflightSignal,
-                }
-              );
+              snapshot = await readHead();
             } catch (error) {
               if (!isCurrent()) return;
               throw error;
@@ -1424,21 +1435,9 @@ export function useChat({
             const pending = pendingApprovalInterrupts(snapshot);
             const current = currentApprovalDecisions(resume, reviewed, pending);
             const ids = Object.keys(current);
-            if (ids.length !== Object.keys(resume).length) {
-              // The expanded state is authoritative even if history lags it.
-              setVerifiedApprovalHead({
-                threadId,
-                connection: client,
-                state: snapshot,
-              });
-              if (!streamRef.current.isLoading) {
-                restoredValues.current = {
-                  values: snapshot.values,
-                  interrupts: pending,
-                };
-                await detachStream(threadId, () => streamRef.current.stop());
-                setApprovalSnapshotVersion((previous) => previous + 1);
-              }
+            if (ids.length !== requestedIds.length) {
+              await publishHead(snapshot, pending);
+              if (!isCurrent() || threadIdRef.current !== threadId) return;
               if (!mode)
                 throw new ApprovalReviewError(
                   "This approval is no longer pending. Review the current action."
@@ -1517,37 +1516,15 @@ export function useChat({
             }
             if (!isCurrent() || threadIdRef.current !== threadId) return;
             try {
-              const latest = await client.threads.getState<StateType>(
-                threadId,
-                undefined,
-                {
-                  subgraphs: true,
-                  signal: AbortSignal.any([
-                    actionSignal,
-                    AbortSignal.timeout(15000),
-                  ]),
-                }
-              );
+              const latest = await readHead();
               if (!isCurrent() || threadIdRef.current !== threadId) return;
               const pending = pendingApprovalInterrupts(latest);
               const remaining = new Set(pending.map((item) => item.id));
+              await publishHead(latest, pending);
               if (ids.some((id) => remaining.has(id))) {
                 throw new ApprovalReviewError(
                   "The approval is still pending. Review it and try again."
                 );
-              }
-              setVerifiedApprovalHead({
-                threadId,
-                connection: client,
-                state: latest,
-              });
-              if (!streamRef.current.isLoading) {
-                restoredValues.current = {
-                  values: latest.values,
-                  interrupts: pending,
-                };
-                await detachStream(threadId, () => streamRef.current.stop());
-                setApprovalSnapshotVersion((previous) => previous + 1);
               }
             } catch (error) {
               if (!isCurrent()) return;
@@ -1600,22 +1577,22 @@ export function useChat({
   approvalModeRef.current = approvals.mode;
   const { onManualResume, reset: resetApprovalMode } = approvals;
 
-  const interrupt = selectPendingInterrupt(pendingApprovals);
-  const selectedInterruptId = interrupt?.id;
   const resumeInterrupts = useCallback(
-    (resume: Record<string, ResumeInterruptValue>) => {
-      try {
-        for (const [id, decision] of Object.entries(resume)) {
-          buildInterruptResume(pendingApprovalsRef.current, id, decision);
-        }
-      } catch {
+    (resume: ApprovalDecisions, reviewed: readonly ApprovalInterrupt[]) => {
+      const ids = Object.keys(resume);
+      const current = currentApprovalDecisions(
+        resume,
+        reviewed,
+        pendingApprovalsRef.current
+      );
+      if (Object.keys(current).length !== ids.length) {
         toast.error(
           "This approval is no longer pending. Review the current action."
         );
         return;
       }
-      approvalModeRef.current = onManualResume(Object.keys(resume));
-      void submitApproval(resume).catch((error: unknown) => {
+      approvalModeRef.current = onManualResume(ids);
+      void submitApproval(resume, reviewed).catch((error: unknown) => {
         toast.error(
           "Could not submit the approval. Review the current action and try again.",
           {
@@ -1629,21 +1606,6 @@ export function useChat({
     },
     [onManualResume, submitApproval]
   );
-  const resumeInterrupt = useCallback(
-    (value: ResumeInterruptValue, interruptId = selectedInterruptId) =>
-      createInterruptResumeHandler({
-        getPending: () => pendingApprovalsRef.current,
-        selectedId: interruptId,
-        submit: resumeInterrupts,
-        onStale: () => {
-          toast.error(
-            "This approval is no longer pending. Review the current action."
-          );
-        },
-      })(value),
-    [selectedInterruptId, resumeInterrupts]
-  );
-
   const stopStream = useCallback(async () => {
     resetApprovalMode();
     cancelQueuedApprovals();
@@ -1732,7 +1694,6 @@ export function useChat({
       isStopping,
       historyError,
       retryHistory,
-      interrupt,
       interrupts: pendingApprovals,
       getMessagesMetadata,
       sendMessage,
@@ -1741,7 +1702,6 @@ export function useChat({
       continueStream,
       stopStream,
       markCurrentThreadAsResolved,
-      resumeInterrupt,
       resumeInterrupts,
       approvals,
       taskVerification,
@@ -1772,7 +1732,6 @@ export function useChat({
       isStopping,
       historyError,
       retryHistory,
-      interrupt,
       pendingApprovals,
       getMessagesMetadata,
       sendMessage,
@@ -1781,7 +1740,6 @@ export function useChat({
       continueStream,
       stopStream,
       markCurrentThreadAsResolved,
-      resumeInterrupt,
       resumeInterrupts,
       approvals,
       taskVerification,

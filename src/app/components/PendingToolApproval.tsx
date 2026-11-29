@@ -5,89 +5,78 @@ import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
 import type {
-  RawReviewConfig,
-  ResumeInterruptValue,
+  ApprovalDecisions,
+  ApprovalInterrupt,
+} from "@/app/utils/interruptResume";
+import type {
   ReviewConfig,
   ToolApprovalInterruptData,
 } from "@/app/types/types";
 
-interface PendingInterrupt {
-  id?: string;
-  value?: unknown;
-}
-
-interface PendingToolApprovalProps {
-  interrupt?: PendingInterrupt;
-  onResume: (value: ResumeInterruptValue) => void;
-  isLoading?: boolean;
-}
-
-function reviewConfigs(
-  value: Partial<ToolApprovalInterruptData>
-): Map<string, ReviewConfig> {
-  return new Map<string, ReviewConfig>(
-    (Array.isArray(value.review_configs) ? value.review_configs : [])
-      .map((rawConfig: RawReviewConfig) => {
-        const actionName = rawConfig.actionName ?? rawConfig.action_name;
-        if (!actionName) return null;
-        return [
-          actionName,
-          {
-            actionName,
-            allowedDecisions:
-              rawConfig.allowedDecisions ?? rawConfig.allowed_decisions,
-          },
-        ] as [string, ReviewConfig];
-      })
-      .filter((entry): entry is [string, ReviewConfig] => entry !== null)
-  );
-}
-
-export function PendingToolApproval({
-  interrupt,
-  onResume,
-  isLoading,
-}: PendingToolApprovalProps) {
-  const value = interrupt?.value as
+function reviewGroup(interrupt: ApprovalInterrupt) {
+  const value = interrupt.value as
     Partial<ToolApprovalInterruptData> | undefined;
-  if (!value || !Array.isArray(value.action_requests)) {
+  if (
+    !interrupt.id ||
+    !Array.isArray(value?.action_requests) ||
+    !value.action_requests.length
+  ) {
     return null;
   }
+  const configs = new Map<string, ReviewConfig>();
+  if (Array.isArray(value.review_configs)) {
+    for (const config of value.review_configs) {
+      const actionName = config?.actionName ?? config?.action_name;
+      if (actionName) {
+        configs.set(actionName, {
+          actionName,
+          allowedDecisions: config.allowedDecisions ?? config.allowed_decisions,
+        });
+      }
+    }
+  }
+  return {
+    id: interrupt.id,
+    interrupt,
+    actions: value.action_requests,
+    configs: value.action_requests.map((action) => configs.get(action.name)),
+  };
+}
 
-  const actionRequests = value.action_requests;
-  // Keep review drafts across refreshed copies of the same pending interrupt.
-  const reviewKey = JSON.stringify([
-    interrupt?.id,
-    actionRequests,
-    value.review_configs,
-  ]);
-  const reviewConfigsMap = reviewConfigs(value);
+type ReviewGroup = NonNullable<ReturnType<typeof reviewGroup>>;
+type SubmitReview = (
+  resume: ApprovalDecisions,
+  reviewed: readonly ApprovalInterrupt[]
+) => void;
 
-  if (actionRequests.length > 1) {
+function ReviewPanel({
+  group,
+  onSubmit,
+  isLoading,
+}: {
+  group: ReviewGroup;
+  onSubmit: SubmitReview;
+  isLoading: boolean;
+}) {
+  const { id, interrupt, actions, configs } = group;
+  const onResume = (value: ApprovalDecisions[string]) =>
+    onSubmit({ [id]: value }, [interrupt]);
+  if (actions.length > 1) {
     return (
       <BatchToolApprovalInterrupt
-        key={reviewKey}
-        actionRequests={actionRequests}
-        reviewConfigsMap={reviewConfigsMap}
+        actionRequests={actions}
+        reviewConfigs={configs}
         onResume={onResume}
         isLoading={isLoading}
       />
     );
   }
 
-  const actionRequest = actionRequests[0];
-  if (!actionRequest) {
-    return null;
-  }
-
   return (
-    <div
-      key={reviewKey}
-      className="mt-4 flex w-full flex-col gap-3"
-    >
+    <div className="mt-4 flex w-full flex-col gap-3">
       <ToolApprovalInterrupt
-        actionRequest={actionRequest}
-        reviewConfig={reviewConfigsMap.get(actionRequest.name)}
+        actionRequest={actions[0]}
+        reviewConfig={configs[0]}
         onResume={onResume}
         isLoading={isLoading}
       />
@@ -99,44 +88,23 @@ export function PendingToolApproval({
 export function PendingToolApprovals({
   interrupts,
   submittingIds,
-  onResume,
-  onResumeBatch,
+  onSubmit,
 }: {
-  interrupts: readonly PendingInterrupt[];
+  interrupts: readonly ApprovalInterrupt[];
   submittingIds: readonly string[];
-  onResume: (value: ResumeInterruptValue, interruptId?: string) => void;
-  onResumeBatch?: (decisions: Record<string, ResumeInterruptValue>) => void;
+  onSubmit: SubmitReview;
 }) {
   const [reviewTogether, setReviewTogether] = useState(false);
-  const groups = interrupts.flatMap((interrupt) => {
-    const value = interrupt.value as
-      Partial<ToolApprovalInterruptData> | undefined;
-    if (
-      !interrupt.id ||
-      !value ||
-      !Array.isArray(value.action_requests) ||
-      !value.action_requests.length
-    )
-      return [];
-    return [
-      {
-        id: interrupt.id,
-        actions: value.action_requests,
-        configs: reviewConfigs(value),
-        value,
-      },
-    ];
-  });
+  const groups = interrupts.map(reviewGroup).filter((group) => group !== null);
   const canReviewTogether =
-    !!onResumeBatch &&
     groups.length > 1 &&
     new Set(groups.map((group) => group.id)).size === groups.length;
-  const separate = interrupts.map((interrupt) => (
-    <PendingToolApproval
-      key={interrupt.id}
-      interrupt={interrupt}
-      isLoading={!!interrupt.id && submittingIds.includes(interrupt.id)}
-      onResume={(value) => onResume(value, interrupt.id)}
+  const separate = groups.map((group) => (
+    <ReviewPanel
+      key={JSON.stringify([group.id, group.interrupt.value])}
+      group={group}
+      isLoading={submittingIds.includes(group.id)}
+      onSubmit={onSubmit}
     />
   ));
   if (!canReviewTogether) return separate;
@@ -153,15 +121,15 @@ export function PendingToolApprovals({
       </div>
       {reviewTogether ? (
         <BatchToolApprovalInterrupt
-          key={JSON.stringify(groups.map(({ id, value }) => [id, value]))}
-          actionRequests={groups.flatMap((group) => group.actions)}
-          reviewConfigs={groups.flatMap((group) =>
-            group.actions.map((action) => group.configs.get(action.name))
+          key={JSON.stringify(
+            groups.map(({ id, interrupt }) => [id, interrupt.value])
           )}
+          actionRequests={groups.flatMap((group) => group.actions)}
+          reviewConfigs={groups.flatMap((group) => group.configs)}
           isLoading={groups.some((group) => submittingIds.includes(group.id))}
           onResume={({ decisions }) => {
             let offset = 0;
-            const resume: Record<string, ResumeInterruptValue> = {};
+            const resume: ApprovalDecisions = {};
             for (const group of groups) {
               resume[group.id] = {
                 decisions: decisions.slice(
@@ -171,7 +139,10 @@ export function PendingToolApprovals({
               };
               offset += group.actions.length;
             }
-            onResumeBatch(resume);
+            onSubmit(
+              resume,
+              groups.map((group) => group.interrupt)
+            );
           }}
         />
       ) : (

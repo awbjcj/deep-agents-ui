@@ -1,20 +1,12 @@
 "use client";
 
-import React, {
-  useState,
-  useMemo,
-  useCallback,
-  useEffect,
-  useRef,
-  useId,
-} from "react";
+import React, { useState, useMemo, useCallback, useId } from "react";
 import { ChevronDown, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ToolCall, ActionRequest, ReviewConfig } from "@/app/types/types";
+import type { ToolCall } from "@/app/types/types";
 import { cn } from "@/lib/utils";
 import { LoadExternalComponent } from "@langchain/langgraph-sdk/react-ui";
-import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
 import { CodeAnalysisJob } from "@/app/components/CodeAnalysisJob";
 
 import { parseToolEvidence } from "@/lib/tool-evidence";
@@ -44,9 +36,6 @@ interface ToolCallBoxProps {
   uiComponent?: any;
   stream?: any;
   graphId?: string;
-  actionRequest?: ActionRequest;
-  reviewConfig?: ReviewConfig;
-  onResume?: (value: any) => void;
   isLoading?: boolean;
   /** Conversation files, so saved source images render without a request. */
   files?: Record<string, unknown>;
@@ -96,33 +85,16 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     uiComponent,
     stream,
     graphId,
-    actionRequest,
-    reviewConfig,
-    onResume,
     isLoading,
     files,
     showAnalysisJob = true,
   }) => {
-    const [isExpanded, setIsExpanded] = useState(() => !!actionRequest);
+    const [isExpanded, setIsExpanded] = useState(false);
     const [pointerMotion, setPointerMotion] = useState(false);
     const contentId = useId();
     const [expandedArgs, setExpandedArgs] = useState<Record<string, boolean>>(
       {}
     );
-
-    // actionRequest (a pending human-approval request) often arrives
-    // asynchronously after this box's initial mount (the tool call streams
-    // in before the interrupt data resolves), so the useState initializer
-    // above can lock in `false`. Force-expand the first time it becomes
-    // available so approval boxes are never hidden by default. Other tool
-    // calls (including GenUI) remain collapsed by default.
-    const hasAutoExpandedRef = useRef(!!actionRequest);
-    useEffect(() => {
-      if (!hasAutoExpandedRef.current && actionRequest) {
-        hasAutoExpandedRef.current = true;
-        setIsExpanded(true);
-      }
-    }, [actionRequest]);
 
     const { name, args, result, status } = useMemo(() => {
       return {
@@ -179,11 +151,9 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           : null,
       [name, result, status, evidence.length, presentation, wikiPage]
     );
-    const hasExternalComponent =
-      !(actionRequest && onResume) && !!(uiComponent && stream && graphId);
+    const hasExternalComponent = !!(uiComponent && stream && graphId);
     const hasContent =
       hasExternalComponent ||
-      !!actionRequest ||
       result != null ||
       Object.keys(args).length > 0;
     const analysisJobId = useMemo(
@@ -334,16 +304,6 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                   fallback={resultView}
                 />
                 {result != null && <RawToolResult result={result} />}
-              </div>
-            ) : actionRequest && onResume ? (
-              // Pending approval uses the same controls even if an artifact is present.
-              <div className="mt-4">
-                <ToolApprovalInterrupt
-                  actionRequest={actionRequest}
-                  reviewConfig={reviewConfig}
-                  onResume={onResume}
-                  isLoading={isLoading}
-                />
               </div>
             ) : (
               <>

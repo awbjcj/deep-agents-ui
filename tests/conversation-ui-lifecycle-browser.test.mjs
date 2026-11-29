@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import test from "node:test";
 import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
 
@@ -44,7 +44,7 @@ test(
         {
           name: "fixture-services",
           setup(builder) {
-            builder.onLoad({ filter: /\/ChatProvider\.tsx$/ }, () => ({
+            builder.onLoad({ filter: /[\\/]ChatProvider\.tsx$/ }, () => ({
               loader: "tsx",
               contents: `
                 import React, { createContext, useContext } from 'react';
@@ -53,29 +53,26 @@ test(
                   processedMessages:[], messages:[], todos:[], files:{}, ui:[],
                   pendingFilePaths:new Set(), sourceImageAttachments:{}, sourceAttachmentRecords:{},
                   isLoading:false, approvalSubmittingIds:[], isThreadLoading:false, approvals:[],
-                  setFiles:async()=>{}, refreshFiles:async()=>{}, resumeInterrupt:async(_value,id)=>{ window.approvalClicks = (window.approvalClicks ?? 0) + 1; window.lastApprovalId = id; }
+                  setFiles:async()=>{}, refreshFiles:async()=>{}, resumeInterrupts:(decisions)=>{ window.approvalClicks = (window.approvalClicks ?? 0) + 1; window.lastApprovalId = Object.keys(decisions)[0]; }
                 };
                 export const FixtureContext = createContext(initialChat);
                 export const useChatContext = () => useContext(FixtureContext);
               `,
             }));
-            builder.onLoad({ filter: /\/AuthProvider\.tsx$/ }, () => ({
+            builder.onLoad({ filter: /[\\/]AuthProvider\.tsx$/ }, () => ({
               contents:
                 "export const useAuth = () => ({user:{user_id:'user',role:'developer',can_use_code_analyzer:true}});",
               loader: "js",
             }));
-            builder.onLoad({ filter: /\/lib\/auth\.ts$/ }, () => ({
+            builder.onLoad({ filter: /[\\/]lib[\\/]auth\.ts$/ }, () => ({
               contents:
                 "export const apiFetch=(url,options)=>fetch('/api'+url,options); export const extractErrorMessage=(detail,fallback)=>typeof detail==='string'?detail:fallback; export const getAuthUser=()=>null;",
               loader: "js",
             }));
             builder.onLoad(
-              { filter: /\/(ChatComposer|NotificationBanner)\.tsx$/ },
+              { filter: /[\\/](ChatComposer|NotificationBanner)\.tsx$/ },
               ({ path }) => ({
-                contents: `export const ${path
-                  .split("/")
-                  .at(-1)
-                  .replace(".tsx", "")} = () => null;`,
+                contents: `export const ${basename(path, ".tsx")} = () => null;`,
                 loader: "js",
               })
             );
@@ -182,12 +179,12 @@ test(
         window.updateChat({
           isLoading: true,
           serverQueuedCount: 1,
-          interrupt: {
+          interrupts: [{
             id: "human-review",
             value: {
               action_requests: [{ name: "send_email", args: {} }],
             },
-          },
+          }],
         })
       );
       const approve = page.getByRole("button", {
@@ -245,7 +242,6 @@ test(
         window.updateChat({
           isLoading: false,
           serverQueuedCount: 0,
-          interrupt: undefined,
           interrupts: undefined,
           approvalSubmittingIds: [],
         })

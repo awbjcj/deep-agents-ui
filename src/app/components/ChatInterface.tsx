@@ -240,12 +240,10 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       isThreadLoading,
       historyError,
       retryHistory,
-      interrupt,
-      interrupts = interrupt ? [interrupt] : [],
+      interrupts = [],
       sendMessage,
       ensureThreadId,
       stopStream,
-      resumeInterrupt,
       resumeInterrupts,
       approvals,
       createdThreadId,
@@ -254,6 +252,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       isStopping,
       taskVerification,
     } = useChatContext();
+    const hasPendingApproval = interrupts.length > 0;
     // Once the latest answer is being checked or has an outcome, the status
     // card reports progress; an earlier answer's outcome never silences a new
     // turn's activity.
@@ -262,7 +261,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       isLoading &&
         !isThreadLoading &&
         !isLatestTaskOutcome(taskVerification?.outcome, messages),
-      !!interrupt
+      hasPendingApproval
     );
     const checkNumbers = useMemo(
       () => rubricCheckNumbers(processedMessages),
@@ -312,7 +311,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       !isThreadLoading &&
       !historyError &&
       !isLoading &&
-      !interrupt &&
+      !hasPendingApproval &&
       processedMessages.length === 0 &&
       !(
         analysisThreadId &&
@@ -459,7 +458,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                               }
                               ui={messageUi}
                               stream={messageUi?.length ? stream : undefined}
-                              onResumeInterrupt={resumeInterrupt}
                               graphId={assistant?.graph_id}
                               threadRatings={threadRatings}
                               ratingToolContext={ratingToolsByMessage.get(data.stableKey)}
@@ -479,8 +477,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 {candidateIndex === -1 && outcomeStatus}
                 <PendingToolApprovals
                   interrupts={interrupts}
-                  onResume={resumeInterrupt}
-                  onResumeBatch={resumeInterrupts}
+                  onSubmit={resumeInterrupts}
                   submittingIds={approvalSubmittingIds}
                 />
                 <AgentActivity
@@ -766,7 +763,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                             sourceAttachmentRecords={sourceAttachmentRecords}
                             removeSourceImage={removeSourceImage}
                             editDisabled={
-                              isLoading === true || interrupt !== undefined
+                              isLoading === true || hasPendingApproval
                             }
                           />
                         </div>
@@ -783,7 +780,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                   accountId={user?.user_id ?? ""}
                   threadId={analysisThreadId}
                   ensureThreadId={ensureThreadId}
-                  chatBusy={isLoading || isThreadLoading || Boolean(interrupt)}
+                  chatBusy={isLoading || isThreadLoading || hasPendingApproval}
                   open={workspaceOpen}
                   onOpenChange={setWorkspaceOpen}
                   onJobSubmitted={refreshAnalysis}

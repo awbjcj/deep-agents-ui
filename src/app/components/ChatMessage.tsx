@@ -22,12 +22,7 @@ import {
   RubricRevisionCard,
   TaskStatusNotice,
 } from "@/app/components/TaskOutcomeStatus";
-import type {
-  SubAgent,
-  ToolCall,
-  ActionRequest,
-  ReviewConfig,
-} from "@/app/types/types";
+import type { SubAgent, ToolCall } from "@/app/types/types";
 import type { Message } from "@langchain/langgraph-sdk";
 import type { SubagentStream } from "@langchain/langgraph-sdk/react";
 import {
@@ -60,11 +55,8 @@ interface ChatMessageProps {
   subagentStreams?: ReadonlyMap<string, SubagentStream>;
   isLoading?: boolean;
   isStreaming?: boolean;
-  actionRequestsMap?: Map<string, ActionRequest>;
-  reviewConfigsMap?: Map<string, ReviewConfig>;
   ui?: any[];
   stream?: any;
-  onResumeInterrupt?: (value: any) => void;
   graphId?: string;
   threadRatings?: ThreadRatings | null;
   ratingToolContext?: string;
@@ -82,11 +74,8 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     subagentStreams,
     isLoading,
     isStreaming,
-    actionRequestsMap,
-    reviewConfigsMap,
     ui,
     stream,
-    onResumeInterrupt,
     graphId,
     threadRatings,
     ratingToolContext,
@@ -481,8 +470,6 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 if (subAgents.some((agent) => agent.id === toolCall.id))
                   return null;
                 const toolCallGenUiComponent = uiByToolCallId.get(toolCall.id);
-                const actionRequest = actionRequestsMap?.get(toolCall.name);
-                const reviewConfig = reviewConfigsMap?.get(toolCall.name);
                 return (
                   <ToolCallBox
                     showAnalysisJob={false}
@@ -492,9 +479,6 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     uiComponent={toolCallGenUiComponent}
                     stream={toolCallGenUiComponent ? stream : undefined}
                     graphId={graphId}
-                    actionRequest={actionRequest}
-                    reviewConfig={reviewConfig}
-                    onResume={onResumeInterrupt}
                     isLoading={isLoading}
                     files={files}
                   />

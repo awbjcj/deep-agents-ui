@@ -117,11 +117,7 @@ test("interrupt resumes reapply the configured run limit", () => {
     source.indexOf("const resumeInterrupt"),
     source.indexOf("const stopStream")
   );
-  assert.match(
-    resumeBlock,
-    /createInterruptResumeHandler\(\{[\s\S]*getPending: \(\) => pendingApprovalsRef\.current/
-  );
-  assert.match(resumeBlock, /submitApproval\(resume\)/);
+  assert.match(resumeBlock, /submitApproval\(resume, reviewed\)/);
   const submissionBlock = source.slice(
     source.indexOf("const submitApproval"),
     source.indexOf("const approvals =")

@@ -14,7 +14,6 @@ import type {
 
 interface BatchToolApprovalInterruptProps {
   actionRequests: ActionRequest[];
-  reviewConfigsMap?: Map<string, ReviewConfig>;
   reviewConfigs?: Array<ReviewConfig | undefined>;
   onResume: (value: ResumeInterruptValue) => void;
   isLoading?: boolean;
@@ -26,7 +25,6 @@ const isHumanDecision = (
 
 export function BatchToolApprovalInterrupt({
   actionRequests,
-  reviewConfigsMap,
   reviewConfigs,
   onResume,
   isLoading,
@@ -114,10 +112,7 @@ export function BatchToolApprovalInterrupt({
           <li key={`${actionRequest.name}-${index}`}>
             <ToolApprovalInterrupt
               actionRequest={actionRequest}
-              reviewConfig={
-                reviewConfigs?.[index] ??
-                reviewConfigsMap?.get(actionRequest.name)
-              }
+              reviewConfig={reviewConfigs?.[index]}
               onDecisionChange={(decision) =>
                 handleDecisionChange(index, decision)
               }

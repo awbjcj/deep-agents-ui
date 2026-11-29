@@ -22,7 +22,14 @@ const review = (id, name) => ({
 
 async function fixture(
   t,
-  { old, current = old, noOp = false, staleHistory = false, priorTool = false }
+  {
+    old,
+    current = old,
+    noOp = false,
+    staleHistory = false,
+    priorTool = false,
+    afterResume,
+  }
 ) {
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ headless: true });
@@ -111,9 +118,11 @@ async function fixture(
           pending = pending.filter(
             (item) => !(item.id in request.command.resume)
           );
+        const streamed = pending;
+        if (afterResume) pending = afterResume;
         return route.fulfill({
           contentType: "text/event-stream",
-          body: `event: metadata\ndata: {"run_id":"resume","thread_id":"reviews"}\n\nevent: values\ndata: ${JSON.stringify({ ...state(pending).values, __interrupt__: pending })}\n\nevent: end\ndata: {}\n\n`,
+          body: `event: metadata\ndata: {"run_id":"resume","thread_id":"reviews"}\n\nevent: values\ndata: ${JSON.stringify({ ...state(streamed).values, __interrupt__: streamed })}\n\nevent: end\ndata: {}\n\n`,
         });
       }
       if (
@@ -240,6 +249,32 @@ test(
       0
     );
     assert.equal(submissions.length, 0);
+  }
+);
+
+test(
+  "an unconsumed approval reloads its current arguments even if the stream dropped it",
+  options,
+  async (t) => {
+    const oldReview = review(firstId, "send_email");
+    oldReview.value.action_requests[0].args.subject = "Original subject";
+    const currentReview = structuredClone(oldReview);
+    currentReview.value.action_requests[0].args.subject = "Updated subject";
+    const { page, submissions } = await fixture(t, {
+      old: [oldReview],
+      afterResume: [currentReview],
+      staleHistory: true,
+    });
+    const card = page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    await card.getByText(/Original subject/).waitFor();
+    await card.getByRole("button", { name: "Approve", exact: true }).click();
+    await card.getByText(/Updated subject/).waitFor();
+    await page
+      .getByText("The approval is still pending. Review it and try again.")
+      .waitFor();
+    assert.equal(submissions.length, 1);
   }
 );
 

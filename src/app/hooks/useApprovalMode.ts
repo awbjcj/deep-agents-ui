@@ -27,8 +27,8 @@ interface ApprovalModeOptions {
   pending: readonly AutopilotInterrupt[];
   submit: (
     resume: Record<string, ResumeInterruptValue>,
-    mode: AutomaticApprovalMode,
-    signal: AbortSignal
+    reviewed: readonly AutopilotInterrupt[],
+    automation: { mode: AutomaticApprovalMode; signal: AbortSignal }
   ) => Promise<boolean | readonly string[] | void>;
 }
 
@@ -348,11 +348,10 @@ export function useApprovalMode(options: ApprovalModeOptions) {
           return;
         Object.keys(resume).forEach((id) => submitted.current.add(id));
         didSubmit = true;
-        const dispatched = await latest.current.submit(
-          resume,
-          automatic,
-          controller.signal
-        );
+        const dispatched = await latest.current.submit(resume, candidates, {
+          mode: automatic,
+          signal: controller.signal,
+        });
         if (dispatched === false || Array.isArray(dispatched)) {
           Object.keys(resume).forEach((id) => {
             if (!Array.isArray(dispatched) || !dispatched.includes(id))
