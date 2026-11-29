@@ -23,8 +23,8 @@ export function WorkspaceDialog({ children }: { children: ReactNode }) {
           Repository workspace
         </DialogTitle>
         <DialogDescription className="text-xs leading-relaxed sm:text-sm">
-          Prepare source revisions together, then investigate them in this
-          conversation.
+          Choose the code versions you want to read, then ask about them in this
+          chat.
         </DialogDescription>
       </DialogHeader>
       {children}

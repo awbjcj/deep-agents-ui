@@ -86,7 +86,7 @@ export function CopilotCredentialPanel() {
     } catch {
       if (quotaRequest.current.id === id && !controller.signal.aborted)
         setQuotaError(
-          "Could not verify quota. Copilot analysis stays unavailable until this check succeeds."
+          "We couldn’t check your Copilot usage. Copilot analysis is available once that check passes."
         );
     } finally {
       if (quotaRequest.current.id === id) {
@@ -131,7 +131,9 @@ export function CopilotCredentialPanel() {
     let expiresAt: string | null = null;
     if (!remove) {
       if (!githubHostSchema.safeParse(githubHost).success) {
-        setError("Use your exact company.ghe.com hostname.");
+        setError(
+          "Enter your company’s exact GitHub host, such as company.ghe.com."
+        );
         return;
       }
       if (
@@ -256,7 +258,7 @@ export function CopilotCredentialPanel() {
               id="copilot-host-help"
               className="text-muted-foreground text-xs leading-relaxed"
             >
-              Use your exact company.ghe.com hostname.
+              Enter your company’s exact GitHub host, such as company.ghe.com.
               {status?.configured && ` Saved account: ${status.github_host}.`}
             </p>
           </div>
@@ -280,10 +282,10 @@ export function CopilotCredentialPanel() {
               id="copilot-token-help"
               className="text-muted-foreground text-xs leading-relaxed"
             >
-              Enter a fine-grained token with the Copilot Requests account
-              permission and a Copilot license. Saved tokens are never shown.
-              Replacing or removing a token requests cancellation of analyses
-              using it; a request already sent to GitHub may finish.
+              Use a fine-grained token with Copilot Requests permission and an
+              account with a Copilot license. The app hides saved tokens. If you
+              replace or remove a token, the app asks running analyses that use
+              it to stop. A request already sent to GitHub may finish.
             </p>
           </div>
           <div className="space-y-1.5">

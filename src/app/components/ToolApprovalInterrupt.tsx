@@ -123,7 +123,7 @@ export function ToolApprovalInterrupt({
           tone: "danger" as const,
           icon: XCircle,
           label: currentDecision.message?.trim()
-            ? "Marked for rejection · note attached"
+            ? "Marked for rejection with a note"
             : "Marked for rejection",
         };
       case "edit":
@@ -374,7 +374,7 @@ export function ToolApprovalInterrupt({
             id={`${noteId}-hint`}
             className="text-muted-foreground text-xs"
           >
-            The agent receives this note with the rejection.
+            The agent will read this note when you reject the action.
           </p>
         </div>
       )}

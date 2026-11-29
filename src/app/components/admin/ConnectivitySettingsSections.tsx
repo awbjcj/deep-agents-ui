@@ -106,7 +106,7 @@ export function EmbeddingProviderSection() {
     <div className="space-y-3">
       <SectionHeader
         title="Document embeddings"
-        subtitle="API used by library ingestion and semantic retrieval"
+        subtitle="Choose the API the library uses to index documents and search by meaning."
       />
       {loading ? (
         <ConnectivityLoadingState />

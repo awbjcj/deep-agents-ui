@@ -65,7 +65,8 @@ export function SkillDetails({
             ? [
                 {
                   code: "uncopyable_skill_resource",
-                  message: "This resource cannot be copied as personal text.",
+                  message:
+                    "This file can’t be copied to a personal skill as text.",
                   path: resource.path,
                 },
               ]
@@ -78,7 +79,7 @@ export function SkillDetails({
             ? [
                 {
                   code: "skill_file_too_large",
-                  message: "This resource exceeds the personal file limit.",
+                  message: "This file is too large for a personal skill.",
                   path: resource.path,
                 },
               ]
@@ -89,7 +90,7 @@ export function SkillDetails({
               {
                 code: "too_many_skill_files",
                 message:
-                  "This package has more files than a personal skill allows.",
+                  "This skill has too many files to copy to a personal skill.",
                 path: null,
               },
             ]
@@ -101,7 +102,7 @@ export function SkillDetails({
           ? [
               {
                 code: "skill_package_too_large",
-                message: "This package exceeds the personal package limit.",
+                message: "This skill is too large to copy to a personal skill.",
                 path: null,
               },
             ]
@@ -240,7 +241,7 @@ export function SkillDetails({
                         "copyable" in resource &&
                         !resource.copyable
                     )
-                  ? "This resource is unavailable as text. See its diagnostics above."
+                  ? "This file can’t be opened as text. See the details above."
                   : "Select a file to read its contents."}
             </p>
           )}
@@ -265,16 +266,15 @@ export function SkillDetails({
             id={`${id}-copy-help`}
             className="text-muted-foreground text-xs"
           >
-            Choose a distinct name. Copying changes only the name in SKILL.md;
-            other metadata and resources keep their source. Review before
-            saving.
+            Give your copy a new name. Only the name in SKILL.md changes. Check
+            the draft before you save it.
           </p>
           {referenceWarnings.length > 0 && (
             <>
               <p className="text-muted-foreground text-sm">
-                This skill links to files outside its package. Those files would
-                be missing from a personal copy. This restriction only applies
-                to copying.
+                You can read this skill here. It links to files outside the
+                package, so you can’t make a personal copy with all of its
+                files.
               </p>
               <SkillDiagnostics
                 diagnostics={referenceWarnings}

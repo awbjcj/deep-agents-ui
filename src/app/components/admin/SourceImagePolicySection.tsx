@@ -15,7 +15,7 @@ export function SourceImagePolicySection() {
   return (
     <DisclosureSection
       title="Source images and attachments"
-      subtitle="Manage image and document permissions by tier."
+      subtitle="Choose which roles can fetch images and documents from each source."
       onToggle={(event) => {
         if (event.currentTarget.open) setOpened(true);
       }}

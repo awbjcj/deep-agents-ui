@@ -83,7 +83,7 @@ export function BatchToolApprovalInterrupt({
               Review pending actions
             </h3>
             <p className="text-muted-foreground text-xs">
-              Choose a decision for each action, then continue.
+              Choose what to do with each action, then select Continue.
             </p>
           </div>
         </div>

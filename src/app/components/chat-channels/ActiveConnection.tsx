@@ -25,7 +25,7 @@ import { AppTile, StatusBadge } from "./StatusBadge";
 
 const MODE_LABELS: Record<TeamsBinding["mode"], string> = {
   interactive: "Interactive · you review actions",
-  allow_read: "Allow reads · reads run automatically, writes ask",
+  allow_read: "Allow reads · the agent asks before making changes",
   autopilot: "Autopilot",
 };
 
@@ -64,7 +64,7 @@ export function ActiveConnection({
             ? { tone: "active", label: "Active" }
             : { tone: "paused", label: "Paused" };
   const showSwitch = linked && !binding.needs_reconnect;
-  const state = locked ? "Refresh to confirm the saved state." : null;
+  const state = locked ? "Refresh to check what was saved." : null;
 
   return (
     <section
@@ -132,8 +132,8 @@ export function ActiveConnection({
             id="chat-app-enabled-help"
             className="border-border bg-muted/20 text-muted-foreground border-t px-4 py-3 text-sm leading-relaxed"
           >
-            Pausing stops new requests and replies. To stop a running task, open
-            the conversation.
+            When paused, this app stops sending new requests and getting
+            replies. To stop a running task, open the chat.
           </p>
         </>
       )}
@@ -191,7 +191,7 @@ export function ActiveConnection({
               </Button>
             }
           >
-            Eligible actions can be approved automatically.
+            The agent can approve supported actions for you.
           </Notice>
         )}
         {binding.mode === "allow_read" && !binding.needs_reconnect && (
@@ -208,8 +208,8 @@ export function ActiveConnection({
               </Button>
             }
           >
-            Searches and other reads run automatically. Writes, sends, and
-            builds still ask you.
+            The agent can search and read on its own. It still asks before
+            changing data, sending messages, or starting builds.
           </Notice>
         )}
         {binding.review && !binding.needs_reconnect && (

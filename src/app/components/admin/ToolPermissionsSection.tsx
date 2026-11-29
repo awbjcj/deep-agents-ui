@@ -238,7 +238,7 @@ export function ToolPermissionsSection() {
     <div className="space-y-4">
       <SectionHeader
         title="Tier permissions"
-        subtitle="Tier permissions apply across connection modes. Each connection supports its own set of tools."
+        subtitle="These permissions apply to every connection mode. The tools users can actually run also depend on their connection."
       />
 
       <div

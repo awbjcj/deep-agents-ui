@@ -154,8 +154,8 @@ export function SourcePicker({
               server.credential_state ?? ""
             ) && (
               <p className="text-muted-foreground text-sm">
-                Connect this server in Workspace → Tokens before looking up
-                source.
+                To look up code on this server, connect it in Workspace →
+                Tokens.
               </p>
             )}
         </div>

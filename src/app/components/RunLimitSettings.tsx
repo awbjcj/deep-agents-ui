@@ -44,9 +44,9 @@ export function RunLimitSettings() {
         id="run-step-limit-help"
         className="text-muted-foreground text-xs leading-relaxed"
       >
-        Graph steps available for the next run or resume. Applies across models;
-        saved for your account in this browser. The minimum leaves room for the
-        agent&apos;s final answer.
+        This sets how many steps the agent can take when it starts or resumes.
+        It applies to all models for your account in this browser. The minimum
+        gives the agent room to finish its answer.
       </p>
       <div className="flex items-center gap-2">
         <Input

@@ -114,8 +114,8 @@ export function WorkspaceAnalysisForm({
           What would you like to investigate?
         </h3>
         <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-          Ask a question across the selected repositories. Findings will cite
-          the prepared revisions.
+          Ask about the code you selected. The report will point to the versions
+          it used.
         </p>
       </div>
       {error && (
@@ -183,8 +183,8 @@ export function WorkspaceAnalysisForm({
         {catalogError && (
           <div className="text-muted-foreground space-y-2 text-xs">
             <p>
-              Engine availability couldn’t be checked. You can use the server
-              default.
+              We couldn’t check which engines are available. You can still use
+              the server default.
             </p>
             <Button
               type="button"

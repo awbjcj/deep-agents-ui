@@ -274,7 +274,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               )}
               {!entry?.supports_task_budget && draft.task_budget != null && (
                 <div className="text-muted-foreground text-xs">
-                  Saved task budget is inactive on this connection.{" "}
+                  This connection can’t use your saved task budget.{" "}
                   <button
                     type="button"
                     className="underline"

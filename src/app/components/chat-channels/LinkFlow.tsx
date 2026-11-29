@@ -156,9 +156,9 @@ export function LinkFlow({
 
 function LinkSteps({ meta }: { meta: ChannelMeta }) {
   const steps = [
-    "Get a one-time link code. It works once and expires in 5 minutes.",
+    "Get a link code. You can use it once within 5 minutes.",
     `Send it to the VSDA bot in ${meta.short}.`,
-    "Confirm your account here to finish linking.",
+    "Come back here and confirm your chat account.",
   ];
   return (
     <ol className="list-none space-y-2 pl-0">

@@ -108,7 +108,7 @@ export function ScheduledTaskEditor({
             {task ? "Edit scheduled task" : "Schedule a task"}
           </DialogTitle>
           <DialogDescription>
-            Runs under your account, even when you are offline.
+            The agent uses your account and can run while you’re away.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -135,7 +135,7 @@ export function ScheduledTaskEditor({
                 />
               </label>
               <label className="block space-y-1.5 text-sm font-medium">
-                <span id="task-prompt-label">Prompt</span>
+                <span id="task-prompt-label">What should the agent do?</span>
                 <Textarea
                   aria-labelledby="task-prompt-label"
                   name="task-prompt"
@@ -194,16 +194,16 @@ export function ScheduledTaskEditor({
                   className="text-muted-foreground text-sm leading-relaxed"
                 >
                   {form.execution_mode === "autopilot"
-                    ? "Automatically approves supported interventions. Existing tool permissions still apply."
-                    : "Pauses for approvals. Open the resulting chat to respond."}
+                    ? "Approves supported actions for you. The agent can still use only the tools your account allows."
+                    : "The agent waits when it needs your approval. Open the task’s chat to respond."}
                   {!canUseAutopilot(role) &&
                     " Autopilot requires an administrator or developer account."}
                 </p>
               </section>
               {task?.active_run && (
                 <p className="text-muted-foreground text-sm">
-                  Changes apply to future executions. The active run keeps its
-                  original prompt and settings.
+                  These changes apply the next time the task starts. A run in
+                  progress keeps its current instructions and settings.
                 </p>
               )}
             </fieldset>

@@ -111,7 +111,9 @@ export function FilesPopover({
     <>
       {Object.keys(files).length === 0 ? (
         <div className="flex h-full items-center justify-center p-4 text-center">
-          <p className="text-muted-foreground text-xs">No files created yet</p>
+          <p className="text-muted-foreground text-xs">
+            No files in this chat yet
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,256px),1fr))] gap-2">
@@ -167,7 +169,7 @@ export function FilesPopover({
                   {pending && (
                     <span
                       className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-semibold"
-                      title="Saved by a running agent step; it joins the conversation when that step finishes."
+                      title="This file will be saved to the chat when the agent finishes this step."
                     >
                       Saving
                     </span>

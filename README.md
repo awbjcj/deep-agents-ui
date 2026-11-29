@@ -1,16 +1,17 @@
 # Deep Agents UI — VSDA
 
-The chat frontend for the [VSDA Deep Agent](../vsda-deep-agent). A
-Next.js (App Router) / React application that connects to the VSDA LangGraph
-deployment via [`@langchain/langgraph-sdk`](https://www.npmjs.com/package/@langchain/langgraph-sdk)
-and authenticates against the project's FastAPI backend.
+This is the chat app for [VSDA Deep Agent](../vsda-deep-agent) . Type a
+question, read the answer, and review actions when the agent asks. The app uses
+Next.js (App Router) and React.
+[`@langchain/langgraph-sdk`](https://www.npmjs.com/package/@langchain/langgraph-sdk)
+connects it to LangGraph, and the FastAPI backend handles sign-in.
 
-This is a customized fork of
-[`langchain-ai/deep-agents-ui`](https://github.com/langchain-ai/deep-agents-ui).
-On top of the upstream chat surface it adds JWT authentication, role-based
-access (`user` / `developer` / `admin`), per-user model and connectivity
-selection, weekly token budgets, an admin panel, human-in-the-loop tool
-approvals, file/workspace views, and Aptiv branding.
+The app is based on
+[`langchain-ai/deep-agents-ui`](https://github.com/langchain-ai/deep-agents-ui)
+. It adds Aptiv branding and account features such as model and connection
+settings, weekly token limits, and admin controls. You can review tool actions
+and open files from your chat. The backend uses JWTs to sign you in and applies
+the permissions for your role (`user`, `developer` , or `admin` ).
 
 ## Quick Start
 
@@ -38,9 +39,10 @@ In development the app proxies `/api/*` to the LangGraph + FastAPI runtime at
 `http://localhost:2024` (override with `LANGGRAPH_API_URL`), so start the backend
 (`make dev` in [`../vsda-deep-agent`](../vsda-deep-agent)) alongside the UI.
 
-Open <http://localhost:3000>, register or log in, and start a chat. Account,
-model, connectivity, and (for admins) user-management controls live behind the
-header menu and sidebars.
+Open <http://localhost:3000> , sign up or sign in, and start a chat. Open
+**Workspace** to choose a model, check usage, add service tokens, or link a chat
+app. Open **Account** to change your username or password. Admins can manage
+users in the **Admin console**.
 
 ## Scripts
 
@@ -88,11 +90,11 @@ login is also kept client-side and attached to backend requests.
 
 ### Assistant availability
 
-The **Switch agent** button in the header opens the configuration dialog, which
-lists only the assistants the signed-in account may use.
-**VSDA Deep Agent** is the default supervisor and always stays the legacy
-supervisor; it never switches a conversation to the Task Agent, and a
-conversation stays with the agent it started in. Three assistants are restricted:
+Select **Switch agent** to see the agents your account can use. **VSDA Deep
+Agent** is the default. Choose another agent before starting a chat with it.
+Each chat keeps the agent it started with.
+
+Three agents have extra access rules.
 
 - **VSDA Task Agent**: developer and admin accounts only, and only after an
   administrator enrolls the account on the server (`VSDA_ORCHESTRATION_ROLLOUT`
@@ -113,39 +115,43 @@ the same rules and answers 403 for runs and `/api/code-analysis/*` or
 
 ### Prepare multiple repositories in Code Analyzer
 
-Select **VSDA Code Analyzer Agent**, then open **Repository workspace** above
-the composer. Use the **Repositories** tab to build the source selection. Connect your Gerrit, GitLab or Plastic server in **Workspace → Tokens**
-if needed. Browse repositories and refs, or enter a revision selector directly.
-Resolve and add up to 20 targets, including different revisions of the same
-repository. **Find dependencies** lists Gerrit submodules and supported Bazel
-externals; add any you want included in the checkout.
+Select **VSDA Code Analyzer Agent** and open **Repository workspace** above the
+message box. Open **Repositories** and choose the code to read. If asked to sign
+in to a code server, go to **Workspace → Tokens**. You can browse for a
+repository and version, or type them in. Add up to 20 versions, including more
+than one from the same repository. To add related code, select **Find
+dependencies** and choose any Gerrit submodules or supported Bazel dependencies
+you need.
 
-**Prepare workspace** checks out the selected revisions together on the worker.
-Once it is ready, continue to **Analysis**, enter a question, and optionally select an engine, specify
-revision comparisons, or add a report checklist. Progress and reports appear
-in the conversation. You can reopen the workspace after refreshing the same
-browser tab. Source and question drafts also stay in place when you close the
-workspace or change its tab within the same conversation. If the worker expires
-or releases the checkout, prepare it again.
+Select **Prepare workspace** to copy the versions you chose to the worker. When
+it’s ready, open **Analysis** and enter a question. You can pick an engine,
+compare two versions, or list questions the report should answer. Follow the
+progress and open the report in the chat.
+
+You can reopen the prepared workspace after refreshing the same browser tab.
+While you stay in the same chat, your selections and question stay when you
+close the workspace or switch its tabs. If the prepared copy expires or the
+worker removes it, select **Prepare workspace** again.
 
 ### Analyze MAT logs and review chat history
 
-Open **VSDA Log Analyzer Agent** and save your credentials in **Workspace →
-Tokens → Aspera**. Provide a Jira ticket with an Aspera Log Location or paste a
-Shares link. Signal plots embedded in an answer open as thumbnails. Select a
-thumbnail to inspect the full image.
+Open **VSDA Log Analyzer Agent** and save your Aspera username and password in
+**Workspace → Tokens → Aspera**. Paste an Aspera Shares link to start. If you
+have a Jira ticket with an Aspera **Log Location**, ask **VSDA Deep Agent** or
+**VSDA Task Agent** to look up the ticket and send the link to Log Analyzer.
+Select a small plot in the answer to open it at full size.
 
-Conversation titles refresh after the backend generates them. Queued messages
-can steer an active run while retaining the conversation history. Source
-preparation entries are grouped in the conversation alongside analysis jobs.
+The app updates a chat’s title when the server finishes naming it. You can queue
+a message to guide the agent while it works. Earlier messages stay in the chat.
+Code preparation and analysis progress appear together in the conversation.
 
 ### Admin settings
 
-Saved credentials and endpoints initially appear in collapsed summaries. In
-the Code Analysis settings, a global Deep Agent model override must be approved
-for both Developer and Admin tiers. Copilot analysis has a separate model
-allowlist and default. The tool permissions view shows tool availability
-alongside administrator policy controls.
+Open a saved credential or endpoint summary to see its settings. In **Code
+analysis**, choose a shared Deep Agent model only if both the Developer and
+Admin roles can use it. Copilot analysis has its own list of allowed models and
+its own default. In **Tools**, check which tools are available and choose which
+roles can use them.
 
 ### Deployment profiles
 

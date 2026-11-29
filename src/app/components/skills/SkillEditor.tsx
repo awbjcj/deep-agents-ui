@@ -129,7 +129,7 @@ export function SkillEditor({
               htmlFor={`${id}-path`}
               className="text-xs font-medium"
             >
-              New resource path
+              New file path
             </label>
             <Input
               id={`${id}-path`}
@@ -226,7 +226,7 @@ export function SkillEditor({
           className="text-muted-foreground text-xs"
         >
           {saving
-            ? "Saving package…"
+            ? "Saving skill…"
             : dirty
               ? "Unsaved changes"
               : "All changes saved"}

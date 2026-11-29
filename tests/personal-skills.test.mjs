@@ -732,7 +732,7 @@ test(
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`http://127.0.0.1:${server.address().port}`);
       const editor = page.getByRole("region", { name: "Skill editor" });
-      await editor.getByLabel("New resource path").fill("references/new.md");
+      await editor.getByLabel("New file path").fill("references/new.md");
       await editor
         .getByRole("button", { name: "Add file", exact: true })
         .click();

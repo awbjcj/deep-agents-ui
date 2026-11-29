@@ -111,7 +111,7 @@ export function ChatChannelSettings({
           });
           if (mounted.current) {
             setUnverified(false);
-            setNotice("Showing your current saved settings.");
+            setNotice("These are your saved settings.");
           }
         } catch {
           /* Keep controls locked until a refresh can verify state. */
@@ -135,7 +135,7 @@ export function ChatChannelSettings({
         <SettingsContent className="text-foreground @container/bots">
           <div className="flex items-center gap-3">
             <p className="text-muted-foreground min-w-0 flex-1 text-sm leading-relaxed">
-              Switching apps moves your conversation to the new app.
+              Switch apps to continue your conversation there.
             </p>
             <Button
               variant="ghost"
@@ -166,8 +166,8 @@ export function ChatChannelSettings({
               </p>
               {locked && (
                 <p className="text-muted-foreground">
-                  Refresh to verify your saved settings before making another
-                  change.
+                  Select Refresh status to check what was saved before you make
+                  another change.
                 </p>
               )}
               <Button
@@ -266,7 +266,7 @@ export function ChatChannelSettings({
                 onCancelLink={() =>
                   void run(
                     () => chatChannelsAPI.cancelLink(current),
-                    "Link request discarded. Nothing was linked."
+                    "Link canceled. Your chat account stayed the same."
                   )
                 }
                 onConnectSelfChat={(chatId) =>

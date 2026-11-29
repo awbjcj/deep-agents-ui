@@ -53,7 +53,7 @@ export function TaskHistory({
       await mutate();
       onChanged(
         cancel_requested
-          ? "Cancellation requested. Future scheduled runs are unchanged."
+          ? "Asked to stop this run. Future runs are still scheduled."
           : "This run already finished."
       );
     } catch (cause) {
@@ -119,7 +119,7 @@ export function TaskHistory({
           )}
           {data?.length === 0 && (
             <p className="text-muted-foreground py-8 text-sm">
-              No executions on this page.
+              No runs on this page.
             </p>
           )}
           <ol className="divide-border divide-y">
@@ -155,7 +155,7 @@ export function TaskHistory({
                 {run.spec && (
                   <details className="text-sm">
                     <summary className="text-muted-foreground focus-visible:outline-ring cursor-pointer py-2 focus-visible:outline focus-visible:outline-2">
-                      Prompt and execution details
+                      Instructions and run details
                     </summary>
                     <p className="mt-2 wrap-break-word whitespace-pre-wrap">
                       {run.spec.prompt}
@@ -179,7 +179,8 @@ export function TaskHistory({
                               Object.keys(dispatch.automatic_approvals).length
                             )
                           : "Prompt dispatched"}{" "}
-                        · {dispatch.run_id ?? "Awaiting acknowledgment"}
+                        ·{" "}
+                        {dispatch.run_id ?? "Waiting for the server to confirm"}
                       </p>
                     ))}
                   </details>
