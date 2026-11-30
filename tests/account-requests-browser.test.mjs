@@ -81,7 +81,8 @@ test(
     ];
     const hits = [];
     let notifications = [];
-    let email = "old@aptiv.com";
+    let email = `${"engineering".repeat(5)}@account-verification.example.com`;
+    let emailVerifiedAt = null;
     let pendingEmail = null;
     let activeGrant = true;
     let exportAttempts = 0;
@@ -126,7 +127,7 @@ test(
               username: role,
               user_id: role,
               email,
-              email_verified_at: date,
+              email_verified_at: emailVerifiedAt,
               email_change_available: true,
               pending_email_change: pendingEmail,
             },
@@ -183,8 +184,11 @@ test(
         if (path === "/api/user/email-change/verify") {
           assert.deepEqual(req.postDataJSON(), { verification_code: "123456" });
           email = pendingEmail.email;
+          emailVerifiedAt = date;
           pendingEmail = null;
-          return route.fulfill({ json: { email, email_verified_at: date } });
+          return route.fulfill({
+            json: { email, email_verified_at: emailVerifiedAt },
+          });
         }
         if (path === "/api/user/data-export") {
           assert.deepEqual(req.postDataJSON(), {
@@ -696,7 +700,39 @@ test(
       const reportId = rows[0].id;
       await mobile.keyboard.press("Escape");
       await mobile.getByRole("tab", { name: "Privacy" }).click();
-      await mobile.getByText("Verified", { exact: true }).waitFor();
+      const emailSection = mobile.getByRole("region", { name: "Email" });
+      const emailHeading = emailSection.getByRole("heading", { name: "Email" });
+      const unverifiedBadge = emailSection.getByText("Unverified", {
+        exact: true,
+      });
+      const address = emailSection.getByText(email, { exact: true });
+      await unverifiedBadge.waitFor();
+      for (const width of [320, 768, 1024, 1440, 375]) {
+        await mobile.setViewportSize({ width, height: 800 });
+        const heading = await emailHeading.boundingBox();
+        const badge = await unverifiedBadge.boundingBox();
+        const emailText = await address.boundingBox();
+        assert.ok(
+          badge.x >= heading.x + heading.width,
+          `badge alignment at ${width}px`
+        );
+        assert.ok(
+          Math.abs(
+            badge.y + badge.height / 2 - (heading.y + heading.height / 2)
+          ) <= 1,
+          `badge centering at ${width}px`
+        );
+        assert.ok(
+          emailText.y >= badge.y + badge.height,
+          `address below the header at ${width}px`
+        );
+        assert.ok(
+          await emailSection.evaluate(
+            (section) => section.scrollWidth === section.clientWidth
+          ),
+          `email section fits at ${width}px`
+        );
+      }
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
         await mobile.screenshot({
           animations: "disabled",
@@ -721,6 +757,7 @@ test(
       await mobile.getByRole("button", { name: "Verify email" }).click();
       await mobile.getByText("Email verified and updated.").waitFor();
       await mobile.getByText("new@aptiv.com", { exact: true }).waitFor();
+      await emailSection.getByText("Verified", { exact: true }).waitFor();
       await mobile.getByRole("button", { name: "Export my data" }).click();
       await mobile
         .getByRole("checkbox", { name: "Include conversation history" })
