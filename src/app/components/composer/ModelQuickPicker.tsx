@@ -139,11 +139,12 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        motion={false}
         aria-label="Model selection"
         side="top"
         align="start"
         collisionPadding={8}
-        className="w-88 max-w-[calc(100vw-1rem)] animate-none! rounded-xl p-0"
+        className="w-88 max-w-[calc(100vw-1rem)] rounded-xl p-0"
         onOpenAutoFocus={(event) => {
           if (!listRef.current) return;
           event.preventDefault();

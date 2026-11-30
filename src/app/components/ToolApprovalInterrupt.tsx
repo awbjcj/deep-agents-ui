@@ -315,7 +315,7 @@ export function ToolApprovalInterrupt({
                 aria-hidden="true"
                 size={13}
                 className={cn(
-                  "transition-transform duration-150 motion-reduce:transition-none",
+                  "disclosure-motion",
                   argsExpanded && "rotate-180"
                 )}
               />

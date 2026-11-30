@@ -124,7 +124,7 @@ export function AttachMenu({
           role="menu"
           aria-label="Attach files"
           onKeyDown={onMenuKeyDown}
-          className="border-border bg-popover text-popover-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-1 absolute bottom-full left-0 z-80 mb-2 w-64 origin-bottom-left rounded-xl border p-1 shadow-md [animation-timing-function:var(--ease-out)] motion-safe:duration-150"
+          className="border-border bg-popover text-popover-foreground absolute bottom-full left-0 z-80 mb-2 w-64 origin-bottom-left rounded-xl border p-1 shadow-md"
         >
           <button
             type="button"

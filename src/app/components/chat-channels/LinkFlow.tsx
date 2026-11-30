@@ -209,7 +209,7 @@ function CodeTicket({
   }
 
   return (
-    <div className="border-border bg-muted/30 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 rounded-lg border p-3 motion-safe:duration-200">
+    <div className="border-border bg-muted/30 status-enter rounded-lg border p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xxs text-muted-foreground font-semibold tracking-wide uppercase">
           {expired ? "Code expired" : `Send this in ${meta.short}`}

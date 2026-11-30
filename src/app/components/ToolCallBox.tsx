@@ -153,9 +153,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     );
     const hasExternalComponent = !!(uiComponent && stream && graphId);
     const hasContent =
-      hasExternalComponent ||
-      result != null ||
-      Object.keys(args).length > 0;
+      hasExternalComponent || result != null || Object.keys(args).length > 0;
     const analysisJobId = useMemo(
       () => codeAnalysisJobId(name, result, args),
       [name, result, args]
@@ -332,7 +330,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                               aria-hidden="true"
                               size={13}
                               className={cn(
-                                "text-muted-foreground shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+                                "text-muted-foreground disclosure-motion shrink-0",
                                 expandedArgs[key] && "rotate-180"
                               )}
                             />

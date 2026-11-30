@@ -50,8 +50,8 @@ export function RlTrajectoryInspector({
       }}
     >
       <DialogContent
-        className="animate-none! grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden sm:max-w-4xl"
-        overlayClassName="animate-none!"
+        motion={false}
+        className="grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden sm:max-w-4xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           title.current?.focus();

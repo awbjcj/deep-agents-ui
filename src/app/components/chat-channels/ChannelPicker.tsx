@@ -24,17 +24,15 @@ export function ChannelPicker({
     <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-semibold">{label}</legend>
       <div className="grid gap-2 @md/bots:grid-cols-3">
-        {channels.map((channel, index) => {
+        {channels.map((channel) => {
           const meta = CHANNEL_META[channel.id];
           const checked = value === channel.id;
           const statusId = `chat-app-${channel.id}-status`;
           return (
             <label
               key={channel.id}
-              style={{ animationDelay: `${index * 50}ms` }}
               className={cn(
-                "group bg-card fill-mode-both motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 relative flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border p-3 motion-safe:duration-300",
-                "transition-[border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none",
+                "group bg-card relative flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border p-3",
                 "has-focus-visible:ring-primary/25 has-focus-visible:ring-[3px]",
                 "@md/bots:flex-col @md/bots:items-start @md/bots:gap-2",
                 checked

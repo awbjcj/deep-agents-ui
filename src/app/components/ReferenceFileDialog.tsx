@@ -103,7 +103,7 @@ export const ReferenceFileDialog = React.memo<Props>(
                         title={entry.path}
                         aria-pressed={isSelected}
                         className={cn(
-                          "focus-visible:ring-ring relative flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left shadow-sm transition-[border-color,background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
+                          "focus-visible:ring-ring relative flex min-w-0 items-center gap-2 rounded-xl border px-2.5 py-2 text-left shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:transition-none focus-visible:outline-none motion-reduce:transition-none",
                           isSelected
                             ? "border-primary bg-primary/5 ring-primary/30 ring-2"
                             : "hover:border-primary/40 border-border hover:bg-primary/5 hover:shadow-md"

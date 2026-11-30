@@ -48,8 +48,6 @@ interface ApprovalModeControlProps {
   unavailableReason?: string;
 }
 
-const INSTANT = "animate-none!";
-
 const ICONS: Record<ApprovalMode, LucideIcon> = {
   interactive: ShieldCheck,
   allow_read: BookOpenCheck,
@@ -146,7 +144,8 @@ export function ApprovalModeControl({
           <SelectContent
             side="top"
             align="start"
-            className={cn("w-72 rounded-xl", INSTANT)}
+            motion={false}
+            className="w-72 rounded-xl"
             onCloseAutoFocus={(event) => {
               if (!handingOff.current) return;
               handingOff.current = false;
@@ -217,11 +216,8 @@ export function ApprovalModeControl({
       </div>
 
       <DialogContent
-        className={cn(
-          "max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6 [&_p]:mb-0!",
-          INSTANT
-        )}
-        overlayClassName={INSTANT}
+        motion={false}
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6 [&_p]:mb-0!"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus({ preventScroll: true });

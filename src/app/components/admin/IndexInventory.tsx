@@ -407,7 +407,7 @@ export function IndexInventory({
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Clear filter"
-                  className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-primary/30 absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded transition-[color,background-color,transform] duration-150 focus-visible:ring-2 focus-visible:outline-none active:scale-95"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-95 absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded transition-[color,background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none"
                 >
                   <X
                     className="h-3.5 w-3.5"

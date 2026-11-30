@@ -287,7 +287,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     {thumbnail}
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-focus-visible:transition-none motion-reduce:transition-none"
                     >
                       <Maximize2 className="h-4 w-4 text-white" />
                     </span>
@@ -355,7 +355,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                         alt={attachment.name}
                         className="h-14 w-14 object-cover transition-opacity duration-150 group-hover/preview:opacity-85 motion-reduce:transition-none"
                       />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-100 group-focus-visible/preview:opacity-100 motion-reduce:transition-none">
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-100 group-focus-visible/preview:opacity-100 group-focus-visible/preview:transition-none motion-reduce:transition-none">
                         <Maximize2
                           className="h-4 w-4 text-white"
                           aria-hidden="true"

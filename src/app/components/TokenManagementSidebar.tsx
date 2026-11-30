@@ -107,13 +107,7 @@ export function TokenManagementSidebar({
         flushSync(() => trigger.click());
       const el = document.getElementById(targetId) as HTMLInputElement | null;
       if (el) {
-        el.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-          block: "center",
-        });
+        el.scrollIntoView({ behavior: "instant", block: "center" });
         el.focus({ preventScroll: true });
       }
       onFocusConsumed?.();

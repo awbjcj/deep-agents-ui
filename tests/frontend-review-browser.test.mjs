@@ -27,11 +27,17 @@ test(
           import { ModelSidebar } from "./src/app/components/ModelSidebar";
           import { ConnectivitySidebar } from "./src/app/components/ConnectivitySidebar";
           import { ChatInterface } from "./src/app/components/ChatInterface";
+          import { PointerInput } from "./src/app/components/PointerInput";
+          import { Button } from "./src/components/ui/button";
+          import { Switch } from "./src/components/ui/switch";
           import { Dialog, DialogTrigger, DialogContent, DialogTitle, DialogDescription } from "./src/components/ui/dialog";
           import { Tooltip, TooltipTrigger, TooltipContent } from "./src/components/ui/tooltip";
           import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "./src/components/ui/select";
           function MotionFixture() {
             return <div style={{padding: 40}}>
+              <PointerInput />
+              <Button>Press feedback</Button>
+              <Switch aria-label="Test switch" />
               <Dialog><DialogTrigger>Open dialog</DialogTrigger><DialogContent><DialogTitle>Motion review</DialogTitle><DialogDescription>Review dialog motion</DialogDescription></DialogContent></Dialog>
               <Tooltip><TooltipTrigger>Tooltip target</TooltipTrigger><TooltipContent side="bottom" align="start">Tooltip details</TooltipContent></Tooltip>
               <Select><SelectTrigger aria-label="Choose option"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent><SelectItem value="one">One</SelectItem></SelectContent></Select>
@@ -270,9 +276,7 @@ test(
         1,
         "A failed autosave must not retry itself"
       );
-      await page
-        .getByRole("button", { name: "Save custom settings" })
-        .click();
+      await page.getByRole("button", { name: "Save custom settings" }).click();
       await page.waitForFunction(() => window.modelSaves.length === 2);
       await slider.focus();
       await page.keyboard.press("ArrowRight");
@@ -477,28 +481,105 @@ test(
         );
         await page.emulateMedia({ reducedMotion });
         await page.goto(`${url}?view=motion`);
+        await page.evaluate(() => {
+          window.dialogTransitions = [];
+          document.addEventListener("transitionrun", (event) => {
+            if (event.target.dataset.slot === "dialog-content") {
+              window.dialogTransitions.push(event.propertyName);
+            }
+          });
+        });
         await page.getByRole("button", { name: "Open dialog" }).click();
         const dialog = page.getByRole("dialog");
+        const animated = reducedMotion === "no-preference";
         const styles = await dialog.evaluate((el) => ({
-          name: getComputedStyle(el).animationName,
-          easing: getComputedStyle(el).animationTimingFunction,
+          properties: getComputedStyle(el).transitionProperty,
+          duration: getComputedStyle(el).transitionDuration,
+          easing: getComputedStyle(el).transitionTimingFunction,
           token: getComputedStyle(document.documentElement)
             .getPropertyValue("--ease-out")
             .trim(),
         }));
         assert.equal(styles.token, "cubic-bezier(0.23, 1, 0.32, 1)");
-        assert.equal(
-          styles.name,
-          reducedMotion === "reduce" ? "none" : "enter"
-        );
-        if (reducedMotion === "no-preference")
-          assert.equal(styles.easing, "cubic-bezier(0.23, 1, 0.32, 1)");
+        if (animated) {
+          assert.equal(styles.properties, "opacity, scale");
+          assert.equal(styles.duration, "0.2s, 0.2s");
+          assert.equal(styles.easing, [styles.token, styles.token].join(", "));
+          await page.waitForFunction(() =>
+            ["opacity", "scale"].every((property) =>
+              window.dialogTransitions.includes(property)
+            )
+          );
+        } else {
+          assert.equal(styles.properties, "all");
+          assert.equal(styles.duration, "0s");
+        }
         if (evidence)
           await page.screenshot({
             path: join(evidence, `dialog-${reducedMotion}.png`),
           });
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
+        const dialogTrigger = page.getByRole("button", { name: "Open dialog" });
+        assert.equal(
+          await dialogTrigger.evaluate((el) => el.matches(":focus")),
+          true
+        );
+        await dialogTrigger.press("Enter");
+        await dialog.waitFor();
+        assert.equal(
+          await dialog.evaluate((el) => getComputedStyle(el).scale),
+          "none"
+        );
+        assert.equal(
+          await dialog.evaluate(
+            (el) => getComputedStyle(el).transitionProperty
+          ),
+          "all"
+        );
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+
+        const pressButton = page.getByRole("button", {
+          name: "Press feedback",
+        });
+        await pressButton.hover();
+        await page.mouse.down();
+        try {
+          if (animated) {
+            assert.match(
+              await pressButton.evaluate(
+                (el) => getComputedStyle(el).transitionProperty
+              ),
+              /\bscale\b/
+            );
+            await page.waitForFunction(
+              () =>
+                getComputedStyle(document.querySelector('[data-slot="button"]'))
+                  .scale === "0.97"
+            );
+          } else {
+            assert.equal(
+              await pressButton.evaluate((el) => getComputedStyle(el).scale),
+              "none"
+            );
+          }
+        } finally {
+          await page.mouse.up();
+        }
+
+        const testSwitch = page.getByRole("switch", { name: "Test switch" });
+        const thumb = testSwitch.locator('[data-slot="switch-thumb"]');
+        await testSwitch.click();
+        assert.equal(
+          await thumb.evaluate((el) => getComputedStyle(el).transitionProperty),
+          animated ? "translate" : "all"
+        );
+        await testSwitch.press("Space");
+        assert.equal(
+          await thumb.evaluate((el) => getComputedStyle(el).transitionProperty),
+          "none"
+        );
         await page.getByRole("button", { name: "Tooltip target" }).hover();
         const tooltip = page.locator('[data-slot="tooltip-content"]');
         await tooltip.waitFor();
@@ -513,7 +594,7 @@ test(
         assert.equal(
           origin.actual,
           origin.expected,
-          "Tooltip scales from its trigger"
+          "Tooltip keeps its trigger origin"
         );
         if (reducedMotion === "reduce")
           assert.equal(

@@ -75,7 +75,7 @@ export function DisclosureSection({
           )}
         </span>
         <ChevronDown
-          className="text-muted-foreground h-4 w-4 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+          className="text-muted-foreground disclosure-motion h-4 w-4 shrink-0 group-open:rotate-180"
           aria-hidden="true"
         />
       </summary>

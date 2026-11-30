@@ -186,7 +186,7 @@ export function ResponseJobs({
             size="sm"
             aria-label="Background jobs"
             title="Background jobs"
-            className="text-muted-foreground hover:text-foreground h-9 min-w-9 shrink-0 gap-1.5 rounded-lg px-2 text-xs transition-none active:scale-[0.97] motion-reduce:transform-none"
+            className="text-muted-foreground hover:text-foreground pointer-press:scale-none h-9 min-w-9 shrink-0 gap-1.5 rounded-lg px-2 text-xs transition-none"
           >
             <Clock3
               className="h-3.5 w-3.5"

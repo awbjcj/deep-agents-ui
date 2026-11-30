@@ -99,7 +99,7 @@ export const ChannelDetail = forwardRef<HTMLHeadingElement, ChannelDetailProps>(
     return (
       <section
         aria-labelledby={titleId}
-        className="border-border bg-card motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 overflow-hidden rounded-xl border motion-safe:duration-300"
+        className="border-border bg-card overflow-hidden rounded-xl border"
       >
         <div className="border-border flex items-start gap-3 border-b p-4">
           <AppTile icon={meta.icon} />

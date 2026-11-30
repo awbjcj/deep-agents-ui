@@ -795,7 +795,7 @@ function ScopeCard({
         </div>
         <ChevronRight
           className={cn(
-            "text-muted-foreground h-4 w-4 shrink-0 transition-transform",
+            "text-muted-foreground disclosure-motion h-4 w-4 shrink-0",
             isOpen && "rotate-90"
           )}
           aria-hidden="true"

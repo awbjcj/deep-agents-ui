@@ -32,7 +32,7 @@ export function ConfirmLink({
     <div
       role="group"
       aria-labelledby={`chat-app-${channel.id}-confirm`}
-      className="border-brand-subtle bg-brand-tertiary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 space-y-4 rounded-lg border p-4 motion-safe:duration-300"
+      className="border-brand-subtle bg-brand-tertiary status-enter space-y-4 rounded-lg border p-4"
     >
       <div className="flex gap-3">
         <UserCheck

@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils";
 
 /** Press feedback shared by composer controls; keyboard activation stays still. */
 export const PRESS_FEEDBACK =
-  "[transition-timing-function:var(--ease-out)] active:scale-[0.97] active:translate-y-0 focus-visible:transform-none focus-visible:transition-none motion-reduce:transform-none";
+  "[transition-timing-function:var(--ease-out)] pointer-press:duration-150 pointer-press:scale-[0.97] focus-visible:transition-none";
 
 /**
  * Ghost select trigger for the composer toolbar: no resting background, a
  * tint only on hover or while its menu is open. Pair with a tone class.
  */
 export const COMPOSER_TRIGGER = cn(
-  "h-9 w-auto gap-1.5 rounded-lg border-transparent bg-transparent px-2 text-xs shadow-none transition-[color,background-color,transform] duration-150 motion-reduce:transition-none [&>svg]:h-3.5 [&>svg]:w-3.5",
+  "h-9 w-auto gap-1.5 rounded-lg border-transparent bg-transparent px-2 text-xs shadow-none transition-[color,background-color,scale] duration-100 motion-reduce:transition-none [&>svg]:h-3.5 [&>svg]:w-3.5",
   PRESS_FEEDBACK
 );
 

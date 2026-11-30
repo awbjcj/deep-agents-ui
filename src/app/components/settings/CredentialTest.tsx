@@ -55,7 +55,7 @@ export function CredentialTest({
             <Button
               type="button"
               variant="outline"
-              className="min-h-touch aria-disabled:active:scale-100"
+              className="min-h-touch"
               disabled={disabled}
               aria-disabled={disabled || testing}
               aria-describedby={result?.message ? messageId : undefined}

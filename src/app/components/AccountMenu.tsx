@@ -115,7 +115,7 @@ export function AccountMenu({
           </span>
           <ChevronDown
             className={cn(
-              "text-muted-foreground h-4 w-4 transition-transform",
+              "text-muted-foreground h-4 w-4",
               toolbar && "max-sm:hidden",
               open && "rotate-180"
             )}
@@ -153,7 +153,7 @@ export function AccountMenu({
               event.preventDefault();
               items[next]?.focus();
             }}
-            className="border-border bg-card text-card-foreground absolute top-full right-0 z-80 mt-2 w-56 overflow-hidden rounded-md border p-1 shadow-lg"
+            className="border-border bg-card text-card-foreground menu-enter absolute top-full right-0 z-80 mt-2 w-56 origin-top-right overflow-hidden rounded-md border p-1 shadow-lg"
           >
             <div className="border-border flex items-center justify-between gap-2 border-b px-3 py-2">
               <span

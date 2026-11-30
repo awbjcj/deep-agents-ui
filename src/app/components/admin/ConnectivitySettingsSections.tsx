@@ -147,7 +147,7 @@ export function EmbeddingProviderSection() {
                   disabled={saving}
                   onClick={() => void selectProvider(option.id)}
                   className={cn(
-                    "group relative flex min-w-0 items-start gap-2 rounded-md border p-3 text-left transition-[background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
+                    "group relative flex min-w-0 items-start gap-2 rounded-md border p-3 text-left transition-colors duration-150 focus-visible:transition-none motion-reduce:transition-none",
                     "focus-visible:ring-2 focus-visible:ring-(--color-primary)/40 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70",
                     active
                       ? "border-brand bg-primary/10"

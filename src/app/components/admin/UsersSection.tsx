@@ -342,7 +342,8 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                           align="end"
                           collisionPadding={12}
                           aria-label={`Account actions for ${account.username}`}
-                          className="w-64 max-w-(--radix-popover-content-available-width) p-1.5 data-[state=closed]:animate-none data-[state=open]:animate-none"
+                          motion={false}
+                          className="w-64 max-w-(--radix-popover-content-available-width) p-1.5"
                         >
                           <p className="m-0 px-2.5 pt-1.5 pb-2 text-sm font-semibold wrap-anywhere">
                             {account.username}
@@ -472,7 +473,7 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
         <Button
           type="button"
           variant="outline"
-          className="h-8 w-full text-xs text-(--aptiv-turquoise-dark) transition-[background-color,border-color,color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] hover:bg-(--aptiv-turquoise)/10 hover:text-(--aptiv-turquoise-dark) focus-visible:transition-none active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 dark:text-(--aptiv-turquoise) dark:hover:bg-(--aptiv-turquoise)/15 dark:hover:text-(--aptiv-turquoise)"
+          className="pointer-press:duration-150 pointer-press:scale-[0.98] h-8 w-full text-xs text-(--aptiv-turquoise-dark) transition-[background-color,border-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:bg-(--aptiv-turquoise)/10 hover:text-(--aptiv-turquoise-dark) focus-visible:transition-none motion-reduce:transition-none dark:text-(--aptiv-turquoise) dark:hover:bg-(--aptiv-turquoise)/15 dark:hover:text-(--aptiv-turquoise)"
           onClick={handleResetAllUsage}
         >
           <RotateCcw className="mr-2 h-4 w-4" />
@@ -481,7 +482,7 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
         <Button
           type="button"
           variant="outline"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full text-xs transition-[background-color,border-color,color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-visible:transition-none active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive pointer-press:duration-150 pointer-press:scale-[0.98] h-8 w-full text-xs transition-[background-color,border-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:transition-none motion-reduce:transition-none"
           onClick={handleResetAll}
         >
           <Download className="mr-2 h-4 w-4" />

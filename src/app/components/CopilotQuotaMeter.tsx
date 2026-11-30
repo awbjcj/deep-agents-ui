@@ -59,7 +59,7 @@ export function CopilotQuotaMeter({
           disabled={loading || !available}
           onClick={onRefresh}
           aria-label="Refresh Copilot account quota"
-          className="h-8 w-8 px-0 transition-[background-color,color,transform] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="pointer-press:duration-150 pointer-press:scale-[0.97] h-8 w-8 px-0 transition-[background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none"
         >
           <RefreshCw
             aria-hidden="true"
@@ -122,7 +122,7 @@ export function CopilotQuotaMeter({
               >
                 <span
                   aria-hidden="true"
-                  className={`block h-full origin-[left_center] rounded-full transition-transform duration-200 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+                  className={`block h-full origin-[left_center] rounded-full transition-transform duration-200 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none ${
                     quota.exhausted ? "bg-destructive" : "bg-primary"
                   }`}
                   style={{ transform: `scaleX(${remaining / 100})` }}

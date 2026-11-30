@@ -141,7 +141,7 @@ export function FilesPopover({
                   onClick={() => setSelectedPath(filePath)}
                   title={filePath}
                   className={cn(
-                    "focus-visible:ring-ring flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border px-2 py-3 shadow-sm transition-[border-color,background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
+                    "focus-visible:ring-ring flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border px-2 py-3 shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:transition-none focus-visible:outline-none motion-reduce:transition-none",
                     sourceRecord
                       ? "border-primary/20 hover:border-primary/45 bg-primary/[0.035] hover:bg-primary/6 hover:shadow-md"
                       : "hover:border-primary/40 border-border bg-(--color-file-button) hover:bg-(--color-file-button-hover) hover:shadow-md"

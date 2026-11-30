@@ -72,8 +72,8 @@ export function TaskHistory({
       }}
     >
       <DialogContent
-        className="flex max-h-[90dvh] animate-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
-        overlayClassName="animate-none!"
+        motion={false}
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocus();

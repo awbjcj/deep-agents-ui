@@ -230,7 +230,7 @@ export function ToolPermissionList({
                   </span>
                 ) : null}
                 <ChevronDown
-                  className="text-muted-foreground h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                  className="text-muted-foreground disclosure-motion h-3.5 w-3.5 shrink-0 group-open:rotate-180"
                   aria-hidden="true"
                 />
               </summary>

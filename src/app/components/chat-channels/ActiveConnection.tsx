@@ -69,7 +69,7 @@ export function ActiveConnection({
   return (
     <section
       aria-labelledby="chat-app-active-title"
-      className="border-border bg-card motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 overflow-hidden rounded-xl border shadow-xs motion-safe:duration-300"
+      className="border-border bg-card status-enter overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="flex items-start gap-3 p-4">
         <AppTile

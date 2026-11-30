@@ -46,8 +46,8 @@ export function TaskDeleteDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="animate-none! [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
-        overlayClassName="animate-none!"
+        motion={false}
+        className="[&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocus();

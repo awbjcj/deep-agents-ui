@@ -763,7 +763,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                     : undefined
                 }
                 className={cn(
-                  "h-9 w-9 shrink-0 rounded-lg font-medium transition-none active:translate-y-0 active:scale-[0.97] motion-reduce:transform-none",
+                  "pointer-press:scale-none h-9 w-9 shrink-0 rounded-lg font-medium transition-none",
                   !isLoading &&
                     "disabled:bg-muted disabled:text-muted-foreground bg-(--color-primary) text-white shadow-sm hover:bg-(--color-primary-hover) disabled:shadow-none"
                 )}
