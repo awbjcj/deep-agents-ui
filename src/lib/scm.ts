@@ -9,17 +9,25 @@ const operatorServerValidationSchema = z
   .record(z.string(), z.unknown())
   .default({});
 
-export const scmProviderSchema = z.enum(["gerrit", "gitlab", "plastic"]);
+export const scmProviderSchema = z.enum([
+  "gerrit",
+  "gitlab",
+  "github",
+  "plastic",
+]);
 export type ScmProvider = z.infer<typeof scmProviderSchema>;
 
 export const scmProviderLabels: Record<ScmProvider, string> = {
   gerrit: "Gerrit",
   gitlab: "GitLab",
+  github: "GitHub",
   plastic: "Plastic SCM",
 };
 
 export function scmRequiresUsername(provider?: ScmProvider): boolean {
-  return provider === "gerrit" || provider === "gitlab";
+  return (
+    provider === "gerrit" || provider === "gitlab" || provider === "github"
+  );
 }
 
 export const scmServerSchema = z.object({
@@ -30,6 +38,10 @@ export const scmServerSchema = z.object({
   generation: z.number().int().positive(),
   validation: publicServerValidationSchema,
   credential_state: z.string().optional(),
+  credential_revision: z.string().nullish(),
+  credential_updated_at: z.string().nullish(),
+  credential_expires_at: z.string().nullish(),
+  credential_generation: z.number().int().positive().nullish(),
 });
 
 /** Operator-only server details excluded from the personal token endpoint. */
@@ -56,6 +68,9 @@ export const credentialViewSchema = z.object({
   configured: z.boolean(),
   masked_preview: z.string().default(""),
   validation_state: z.string(),
+  credential_revision: z.string().nullish(),
+  credential_updated_at: z.string().nullish(),
+  credential_expires_at: z.string().nullish(),
   credential_generation: z.number().int().positive().optional(),
   server_generation: z.number().int().positive().optional(),
 });

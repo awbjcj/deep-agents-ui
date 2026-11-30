@@ -103,7 +103,7 @@ test("usage limit controls use compact aligned geometry", async () => {
   assert.match(limits, /h-8 w-16/);
   assert.doesNotMatch(limits, /transition-all/);
   assert.match(toggle, /inline-grid min-h-10 grid-cols-3/);
-  assert.match(toggle, /active:scale-\[0\.97\]/);
+  assert.match(toggle, /pointer-press:scale-\[0\.97\]/);
 });
 
 test("a partly-applied tier save reports which dimensions persisted", async () => {

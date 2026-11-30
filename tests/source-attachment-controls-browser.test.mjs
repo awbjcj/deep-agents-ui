@@ -126,7 +126,11 @@ test(
       });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      const disclosure = page.locator("summary").filter({
+        hasText: "Source images and attachments",
+      });
       await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await disclosure.click();
       await page
         .getByRole("alert")
         .filter({ hasText: "Policy temporarily unavailable" })
@@ -162,9 +166,20 @@ test(
       );
       for (const tier of ["user", "developer", "admin"]) {
         await page.getByRole("tab", { name: tier, exact: true }).click();
+        const panel = page.getByRole("tabpanel", { name: tier, exact: true });
+        await Promise.all(
+          sources.map(([, label]) =>
+            panel
+              .getByRole("switch", {
+                name: `${label} documents for ${tier} tier`,
+                exact: true,
+              })
+              .waitFor()
+          )
+        );
         // Documents, images and "Allow all" for every source.
         assert.equal(
-          await page.getByRole("switch").count(),
+          await panel.getByRole("switch").count(),
           sources.length * 3
         );
         for (const [source, label] of sources) {
@@ -240,6 +255,7 @@ test(
       assert.equal(await docs.getAttribute("aria-checked"), "true");
       assert.equal(await images.getAttribute("aria-checked"), "true");
       await page.reload();
+      await disclosure.click();
       await docs.waitFor();
       assert.equal(await docs.getAttribute("aria-checked"), "true");
       assert.equal(await images.getAttribute("aria-checked"), "true");

@@ -3,14 +3,17 @@
 import { Gauge, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { CopilotQuotaStatus } from "@/lib/code-analysis";
+import type { CopilotQuotaDisplay } from "@/lib/code-analysis";
 
 interface CopilotQuotaMeterProps {
-  quota: CopilotQuotaStatus | null;
+  quota: CopilotQuotaDisplay | null;
   available: boolean;
   loading: boolean;
   error: string;
   onRefresh: () => void;
+  description?: string;
+  exhaustedMessage?: string;
+  unavailableMessage?: string;
 }
 
 /** Compact account-owned quota status kept outside application usage meters. */
@@ -20,8 +23,11 @@ export function CopilotQuotaMeter({
   loading,
   error,
   onRefresh,
+  description = "Premium interactions · separate from Deep Agents quotas",
+  exhaustedMessage = "Quota reached. Copilot code analysis is disabled until the account resets.",
+  unavailableMessage,
 }: CopilotQuotaMeterProps) {
-  const remaining = quota?.remaining_percentage ?? 0;
+  const remaining = quota?.remaining_percentage ?? null;
 
   return (
     <section
@@ -43,7 +49,7 @@ export function CopilotQuotaMeter({
             GitHub account quota
           </h4>
           <p className="text-muted-foreground mt-0.5 text-xs leading-snug">
-            Premium interactions · separate from Deep Agents quotas
+            {description}
           </p>
         </div>
         <Button
@@ -53,7 +59,7 @@ export function CopilotQuotaMeter({
           disabled={loading || !available}
           onClick={onRefresh}
           aria-label="Refresh Copilot account quota"
-          className="h-8 w-8 px-0 transition-[background-color,color,transform] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="pointer-press:duration-150 pointer-press:scale-[0.97] h-8 w-8 px-0 transition-[background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none"
         >
           <RefreshCw
             aria-hidden="true"
@@ -91,15 +97,21 @@ export function CopilotQuotaMeter({
               >
                 {quota.unlimited
                   ? "Unlimited"
-                  : `${remaining.toFixed(1)}% remaining`}
+                  : remaining === null
+                    ? "Usage reading unavailable"
+                    : `${remaining.toFixed(1)}% remaining`}
               </p>
               <p className="text-muted-foreground text-xs tabular-nums">
-                {quota.used_requests.toLocaleString()} used
+                {quota.used_requests === null
+                  ? "Usage count unavailable"
+                  : `${quota.used_requests.toLocaleString()} used`}
                 {!quota.unlimited &&
+                  quota.used_requests !== null &&
+                  quota.entitlement_requests !== null &&
                   ` of ${quota.entitlement_requests.toLocaleString()}`}
               </p>
             </div>
-            {!quota.unlimited && (
+            {!quota.unlimited && remaining !== null && (
               <div
                 role="progressbar"
                 aria-valuemin={0}
@@ -110,26 +122,29 @@ export function CopilotQuotaMeter({
               >
                 <span
                   aria-hidden="true"
-                  className={`block h-full origin-[left_center] rounded-full transition-transform duration-200 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+                  className={`block h-full origin-[left_center] rounded-full transition-transform duration-200 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none ${
                     quota.exhausted ? "bg-destructive" : "bg-primary"
                   }`}
                   style={{ transform: `scaleX(${remaining / 100})` }}
                 />
               </div>
             )}
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {quota.exhausted
-                ? "Quota reached. Copilot code analysis is disabled until the account resets."
-                : quota.reset_date
-                  ? `Resets ${new Date(quota.reset_date).toLocaleString()}.`
-                  : "No reset date was reported by GitHub."}
-            </p>
+            {(quota.exhausted || quota.reset_date || remaining !== null) && (
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                {quota.exhausted
+                  ? exhaustedMessage
+                  : quota.reset_date
+                    ? `Resets ${new Date(quota.reset_date).toLocaleString()}.`
+                    : "Reset date unavailable."}
+              </p>
+            )}
           </div>
         ) : (
           <p className="text-muted-foreground text-xs">
             {available
               ? "Refresh to check this account."
-              : "Save a Copilot token to check this account."}
+              : (unavailableMessage ??
+                "Save a Copilot token to check this account.")}
           </p>
         )}
       </div>

@@ -84,7 +84,7 @@ function TargetRow({
         disabled={blocked}
         onClick={onToggle}
         className={cn(
-          "focus-visible:ring-primary/30 flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-[background-color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+          "focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.99] flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
           blocked
             ? "cursor-not-allowed opacity-55"
             : "hover:bg-(--aptiv-glass-bg)"
@@ -196,7 +196,7 @@ function BatchCard({
         aria-label="Batch progress"
       >
         <div
-          className="h-full origin-left rounded-full bg-(--aptiv-turquoise) transition-transform duration-200 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+          className="h-full origin-left rounded-full bg-(--aptiv-turquoise) transition-transform duration-200 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none"
           style={{ transform: `scaleX(${progress.percent / 100})` }}
         />
       </div>

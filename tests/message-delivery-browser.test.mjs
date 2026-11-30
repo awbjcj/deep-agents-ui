@@ -740,12 +740,22 @@ test(
         0,
         "Autopilot waits while a corrective message is being accepted"
       );
+      await input.fill("A different draft");
+      await input.fill("Correct this before approval");
       pending = [];
       releaseAcceptance();
       await page
         .getByText("Reply to Correct this before approval", { exact: true })
         .waitFor();
       assert.equal(automaticResumes.length, 0);
+      await page
+        .getByRole("button", { name: "Send message", exact: true })
+        .waitFor();
+      assert.equal(
+        await input.inputValue(),
+        "Correct this before approval",
+        "acceptance clears only the draft that was actually submitted"
+      );
       await page.goto(server.baseUrl);
       const runStarts = traffic.filter(
         (path) => path === "POST /threads/delivery/runs/stream"

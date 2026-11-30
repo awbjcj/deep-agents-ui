@@ -42,7 +42,7 @@ export function UsageDimensionToggle({
             aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "focus-visible:ring-primary/35 min-h-9 rounded-md px-2.5 text-xs font-medium transition-[background-color,color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-2 focus-visible:transition-none focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+              "focus-visible:ring-primary/35 pointer-press:duration-150 pointer-press:scale-[0.97] min-h-9 rounded-md px-2.5 text-xs font-medium transition-[background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:transition-none focus-visible:outline-none motion-reduce:transition-none",
               active
                 ? "bg-card text-foreground shadow-none"
                 : "text-muted-foreground hover:bg-background/60 hover:text-foreground"

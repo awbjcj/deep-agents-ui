@@ -1,23 +1,21 @@
 # Chat app settings (Workspace → Bots)
 
-Open **Workspace → Bots** to talk to VSDA Deep Agent from **Microsoft Teams**,
-**Slack**, or **Telegram**. The panel is available to every signed-in user. One
-app is active per account; the conversation thread, any pending review, and
-running tasks move with you when you switch. The retired **Teams** tab opens
-this tab automatically.
+Open **Workspace → Bots** to talk to VSDA Deep Agent in **Microsoft Teams**,
+**Slack**, or **Telegram**. Anyone who can sign in can open this panel. You can
+use one app at a time. If you switch apps, your chat, waiting reviews, and
+running tasks come with you. Old links to the Teams tab open **Bots**.
 
-Chat apps always talk to VSDA Deep Agent, the legacy supervisor. It never
-switches to VSDA Task Agent; that assistant and VSDA Code Analyzer Agent are
-chosen explicitly in the web UI and are available only to developer and admin
-accounts (the Task Agent also needs server enrollment by an administrator).
+Chat apps use **VSDA Deep Agent**. To use **VSDA Task Agent** or **VSDA Code
+Analyzer Agent**, choose it in the web chat. Both need a developer or admin
+account. An admin must also grant access to the Task Agent.
 
-| Area            | Behavior                                                                                                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connected app   | Status badge, **Enable** switch (server-confirmed, never optimistic), autopilot, review-waiting, and needs-attention notices, **Open conversation**, **Unlink** with confirmation, and connection details.          |
-| App picker      | A native radio group (arrow keys move between apps). Each app shows _Active_, _Paused_, _Linked before_, _Ready to link_, _Confirm link_, _Not set up_, or _Needs relink_ with an icon and text, never color alone. |
-| App detail      | How reviews look in that app, then the one next step: link, turn on, or ask an administrator. Administrators also see which server settings are missing (names only).                                               |
-| Link flow       | Steps, a one-time code with copy and a five-minute countdown, **Open in Teams/Slack/Telegram**, and automatic detection. If another app is on, **Turn off … and continue** pauses it first.                         |
-| Teams self-chat | **Prefer your Teams self-chat?** keeps the Graph-token self-chat available as an alternative, including reconnection.                                                                                               |
+| Area            | Behavior                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connected app   | Status badge, **Enable** switch (server-confirmed, never optimistic), autopilot, review-waiting, and needs-attention notices, **Open conversation**, **Unlink** with confirmation, and connection details.        |
+| App picker      | A native radio group (arrow keys move between apps). Each app shows _Active_, _Paused_, _Linked before_, _Ready to link_, _Confirm link_, _Not set up_, or _Link again_ with an icon and text, never color alone. |
+| App detail      | How reviews look in that app, then the one next step: link, turn on, or ask an administrator. Administrators also see which server settings are missing (names only).                                             |
+| Link flow       | Steps, a one-time code with copy and a five-minute countdown, **Open in Teams/Slack/Telegram**, and automatic detection. If another app is on, **Turn off … and continue** pauses it first.                       |
+| Teams self-chat | **Prefer your Teams self-chat?** keeps the Graph-token self-chat available as an alternative, including reconnection.                                                                                             |
 
 ## Linking
 
@@ -32,10 +30,13 @@ accounts (the Task Agent also needs server enrollment by an administrator).
    VSDA account. Codes are single use and expire after five minutes; **New
    code** replaces the previous code and any account waiting for confirmation.
 
-Writes are never retried. After an ambiguous response the panel reads the saved
-state back; if that read also fails, controls stay locked until **Refresh
-status** succeeds. Busy-worker conflicts ask you to try again in a few seconds.
-Server links are accepted only as HTTPS and open in a new tab without an opener.
+If the app can’t tell whether a change saved, it checks what the server has. It
+sends each change once. If the check fails, select **Refresh status** to see
+what saved and unlock the controls. If the worker is busy, wait a few seconds
+and try again.
+
+The panel accepts HTTPS links from the server and opens them in a new tab
+without giving that tab access to the opener.
 
 Requires the backend channel API (`/api/chat-channels`) described in the
 backend's `docs/agent/chat-bot-channels.md`. An older server's missing route is

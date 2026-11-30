@@ -92,7 +92,7 @@ export function ToolPermissionsSidebar() {
         setPolicyResolved(true);
       } catch (cause) {
         if (controller.signal.aborted) return;
-        setError(errorMessage(cause, "Failed to load your tool permissions."));
+        setError(errorMessage(cause, "Couldn’t load your tools."));
       } finally {
         if (generation === requestGeneration.current) setLoading(false);
       }
@@ -189,7 +189,7 @@ export function ToolPermissionsSidebar() {
       }
       setPolicyResolved(true);
       setPolicyReviewRequired(false);
-      setSavedNotice("Your account-wide tool selection was saved.");
+      setSavedNotice("Tool choices saved.");
     } catch (cause) {
       if (!isCurrentSave()) return;
       if (cause instanceof ToolPermissionsApiError && cause.status === 409) {
@@ -203,7 +203,7 @@ export function ToolPermissionsSidebar() {
         requestGeneration.current += 1;
         loadController.current?.abort();
         setPolicyResolved(false);
-        setError(errorMessage(cause, "Failed to save your tool selection."));
+        setError(errorMessage(cause, "Couldn’t save your tool choices."));
       }
     } finally {
       if (isCurrentSave()) setSaving(false);
@@ -217,7 +217,7 @@ export function ToolPermissionsSidebar() {
           <header className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-semibold tracking-tight">
-                Account permissions
+                Tools for your account
               </h3>
               {snapshot ? (
                 <span className="border-border bg-muted/35 text-muted-foreground rounded-full border px-2 py-1 text-xs font-bold tracking-[0.14em] uppercase">
@@ -226,8 +226,8 @@ export function ToolPermissionsSidebar() {
               ) : null}
             </div>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Tool choices apply to every conversation. Approval mode is set
-              separately for each conversation.
+              Your tool choices apply to every chat. Choose when to ask for
+              approval in each chat.
             </p>
           </header>
 
@@ -267,8 +267,8 @@ export function ToolPermissionsSidebar() {
               className="text-foreground rounded-lg border border-(--aptiv-orange)/35 bg-(--aptiv-orange)/5 p-3 text-xs"
             >
               <p>
-                Your tool policy was refreshed. Your unsaved draft is still
-                here; review the current restrictions before saving again.
+                Your tool access changed. Check what’s allowed before saving.
+                Your edits are still here.
               </p>
               <Button
                 type="button"
@@ -318,7 +318,7 @@ export function ToolPermissionsSidebar() {
                 <div className="border-border bg-card/50 rounded-lg border border-dashed px-4 py-5 text-center">
                   <p className="text-sm font-semibold">
                     {snapshot.allowed_tool_ids.length === 0
-                      ? "No tools available for your tier"
+                      ? "No tools are available for your role"
                       : "No tools selected yet"}
                   </p>
                 </div>
@@ -349,7 +349,7 @@ export function ToolPermissionsSidebar() {
                       className="mr-1.5 h-3.5 w-3.5"
                       aria-hidden="true"
                     />
-                    Select available
+                    Select all available
                   </Button>
                   <Button
                     type="button"
@@ -370,6 +370,9 @@ export function ToolPermissionsSidebar() {
                 allowedIds={snapshot.allowed_tool_ids}
                 effectiveIds={snapshot.effective_tool_ids}
                 unavailableTools={snapshot.unavailable_tools}
+                grantedToolExpiries={snapshot.granted_tool_expiries}
+                requestableToolIds={snapshot.requestable_tool_ids}
+                developerAccessToolIds={snapshot.developer_access_tool_ids}
                 idPrefix={`personal-tools-${accountKey}`}
                 saving={saving}
                 onToggle={toggleTool}

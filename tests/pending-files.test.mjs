@@ -7,7 +7,8 @@ import {
   isSubagentNamespace,
   mergePendingFiles,
   prunePendingFiles,
-  subagentFileDelta,
+  restorePendingFiles,
+  streamFileDelta,
   withoutPendingFiles,
 } from "../src/lib/pending-files.ts";
 
@@ -22,18 +23,21 @@ const record = {
   source: "jira",
 };
 
-test("only subagent namespaces contribute pending files", () => {
+test("root and subagent tool updates contribute pending files", () => {
   assert.equal(isSubagentNamespace(undefined), false);
   assert.equal(isSubagentNamespace([]), false);
   assert.equal(isSubagentNamespace(["model"]), false);
   assert.equal(isSubagentNamespace(["tools:01abc"]), true);
   const update = { tools: { files: { [imagePath]: image } } };
-  assert.equal(subagentFileDelta(update, undefined), null);
-  assert.equal(subagentFileDelta(update, ["model:1"]), null);
+  assert.deepEqual(streamFileDelta(update, undefined), {
+    files: { [imagePath]: image },
+    records: {},
+  });
+  assert.equal(streamFileDelta(update, ["model:1"]), null);
 });
 
 test("subagent tool updates yield file and source-record deltas", () => {
-  const delta = subagentFileDelta(
+  const delta = streamFileDelta(
     {
       tools: {
         files: { [imagePath]: image },
@@ -51,13 +55,13 @@ test("subagent tool updates yield file and source-record deltas", () => {
     records: { [record.attachment_id]: record },
   });
   assert.equal(
-    subagentFileDelta({ model: { messages: [] } }, ["tools:01abc"]),
+    streamFileDelta({ model: { messages: [] } }, ["tools:01abc"]),
     null
   );
 });
 
 test("batched node updates are merged", () => {
-  const delta = subagentFileDelta(
+  const delta = streamFileDelta(
     {
       tools: [
         { files: { [imagePath]: image } },
@@ -118,6 +122,31 @@ test("pending edits to existing files remain visible until their contents reach 
   assert.equal(mergePendingFiles(root, EMPTY_PENDING_FILES), root);
 });
 
+test("both subagent checkpoints restore files missing from the shared workspace", () => {
+  const root = { "/notes.md": "Latest notes" };
+  const editedReport = { content: "Latest report", encoding: "utf-8" };
+  const live = applyPendingDelta(EMPTY_PENDING_FILES, {
+    files: { [docPath]: editedReport },
+    records: {},
+  });
+  const recovered = restorePendingFiles(live, root, [
+    {
+      files: { "/notes.md": "Earlier notes", [imagePath]: image },
+      source_image_attachments: { [record.attachment_id]: record },
+    },
+    {
+      files: { [docPath]: "Earlier report", "/summary.md": "Signal summary" },
+    },
+  ]);
+  assert.deepEqual(mergePendingFiles(root, recovered), {
+    "/notes.md": "Latest notes",
+    [imagePath]: image,
+    [docPath]: editedReport,
+    "/summary.md": "Signal summary",
+  });
+  assert.deepEqual(recovered.records, { [record.attachment_id]: record });
+});
+
 test("edits derived from the displayed map never copy overlay entries to root", () => {
   const pending = applyPendingDelta(EMPTY_PENDING_FILES, {
     files: { [imagePath]: image },
@@ -148,7 +177,7 @@ const documentRecord = {
 };
 
 test("subagent updates carry source-document records with tombstones", () => {
-  const delta = subagentFileDelta(
+  const delta = streamFileDelta(
     {
       tools: {
         files: { [docPath]: image, [readablePath]: "# Spec" },
@@ -158,7 +187,7 @@ test("subagent updates carry source-document records with tombstones", () => {
     ["tools:01abc"]
   );
   assert.deepEqual(delta.documents, { [docPath]: documentRecord });
-  const onlyRecords = subagentFileDelta(
+  const onlyRecords = streamFileDelta(
     { tools: { source_attachment_records: { [docPath]: null } } },
     ["tools:01abc"]
   );

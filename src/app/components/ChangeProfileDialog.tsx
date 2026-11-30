@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RequestActions } from "@/app/components/account-requests/RequestActions";
+import { AccountPrivacySettings } from "@/app/components/account-requests/AccountPrivacySettings";
 import { apiUpdateProfile } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -23,11 +25,15 @@ const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 interface ChangeProfileDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  focusRequestId?: string;
+  onRequestFocusConsumed?: () => void;
 }
 
 export function ChangeProfileDialog({
   open,
   onOpenChange,
+  focusRequestId,
+  onRequestFocusConsumed,
 }: ChangeProfileDialogProps) {
   const { user, updateUser } = useAuth();
   const [newUsername, setNewUsername] = useState("");
@@ -42,6 +48,13 @@ export function ChangeProfileDialog({
   const [usernameSaveError, setUsernameSaveError] = useState("");
   const [passwordSaveError, setPasswordSaveError] = useState("");
   const lastOpenRef = useRef(open);
+  const [activeTab, setActiveTab] = useState(
+    focusRequestId ? "requests" : "username"
+  );
+
+  useEffect(() => {
+    if (focusRequestId) setActiveTab("requests");
+  }, [focusRequestId]);
 
   useEffect(() => {
     if (lastOpenRef.current && !open) {
@@ -147,15 +160,25 @@ export function ChangeProfileDialog({
       open={open}
       onOpenChange={changeOpen}
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Account</DialogTitle>
-          <DialogDescription>Signed in as {user?.username}.</DialogDescription>
+          <DialogDescription className="wrap-anywhere">
+            Signed in as {user?.username}.
+          </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="username">
-          <TabsList className="grid w-full grid-cols-2">
+        <Tabs
+          value={activeTab}
+          onValueChange={setActiveTab}
+        >
+          <TabsList
+            aria-label="Account settings sections"
+            className="grid h-auto w-full grid-cols-2 *:min-h-10 sm:grid-cols-4"
+          >
             <TabsTrigger value="username">Username</TabsTrigger>
             <TabsTrigger value="password">Password</TabsTrigger>
+            <TabsTrigger value="privacy">Privacy</TabsTrigger>
+            <TabsTrigger value="requests">Requests</TabsTrigger>
           </TabsList>
           <TabsContent
             value="username"
@@ -310,6 +333,22 @@ export function ChangeProfileDialog({
                 </Button>
               </fieldset>
             </form>
+          </TabsContent>
+          <TabsContent
+            value="privacy"
+            className="pt-3"
+          >
+            <AccountPrivacySettings />
+          </TabsContent>
+          <TabsContent
+            value="requests"
+            className="pt-3"
+          >
+            <RequestActions
+              location="account"
+              focusRequestId={focusRequestId}
+              onFocusConsumed={onRequestFocusConsumed}
+            />
           </TabsContent>
         </Tabs>
       </DialogContent>

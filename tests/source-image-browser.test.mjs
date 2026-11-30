@@ -371,6 +371,9 @@ test(
           sources: effectivePolicies(),
         });
       }
+      if (path === "/api/admin/account-requests") {
+        return json(route, { items: [], next_cursor: null });
+      }
       if (path === "/api/admin/users") {
         return json(route, {
           users: [
@@ -596,16 +599,21 @@ test(
         "Models",
         "Tools",
         "Runtime",
+        "Code analysis",
         "Memories",
         "Search",
         "Sources",
         "Newsletters",
+        "RL Dataset",
       ];
       await adminTabs.waitFor();
       await adminTabs
         .getByRole("tab", { name: "People", exact: true })
         .waitFor();
-      assert.equal(await adminTabs.getByRole("tab").count(), 8);
+      assert.equal(
+        await adminTabs.getByRole("tab").count(),
+        expectedTabs.length
+      );
       for (const label of expectedTabs) {
         await adminTabs
           .getByRole("tab", { name: label, exact: true })
@@ -664,9 +672,7 @@ test(
       };
       await assertAdminTabBounds("desktop");
 
-      await page
-        .getByRole("heading", { name: "2 accounts", exact: true })
-        .waitFor();
+      await page.getByText("2 accounts", { exact: true }).waitFor();
       const registrationSummary = page
         .locator("details")
         .filter({ hasText: /Registration & invitations/ })
@@ -755,13 +761,10 @@ test(
         .filter({ hasText: /Provider endpoints/ });
       await providerEndpoints.locator("summary").click();
       await providerEndpoints.locator("#runtime-openai_base_url").waitFor();
-      const executionResources = page
-        .locator("details")
-        .filter({ hasText: /Execution resources/ });
-      await executionResources.locator("summary").click();
-      await executionResources
-        .getByLabel("Default engine", { exact: true })
-        .waitFor();
+      await adminTabs
+        .getByRole("tab", { name: "Code analysis", exact: true })
+        .click();
+      await page.getByLabel("Default engine", { exact: true }).waitFor();
       assert.equal(
         await page.locator("#admin-panel").getByRole("alert").count(),
         0
@@ -800,13 +803,21 @@ test(
       await page.getByRole("heading", { name: "New newsletter" }).waitFor();
 
       const sourcesTab = page.getByRole("tab", { name: "Sources" });
+      const policyReads = [];
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (
+          request.method() === "GET" &&
+          path.startsWith("/api/admin/tier-source-images/")
+        )
+          policyReads.push(path);
+      });
       await sourcesTab.focus();
       await page.keyboard.press("Enter");
-      await assert.doesNotReject(() =>
-        page
-          .getByRole("heading", { name: "Source images and attachments" })
-          .waitFor()
-      );
+      const sourcePolicies = page.locator("summary").filter({
+        hasText: "Source images and attachments",
+      });
+      await sourcePolicies.waitFor({ timeout: 5000 });
       assert.equal(await sourcesTab.getAttribute("aria-selected"), "true");
 
       await page.locator("#admin-panel").screenshot({
@@ -832,6 +843,8 @@ test(
       assert.deepEqual(connectivityPutBodies.at(-1), {
         proxy_attachments_enabled: false,
       });
+      assert.deepEqual(policyReads, []);
+      await sourcePolicies.press("Enter");
 
       const tierTabs = page.getByRole("tablist", {
         name: "Attachment permission tier",
@@ -848,6 +861,12 @@ test(
         exact: true,
       });
       await userSection.getByText("Jira", { exact: true }).waitFor();
+      assert.ok(policyReads.length > 0);
+      assert.ok(
+        policyReads.every((path) =>
+          path.startsWith("/api/admin/tier-source-images/user/")
+        )
+      );
       const graphDocuments = userSection.getByRole("switch", {
         name: "Microsoft Graph documents for user tier",
       });
@@ -1020,16 +1039,16 @@ test(
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.getByRole("button", { name: "Close admin panel" }).click();
       await page.evaluate(() =>
-        localStorage.setItem("vsda_workspace_tab", "connectivity")
+        localStorage.setItem("vsda_workspace_tab", "attachments")
       );
       await page.getByRole("button", { name: "Workspace" }).click();
       await page
         .locator("#right-panel")
-        .getByRole("heading", { name: "Run mode" })
+        .getByRole("tabpanel", { name: "Attachments", exact: true })
         .waitFor();
-      const policyAlert = page.getByRole("alert").filter({
-        hasText: "Source image preference could not be loaded",
-      });
+      const policyAlert = page
+        .getByRole("tabpanel", { name: "Attachments", exact: true })
+        .getByRole("alert");
       await policyAlert.waitFor();
       const unknownSwitch = page.getByRole("switch", {
         name: "Include source images (status unavailable)",
@@ -1050,7 +1069,7 @@ test(
       assert.equal(await hydratedSwitch.isEnabled(), true);
       assert.equal(await hydratedSwitch.getAttribute("aria-checked"), "true");
       await page.locator("#right-panel").screenshot({
-        path: join(EVIDENCE, "connectivity-source-policy-retry.png"),
+        path: join(EVIDENCE, "workspace-attachment-policy-retry.png"),
       });
 
       await page.goto(`${fixture.baseUrl}?threadId=thread-1`, {

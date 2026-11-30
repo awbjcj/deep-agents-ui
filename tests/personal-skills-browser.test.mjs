@@ -397,10 +397,11 @@ function skillsFixture() {
   };
 }
 async function openSkills(page) {
-  await page.getByRole("button", { name: "Workspace", exact: true }).click();
-  await page
-    .getByRole("tab", { name: "Skills", exact: true })
-    .click({ timeout: 5000 });
+  const navigation = page.getByRole("tablist", { name: "Workspace sections" });
+  if (!(await navigation.isVisible())) {
+    await page.getByRole("button", { name: "Workspace", exact: true }).click();
+  }
+  await navigation.getByRole("tab", { name: "Skills", exact: true }).click();
   await page.getByRole("region", { name: "Skill catalog" }).waitFor();
 }
 const editor = (page) => page.getByRole("region", { name: "Skill editor" });
@@ -471,7 +472,9 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             0
           );
           policy.corruptCatalog(false);
-          await panel.getByRole("button", { name: "Retry catalog" }).click();
+          await panel
+            .getByRole("button", { name: "Try loading skills again" })
+            .click();
           await panel
             .getByRole("button", { name: /my-skill Personal/ })
             .waitFor();
@@ -656,8 +659,8 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
               const panelBounds = await panel.boundingBox();
               assert.equal(panelBounds.x, 0);
               assert.equal(panelBounds.width, width);
-              const bottomGutter = await page
-                .locator("#workspace-panel-skills > div")
+              const bottomGutter = await panel
+                .locator('[data-slot="settings-content"]')
                 .evaluate((el) =>
                   parseFloat(getComputedStyle(el).paddingBottom)
                 );
@@ -1080,14 +1083,15 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
           );
           await page.getByLabel("Import destination").selectOption("p1");
           await page
-            .getByText("Saving the draft replaces all files in this package.", {
-              exact: true,
-            })
+            .getByText(
+              "When you save, the new files replace all the old files in this skill.",
+              {
+                exact: true,
+              }
+            )
             .waitFor();
           assert.equal(
-            await page
-              .getByText(/This name is already in use\. Choose a distinct name/)
-              .count(),
+            await page.getByText(/That name is taken\. Use a new name/).count(),
             0
           );
           await captureMatrix(
@@ -1159,9 +1163,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             .click();
           const delayed = policy.delayRead();
           await page.getByLabel("Import destination").selectOption("p1");
-          await page
-            .getByText("Loading current replacement package…")
-            .waitFor();
+          await page.getByText("Loading the skill you chose…").waitFor();
           await page
             .getByRole("button", { name: "Cancel", exact: true })
             .click();
@@ -1176,9 +1178,12 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
           );
           await page.getByLabel("Import destination").selectOption("p1");
           await page
-            .getByText("Saving the draft replaces all files in this package.", {
-              exact: true,
-            })
+            .getByText(
+              "When you save, the new files replace all the old files in this skill.",
+              {
+                exact: true,
+              }
+            )
             .waitFor();
           await page.getByLabel("Skill file or ZIP").setInputFiles({
             name: "SKILL.md",
@@ -1242,9 +1247,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
                 : policy.delayImport();
             if (requestType === "target") {
               await page.getByLabel("Import destination").selectOption("p1");
-              await page
-                .getByText("Loading current replacement package…")
-                .waitFor();
+              await page.getByText("Loading the skill you chose…").waitFor();
             } else {
               await page.getByLabel("Skill file or ZIP").setInputFiles({
                 name: "SKILL.md",
@@ -1291,7 +1294,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             assert.equal(
               await page
                 .getByText(
-                  "Saving the draft replaces all files in this package.",
+                  "When you save, the new files replace all the old files in this skill.",
                   { exact: true }
                 )
                 .count(),
@@ -1317,7 +1320,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             assert.equal(
               await page
                 .getByText(
-                  "Saving the draft replaces all files in this package.",
+                  "When you save, the new files replace all the old files in this skill.",
                   { exact: true }
                 )
                 .count(),
@@ -1400,9 +1403,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
               .getByRole("button", { name: "Save", exact: true })
               .click();
             await page
-              .getByText(
-                /This name is already in use\. Your draft is still here/
-              )
+              .getByText(/That name is taken\. Your draft is still here/)
               .waitFor();
             assert.equal(await content(page).inputValue(), retained);
             assert.equal(
@@ -1426,9 +1427,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             await page.getByText("Skill saved.", { exact: true }).waitFor();
             assert.equal(
               await page
-                .getByText(
-                  /This name is already in use\. Your draft is still here/
-                )
+                .getByText(/That name is taken\. Your draft is still here/)
                 .count(),
               0
             );
@@ -1476,18 +1475,19 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             .click();
           await page.getByLabel("Import destination").selectOption("p1");
           await page
-            .getByText("Saving the draft replaces all files in this package.", {
-              exact: true,
-            })
+            .getByText(
+              "When you save, the new files replace all the old files in this skill.",
+              {
+                exact: true,
+              }
+            )
             .waitFor();
           await page.getByLabel("Skill file or ZIP").setInputFiles({
             name: "SKILL.md",
             mimeType: "text/markdown",
             buffer: Buffer.from("fixture"),
           });
-          await page
-            .getByText(/This name is already in use\. Choose a distinct name/)
-            .waitFor();
+          await page.getByText(/That name is taken\. Use a new name/).waitFor();
           await page
             .getByRole("button", { name: "Cancel", exact: true })
             .click();
@@ -1712,7 +1712,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
           page.once("dialog", (d) => d.accept());
           await page.getByRole("tab", { name: "Tools", exact: true }).click();
           await page
-            .getByRole("heading", { name: "Account permissions" })
+            .getByRole("heading", { name: "Tools for your account" })
             .waitFor();
           await page.getByRole("tab", { name: "Skills", exact: true }).click();
           assert.equal(await editor(page).count(), 0);
@@ -1781,7 +1781,9 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             .getByText("Catalog unavailable", { exact: true })
             .waitFor();
           assert.equal(await page.getByText(/No skills yet/).count(), 0);
-          await page.getByRole("button", { name: "Retry catalog" }).click();
+          await page
+            .getByRole("button", { name: "Try loading skills again" })
+            .click();
           await selectPersonal(page);
           const unsavedDraft = source("my-skill", "KEEP AFTER FAILURE");
           await content(page).fill(unsavedDraft);
@@ -1794,12 +1796,14 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             .waitFor();
           assert.equal(await content(page).inputValue(), unsavedDraft);
           policy.failCatalog();
-          await page.getByRole("button", { name: "Refresh catalog" }).click();
+          await page.getByRole("button", { name: "Refresh skills" }).click();
           await page
             .getByText("Catalog unavailable", { exact: true })
             .waitFor();
           assert.equal(await content(page).inputValue(), unsavedDraft);
-          await page.getByRole("button", { name: "Retry catalog" }).click();
+          await page
+            .getByRole("button", { name: "Try loading skills again" })
+            .click();
           await page
             .getByText("Catalog unavailable", { exact: true })
             .waitFor({ state: "hidden", timeout: 1500 });
@@ -2058,7 +2062,7 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
       }
     );
     await t.test(
-      "six tabs scroll with manual keyboard activation at 320px",
+      "all eight tabs fit with manual keyboard activation at 320px",
       async () => {
         const policy = skillsFixture();
         const { page, context, pageErrors } = await authenticatedPage(
@@ -2089,11 +2093,13 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
           });
           assert.deepEqual(await rail.getByRole("tab").allTextContents(), [
             "Models",
+            "Usage",
             "Tools",
             "Skills",
             "Tokens",
             "Bots",
             "Connections",
+            "Attachments",
           ]);
           const skillsTab = rail.getByRole("tab", {
             name: "Skills",
@@ -2101,31 +2107,34 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
           });
           await skillsTab.focus();
           await skillsTab.press("End");
-          const connections = rail.getByRole("tab", {
-            name: "Connections",
+          const attachments = rail.getByRole("tab", {
+            name: "Attachments",
             exact: true,
           });
           assert.equal(
-            await connections.evaluate((el) => el === document.activeElement),
+            await attachments.evaluate((el) => el === document.activeElement),
             true
           );
           assert.equal(await skillsTab.getAttribute("aria-selected"), "true");
-          const bounds = await connections.boundingBox();
+          const bounds = await attachments.boundingBox();
           assert(
             bounds.x >= -1 && bounds.x + bounds.width <= 321,
             JSON.stringify(bounds)
           );
           await page.screenshot({ path: join(EVIDENCE, "320-tabs-light.png") });
           await captureMatrix(page, "tabs", page.locator("#right-panel"));
-          await connections.press("Home");
+          await attachments.press("Home");
           await rail
             .getByRole("tab", { name: "Models", exact: true })
+            .press("ArrowRight");
+          await rail
+            .getByRole("tab", { name: "Usage", exact: true })
             .press("ArrowRight");
           await rail
             .getByRole("tab", { name: "Tools", exact: true })
             .press("Enter");
           await page
-            .getByRole("heading", { name: "Account permissions" })
+            .getByRole("heading", { name: "Tools for your account" })
             .waitFor();
           await page.setViewportSize({ width: 320, height: 800 });
           await page

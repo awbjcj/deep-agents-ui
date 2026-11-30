@@ -62,10 +62,7 @@ export function TokenSetupGuide({
           How to get this token
         </span>
         <ChevronDown
-          className={cn(
-            "h-3.5 w-3.5 transition-transform",
-            open && "rotate-180"
-          )}
+          className={cn("disclosure-motion h-3.5 w-3.5", open && "rotate-180")}
         />
       </button>
       {open && (

@@ -45,7 +45,7 @@ export function MessageQueue({
     editTrigger.current?.focus();
   };
   const actionClass =
-    "size-8 shrink-0 opacity-100 transition-none active:scale-[0.97] motion-reduce:transform-none";
+    "size-8 shrink-0 opacity-100 transition-none pointer-press:scale-none";
 
   return (
     <Queue

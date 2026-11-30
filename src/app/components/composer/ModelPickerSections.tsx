@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Check, ChevronRight, Minus, Plus } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
+import { GrantExpiry } from "@/app/components/account-requests/GrantExpiry";
 import { cn } from "@/lib/utils";
 import type { ModelEntry } from "@/lib/auth";
 import { modelDisplayName, providerDisplayName } from "@/lib/model-names";
@@ -122,8 +123,9 @@ export function ModelList({
             >
               {modelDisplayName(entry.model)}
             </span>
-            <span className="text-muted-foreground text-xs">
+            <span className="text-muted-foreground flex items-center gap-1 text-xs">
               {providerDisplayName(entry.provider)}
+              {entry.expires_at && <GrantExpiry date={entry.expires_at} />}
             </span>
             {selected && (
               <Check

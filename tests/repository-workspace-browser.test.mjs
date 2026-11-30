@@ -402,7 +402,7 @@ test(
       await page.keyboard.press("Enter");
       assert.equal(await analysisTab.getAttribute("aria-selected"), "true");
       await dialog
-        .getByText("Prepare source in Repositories", { exact: false })
+        .getByText(/Open Repositories and prepare the code/)
         .waitFor();
       await repositoriesTab.click();
       await dialog.getByRole("button", { name: "Browse", exact: true }).click();
@@ -707,7 +707,7 @@ test(
       await dialog
         .getByRole("button", { name: "Retry source servers" })
         .click();
-      await dialog.getByText("No source servers available").waitFor();
+      await dialog.getByText("No code servers available").waitFor();
       noServers = false;
       await dialog
         .getByRole("button", { name: "Refresh source servers" })

@@ -1,15 +1,19 @@
 "use client";
 
-import React, { useMemo, useState, useCallback } from "react";
-import { SubAgentIndicator } from "@/app/components/SubAgentIndicator";
+import React, { useMemo, useState } from "react";
+import { SubAgentRun } from "@/app/components/SubAgentRun";
 import { ToolCallBox } from "@/app/components/ToolCallBox";
 import { reasoningSummary } from "@/lib/reasoning-summary";
 import { ReasoningSummary } from "./ReasoningSummary";
 import { ResponseDetails } from "@/app/components/ResponseDetails";
+import { ResponseRatingBar } from "@/app/components/ResponseRatingBar";
+import type { ThreadRatings } from "@/app/hooks/useThreadRatings";
+import {
+  generatedResponseFiles,
+  responsesDetails,
+} from "@/lib/responses-details";
 import { MarkdownContent } from "@/app/components/MarkdownContent";
 import { ContextSummaryCard } from "@/app/components/ContextSummaryCard";
-import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
-import { readableToolResult } from "@/lib/tool-result";
 import { SkillReferenceText } from "./skills/SkillReferenceText";
 import { parseSkillReferences } from "@/lib/skill-references";
 import { contextSummary } from "@/lib/context-summary";
@@ -21,15 +25,10 @@ import {
   RubricRevisionCard,
   TaskStatusNotice,
 } from "@/app/components/TaskOutcomeStatus";
-import type {
-  SubAgent,
-  ToolCall,
-  ActionRequest,
-  ReviewConfig,
-} from "@/app/types/types";
-import { Message } from "@langchain/langgraph-sdk";
+import type { SubAgent, ToolCall } from "@/app/types/types";
+import type { Message } from "@langchain/langgraph-sdk";
+import type { SubagentStream } from "@langchain/langgraph-sdk/react";
 import {
-  extractSubAgentContent,
   extractStringFromMessageContent,
   extractImageUrlsFromMessage,
 } from "@/app/utils/utils";
@@ -50,45 +49,28 @@ import {
   type SourceImageRecord,
 } from "@/lib/source-images";
 
+const ACTIVE_RESPONSE_STATUSES = new Set([
+  "in_progress",
+  "streaming",
+  "pending",
+]);
+
 interface ChatMessageProps {
   onUseEvidence?: (text: string) => void;
   message: Message;
   toolCalls: ToolCall[];
+  subagentStreams?: ReadonlyMap<string, SubagentStream>;
   isLoading?: boolean;
   isStreaming?: boolean;
-  actionRequestsMap?: Map<string, ActionRequest>;
-  reviewConfigsMap?: Map<string, ReviewConfig>;
   ui?: any[];
   stream?: any;
-  onResumeInterrupt?: (value: any) => void;
   graphId?: string;
+  threadRatings?: ThreadRatings | null;
+  ratingToolContext?: string;
   files: Record<string, string>;
   sourceImageAttachments: Record<string, SourceImageRecord>;
   /** 1-based grader pass number for runtime revision requests. */
   rubricCheckNumber?: number;
-}
-
-function SubAgentOutput({
-  result,
-  files,
-}: {
-  result: string;
-  files: Record<string, string>;
-}) {
-  const readable = useMemo(() => readableToolResult("task", result), [result]);
-  if (!readable || readable.kind === "text")
-    return (
-      <MarkdownContent
-        content={result}
-        files={files}
-      />
-    );
-  return (
-    <>
-      <ReadableToolResult result={readable} />
-      <RawToolResult result={result} />
-    </>
-  );
 }
 
 export const ChatMessage = React.memo<ChatMessageProps>(
@@ -96,14 +78,14 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     message,
     onUseEvidence,
     toolCalls,
+    subagentStreams,
     isLoading,
     isStreaming,
-    actionRequestsMap,
-    reviewConfigsMap,
     ui,
     stream,
-    onResumeInterrupt,
     graphId,
+    threadRatings,
+    ratingToolContext,
     files,
     sourceImageAttachments,
     rubricCheckNumber,
@@ -134,6 +116,24 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     const reasoning = useMemo(() => reasoningSummary(message), [message]);
     const hasContent = messageContent && messageContent.trim() !== "";
     const hasToolCalls = toolCalls.length > 0;
+    const ratingTools = useMemo(
+      () => ratingToolContext?.split("\n"),
+      [ratingToolContext]
+    );
+    const responseStatus = message.response_metadata?.status;
+    const ratingTargetId =
+      threadRatings &&
+      message.type === "ai" &&
+      !isStreaming &&
+      !summary &&
+      !ACTIVE_RESPONSE_STATUSES.has(
+        typeof responseStatus === "string" ? responseStatus : ""
+      ) &&
+      (hasContent ||
+        generatedResponseFiles(message).length > 0 ||
+        responsesDetails(message).refusals.some((refusal) => refusal.trim()))
+        ? message.id
+        : undefined;
 
     // Human messages can carry attachments: images are embedded inline as
     // image_url content blocks (for multimodal viewing) and documents are
@@ -229,20 +229,6 @@ export const ChatMessage = React.memo<ChatMessageProps>(
       null
     );
 
-    const [expandedSubAgents, setExpandedSubAgents] = useState<
-      Record<string, boolean>
-    >({});
-    const isSubAgentExpanded = useCallback(
-      (id: string) => expandedSubAgents[id] ?? true,
-      [expandedSubAgents]
-    );
-    const toggleSubAgent = useCallback((id: string) => {
-      setExpandedSubAgents((prev) => ({
-        ...prev,
-        [id]: prev[id] === undefined ? false : !prev[id],
-      }));
-    }, []);
-
     if (isRubricRevision)
       return (
         <RubricRevisionCard
@@ -310,7 +296,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     {thumbnail}
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                      className="absolute inset-0 flex items-center justify-center bg-black/45 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-focus-visible:transition-none motion-reduce:transition-none"
                     >
                       <Maximize2 className="h-4 w-4 text-white" />
                     </span>
@@ -378,7 +364,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                         alt={attachment.name}
                         className="h-14 w-14 object-cover transition-opacity duration-150 group-hover/preview:opacity-85 motion-reduce:transition-none"
                       />
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-100 group-focus-visible/preview:opacity-100 motion-reduce:transition-none">
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/preview:opacity-100 group-focus-visible/preview:opacity-100 group-focus-visible/preview:transition-none motion-reduce:transition-none">
                         <Maximize2
                           className="h-4 w-4 text-white"
                           aria-hidden="true"
@@ -469,6 +455,16 @@ export const ChatMessage = React.memo<ChatMessageProps>(
               files={files}
             />
           )}
+          {threadRatings && ratingTargetId && (
+            <ResponseRatingBar
+              className="mt-3"
+              ratings={threadRatings}
+              targetType="agent_message"
+              targetId={ratingTargetId}
+              domain={graphId}
+              tools={ratingTools}
+            />
+          )}
           {viewedAttachment && (
             <FileViewDialog
               file={viewedAttachment}
@@ -483,8 +479,6 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 if (subAgents.some((agent) => agent.id === toolCall.id))
                   return null;
                 const toolCallGenUiComponent = uiByToolCallId.get(toolCall.id);
-                const actionRequest = actionRequestsMap?.get(toolCall.name);
-                const reviewConfig = reviewConfigsMap?.get(toolCall.name);
                 return (
                   <ToolCallBox
                     showAnalysisJob={false}
@@ -494,9 +488,6 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     uiComponent={toolCallGenUiComponent}
                     stream={toolCallGenUiComponent ? stream : undefined}
                     graphId={graphId}
-                    actionRequest={actionRequest}
-                    reviewConfig={reviewConfig}
-                    onResume={onResumeInterrupt}
                     isLoading={isLoading}
                     files={files}
                   />
@@ -505,43 +496,16 @@ export const ChatMessage = React.memo<ChatMessageProps>(
             </div>
           )}
           {!isUser && subAgents.length > 0 && (
-            <div className="mt-2 flex w-full max-w-full flex-col gap-3">
+            <div className="mt-2 flex min-w-0 flex-col gap-3">
               {subAgents.map((subAgent) => (
-                <div
+                <SubAgentRun
                   key={subAgent.id}
-                  className="border-border bg-card/80 flex w-full flex-col overflow-hidden rounded-xl border shadow-xs"
-                >
-                  <SubAgentIndicator
-                    subAgent={subAgent}
-                    onClick={() => toggleSubAgent(subAgent.id)}
-                    isExpanded={isSubAgentExpanded(subAgent.id)}
-                  />
-                  {isSubAgentExpanded(subAgent.id) && (
-                    <div className="w-full max-w-full">
-                      <div className="border-border/70 bg-muted/30 border-t p-4">
-                        <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-                          Input
-                        </h4>
-                        <div className="mb-4">
-                          <MarkdownContent
-                            content={extractSubAgentContent(subAgent.input)}
-                          />
-                        </div>
-                        {subAgent.output && (
-                          <>
-                            <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-                              Output
-                            </h4>
-                            <SubAgentOutput
-                              result={extractSubAgentContent(subAgent.output)}
-                              files={files}
-                            />
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                  subAgent={subAgent}
+                  execution={subagentStreams?.get(subAgent.id)}
+                  threadRatings={threadRatings}
+                  files={files}
+                  onUseEvidence={onUseEvidence}
+                />
               ))}
             </div>
           )}

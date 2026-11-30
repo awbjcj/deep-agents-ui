@@ -132,7 +132,7 @@ export function TaskScheduleFields({
             : preview.error ||
               (preview.values[0]
                 ? taskDate(preview.values[0], timezone) + " · " + timezone
-                : "No future occurrence. Choose a later time.")}
+                : "This task has no upcoming run. Choose a later time.")}
         </p>
       </div>
       <details className="text-muted-foreground text-xs leading-relaxed">
@@ -140,9 +140,10 @@ export function TaskScheduleFields({
           Missed runs and daylight saving time
         </summary>
         <p className="pt-2">
-          Missed times become one catch-up run. Runs are skipped while this task
-          or its destination chat is busy. Daily and weekly times follow your
-          timezone; nonexistent times are skipped and repeated times run once.
+          Missed times count as one catch-up run. If the task or its chat is
+          busy, the agent skips that run. Daily and weekly tasks follow your
+          local time. When clocks move forward, a time that’s skipped won’t run.
+          When clocks move back, a repeated time runs once.
         </p>
       </details>
     </section>

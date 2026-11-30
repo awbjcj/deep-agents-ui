@@ -1,31 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bot,
   BookOpen,
+  Gauge,
+  Image,
   KeyRound,
   MessagesSquare,
   PlugZap,
   Wrench,
 } from "lucide-react";
-import { panelTabPanelProps } from "@/components/ui/panel-tabs-utils";
 import { ModelSidebar } from "@/app/components/ModelSidebar";
 import { TokenManagementSidebar } from "@/app/components/TokenManagementSidebar";
 import { ConnectivitySidebar } from "@/app/components/ConnectivitySidebar";
 import { ToolPermissionsSidebar } from "@/app/components/ToolPermissionsSidebar";
 import { SkillsSidebar } from "@/app/components/SkillsSidebar";
+import { SourceAttachmentsSidebar } from "@/app/components/SourceAttachmentsSidebar";
+import { UsageSidebar } from "@/app/components/UsageSidebar";
 import { ChatChannelSettings } from "@/app/components/chat-channels/ChatChannelSettings";
 import { useAuth } from "@/providers/AuthProvider";
 import { readBrowserStorage, writeBrowserStorage } from "@/lib/browserStorage";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { SettingsDrafts } from "./settings/SettingsDrafts";
 import { useSettingsLeaveGuard } from "./settings/useSettingsDrafts";
+import { useNotifications } from "@/app/hooks/useNotifications";
 
 export type WorkspaceTab =
-  "models" | "tokens" | "bots" | "connectivity" | "tools" | "skills";
+  | "models"
+  | "usage"
+  | "tools"
+  | "skills"
+  | "tokens"
+  | "bots"
+  | "connectivity"
+  | "attachments";
 
 interface WorkspacePanelProps {
+  threadId?: string | null;
   /** Tab to show on mount; falls back to "models" if undefined. */
   initialTab?: WorkspaceTab;
   /** Token-section deep link (e.g. "graph" / "jira") passed through to TokenManagementSidebar. */
@@ -52,40 +64,51 @@ const TABS: TabDef[] = [
     label: "Models",
     icon: Bot,
     description:
-      "Choose how your conversations use models and review your usage.",
+      "Choose a model, how much it thinks, and how many steps it can take.",
+  },
+  {
+    id: "usage",
+    label: "Usage",
+    icon: Gauge,
+    description: "See what you’ve used this week and how much you have left.",
   },
   {
     id: "tools",
     label: "Tools",
     icon: Wrench,
-    description:
-      "Choose the tools your agents can use within your access level.",
+    description: "Choose which of your available tools the agent can use.",
   },
   {
     id: "skills",
     label: "Skills",
     icon: BookOpen,
-    description: "Create and manage reusable instructions for your agents.",
+    description: "Write and save instructions the agent can use again.",
   },
   {
     id: "tokens",
     label: "Tokens",
     icon: KeyRound,
-    description: "Manage your personal credentials for connected services.",
+    description:
+      "Add or update the tokens that let the agent use other services.",
   },
   {
     id: "bots",
     label: "Bots",
     icon: MessagesSquare,
-    description:
-      "Link a chat app to continue conversations outside the browser.",
+    description: "Link Teams, Slack, or Telegram to chat with the agent there.",
   },
   {
     id: "connectivity",
     label: "Connections",
     icon: PlugZap,
+    description: "Choose how the app connects to its models.",
+  },
+  {
+    id: "attachments",
+    label: "Attachments",
+    icon: Image,
     description:
-      "Choose your connection route and source attachment preferences.",
+      "Choose whether the agent can fetch images. See what each service allows.",
   },
 ];
 
@@ -107,6 +130,7 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
 }
 
 function WorkspacePanelContent({
+  threadId,
   initialTab,
   initialTokenFocus,
   onTokenFocusConsumed,
@@ -117,6 +141,8 @@ function WorkspacePanelContent({
   onEditingChange,
 }: WorkspacePanelProps) {
   const { user } = useAuth();
+  const { connectivityFocusNonce } = useNotifications();
+  const lastConnectivityFocus = useRef(connectivityFocusNonce);
   const [teamsTokenFocus, setTeamsTokenFocus] = useState<string | null>(null);
   const confirmLeave = useSettingsLeaveGuard();
   // Remember the last-opened tab across sessions so a user doing iterative
@@ -148,9 +174,21 @@ function WorkspacePanelContent({
   }, [initialTab]);
 
   useEffect(() => {
+    if (lastConnectivityFocus.current === connectivityFocusNonce) return;
+    lastConnectivityFocus.current = connectivityFocusNonce;
+    changeTab("connectivity");
+  }, [changeTab, connectivityFocusNonce]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     writeBrowserStorage(STORAGE_KEY, active);
   }, [active]);
+
+  const manageTeamsToken = () => {
+    if (!confirmLeave()) return;
+    setTeamsTokenFocus("graph");
+    setActive("tokens");
+  };
 
   return (
     <SettingsPanel
@@ -164,74 +202,34 @@ function WorkspacePanelContent({
       expanded={expanded}
       onToggleExpanded={onToggleExpanded}
     >
-      {/* Panel bodies. We mount only the active tab to avoid running fetches
-          for sections the user hasn't opened. */}
-      <div className="relative min-h-0 flex-1">
-        {active === "skills" && (
-          <div
-            {...panelTabPanelProps("workspace", "skills")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <SkillsSidebar
-              onCreateWithAgent={onCreateWithAgent}
-              onEditingChange={onEditingChange}
-            />
-          </div>
-        )}
-        {active === "models" && (
-          <div
-            {...panelTabPanelProps("workspace", "models")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <ModelSidebar />
-          </div>
-        )}
-        {active === "tokens" && (
-          <div
-            {...panelTabPanelProps("workspace", "tokens")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <TokenManagementSidebar
-              initialFocus={teamsTokenFocus ?? initialTokenFocus}
-              onFocusConsumed={() => {
-                setTeamsTokenFocus(null);
-                onTokenFocusConsumed?.();
-              }}
-            />
-          </div>
-        )}
-        {active === "connectivity" && (
-          <div
-            {...panelTabPanelProps("workspace", "connectivity")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <ConnectivitySidebar />
-          </div>
-        )}
-        {active === "bots" && user && (
-          <div
-            {...panelTabPanelProps("workspace", "bots")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <ChatChannelSettings
-              key={user.user_id}
-              accountId={user.user_id}
-              onManageToken={() => {
-                setTeamsTokenFocus("graph");
-                changeTab("tokens");
-              }}
-            />
-          </div>
-        )}
-        {active === "tools" && (
-          <div
-            {...panelTabPanelProps("workspace", "tools")}
-            className="absolute inset-0 focus-visible:outline-none"
-          >
-            <ToolPermissionsSidebar />
-          </div>
-        )}
-      </div>
+      {/* Mount only the selected destination so inactive forms never fetch. */}
+      {active === "models" && <ModelSidebar threadId={threadId} />}
+      {active === "usage" && <UsageSidebar threadId={threadId} />}
+      {active === "tools" && <ToolPermissionsSidebar />}
+      {active === "skills" && (
+        <SkillsSidebar
+          onCreateWithAgent={onCreateWithAgent}
+          onEditingChange={onEditingChange}
+        />
+      )}
+      {active === "tokens" && (
+        <TokenManagementSidebar
+          initialFocus={teamsTokenFocus ?? initialTokenFocus}
+          onFocusConsumed={() => {
+            setTeamsTokenFocus(null);
+            onTokenFocusConsumed?.();
+          }}
+        />
+      )}
+      {active === "bots" && user && (
+        <ChatChannelSettings
+          key={user.user_id}
+          accountId={user.user_id}
+          onManageToken={manageTeamsToken}
+        />
+      )}
+      {active === "connectivity" && <ConnectivitySidebar />}
+      {active === "attachments" && <SourceAttachmentsSidebar />}
     </SettingsPanel>
   );
 }

@@ -111,7 +111,7 @@ function IndexRowImpl({
             aria-label={`Select ${index.name}`}
             onClick={() => onToggleSelect(index.name)}
             className={cn(
-              "group focus-visible:ring-primary/30 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-[border-color,background-color,color,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100",
+              "group focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.97] flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
               isSelected
                 ? "border-(--aptiv-turquoise) bg-(--aptiv-turquoise)/12 text-(--aptiv-turquoise)"
                 : "border-(--aptiv-glass-border) bg-(--aptiv-glass-bg) text-(--color-primary) hover:border-(--aptiv-turquoise)/60"
@@ -206,10 +206,7 @@ function IndexRowImpl({
             disabled={isInspecting}
           >
             <ChevronDown
-              className={cn(
-                "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out",
-                isExpanded && "rotate-180"
-              )}
+              className={cn("disclosure-motion", isExpanded && "rotate-180")}
               aria-hidden="true"
             />
             {isInspecting ? "Loading" : "Mapping"}
@@ -243,7 +240,7 @@ function IndexRowImpl({
       {isExpanded && (
         <div
           id={panelId}
-          className="border-border/70 bg-background/45 animate-in fade-in slide-in-from-top-1 border-t p-3 duration-200"
+          className="border-border/70 bg-background/45 border-t p-3"
         >
           {detailError ? (
             <div

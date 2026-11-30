@@ -8,6 +8,14 @@
 
 @config "../../tailwind.config.mjs";
 
+@custom-variant pointer-press {
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:focus-visible):not(:disabled):not([aria-disabled="true"]) {
+      @slot;
+    }
+  }
+}
+
 /*
   The default border color has changed to `currentcolor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
@@ -971,17 +979,18 @@
 
 .starter-card {
   transition-property: background-color, transform;
-  transition-duration: 150ms;
+  transition-duration: 100ms;
   transition-timing-function: var(--ease-out);
 }
 
-.starter-card:active {
-  transform: scale(0.985);
+.starter-card:focus-visible {
+  transition: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .starter-card:active {
-    transform: none;
+@media (prefers-reduced-motion: no-preference) {
+  .starter-card:active:not(:focus-visible) {
+    transform: scale(0.98);
+    transition-duration: 150ms;
   }
 }
 
@@ -1342,28 +1351,26 @@
   transition:
     color var(--duration) var(--ease-out),
     border-color var(--duration) var(--ease-out),
-    transform var(--duration-press) var(--ease-out);
+    transform 100ms var(--ease-out);
 }
 
 .auth-theme-toggle .auth-icon {
   grid-area: 1 / 1;
-  transition:
-    opacity var(--duration) var(--ease-out),
-    transform var(--duration) var(--ease-out),
-    filter var(--duration) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] .auth-theme-toggle .auth-icon {
+    transition: opacity 150ms var(--ease-out);
+  }
 }
 
 .auth-theme-toggle .auth-icon--sun,
 .dark .auth-theme-toggle .auth-icon--moon {
   opacity: 0;
-  transform: scale(0.6) rotate(-45deg);
-  filter: blur(2px);
 }
 
 .dark .auth-theme-toggle .auth-icon--sun {
   opacity: 1;
-  transform: none;
-  filter: none;
 }
 
 .auth-panel__content {
@@ -1451,9 +1458,6 @@
   line-height: 1.45;
   border: 1px solid;
   border-radius: var(--radius-sm);
-  transition:
-    opacity var(--duration) var(--ease-out),
-    transform var(--duration) var(--ease-out);
 }
 
 .auth-status .auth-icon {
@@ -1472,13 +1476,6 @@
   color: var(--color-info);
   background: var(--color-info-bg);
   border-color: var(--color-info-border);
-}
-
-@starting-style {
-  .auth-status {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
 }
 
 /* Form */
@@ -1519,9 +1516,6 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  transition:
-    border-color var(--duration) var(--ease-out),
-    box-shadow var(--duration) var(--ease-out);
 }
 
 .auth-field__input::placeholder {
@@ -1568,13 +1562,6 @@
 
 .auth-field__error {
   color: var(--color-error);
-  transition: opacity 150ms var(--ease-out);
-}
-
-@starting-style {
-  .auth-field__error {
-    opacity: 0;
-  }
 }
 
 .auth-field__hint {
@@ -1601,7 +1588,7 @@
   cursor: pointer;
   transition:
     color var(--duration) var(--ease-out),
-    transform var(--duration-press) var(--ease-out);
+    transform 100ms var(--ease-out);
 }
 
 .auth-field__action:disabled {
@@ -1629,7 +1616,7 @@
   cursor: pointer;
   transition:
     background-color var(--duration) var(--ease-out),
-    transform var(--duration-press) var(--ease-out);
+    transform 100ms var(--ease-out);
 }
 
 .auth-button:disabled {
@@ -1763,18 +1750,14 @@
   }
 }
 
-@keyframes authFade {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   /* Press feedback: the control confirms it heard the click. */
-  .auth-button:active:not(:disabled),
-  .auth-theme-toggle:active,
-  .auth-field__action:active {
+  :is(.auth-button, .auth-theme-toggle, .auth-field__action):active:not(
+      :disabled,
+      :focus-visible
+    ) {
     transform: scale(0.97);
+    transition-duration: var(--duration-press);
   }
 
   /* First paint: the card and brand copy settle in, staggered. */
@@ -1791,12 +1774,86 @@
   }
 
   /* Re-keyed on login/register/verify switches; not applied on first paint. */
-  .auth-swap {
-    animation: authFade 180ms var(--ease-out) both;
+  [data-pointer-input] .auth-swap {
+    transition: opacity 150ms var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] .auth-swap {
+      opacity: 0;
+    }
   }
 }
 
 /* ─── Animations ────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  /* Radix can remove closed surfaces immediately and restore focus on close. */
+  [data-pointer-input] :is(.menu-enter, .dialog-enter, .dialog-overlay-enter) {
+    transition:
+      opacity var(--surface-duration) var(--ease-out),
+      scale var(--surface-duration) var(--ease-out);
+  }
+
+  .menu-enter {
+    --surface-duration: 150ms;
+  }
+
+  .dialog-enter,
+  .dialog-overlay-enter {
+    --surface-duration: 200ms;
+  }
+
+  [data-pointer-input] .dialog-overlay-enter {
+    transition-property: opacity;
+  }
+
+  @starting-style {
+    [data-pointer-input]
+      :is(.menu-enter, .dialog-enter, .dialog-overlay-enter) {
+      opacity: 0;
+    }
+
+    [data-pointer-input] :is(.menu-enter, .dialog-enter) {
+      scale: 0.97;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] :is(button, summary) .disclosure-motion {
+    transition: rotate 150ms var(--ease-out);
+  }
+
+  [data-pointer-input] .status-enter {
+    transition:
+      opacity 160ms var(--ease-out),
+      translate 160ms var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] .status-enter {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+}
+
+@media (width < 80rem) and (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] [data-compact-overlay] {
+    transition: translate 200ms var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] [data-compact-overlay] {
+      translate: 8px 0;
+    }
+
+    [data-pointer-input] #thread-history[data-compact-overlay] {
+      translate: -8px 0;
+    }
+  }
+}
+
 /* All transform/opacity keyframes are gated on `prefers-reduced-motion`
    so users who opt out of motion get instantaneous state changes instead
    of slide/scale/blur entries. */
@@ -1918,7 +1975,7 @@
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

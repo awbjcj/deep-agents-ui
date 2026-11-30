@@ -84,7 +84,7 @@ export function SkillImportDialog({
         {
           ...diagnostic,
           message:
-            "This name is already in use. Choose a distinct name or explicitly select its owned replacement target. System names stay reserved.",
+            "That name is taken. Use a new name or choose a personal skill you own to replace. System skill names are reserved.",
         },
       ];
     }
@@ -115,7 +115,8 @@ export function SkillImportDialog({
         <DialogHeader className="shrink-0 pr-6">
           <DialogTitle>Import skill package</DialogTitle>
           <DialogDescription>
-            Preview a SKILL.md file or a ZIP of text resources before importing.
+            Choose a SKILL.md file or a ZIP of skill files. You can check the
+            draft before you save it.
           </DialogDescription>
         </DialogHeader>
         <div className="@container min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain p-1">
@@ -151,11 +152,12 @@ export function SkillImportDialog({
                 role="status"
                 className="text-muted-foreground text-sm"
               >
-                Loading current replacement package…
+                Loading the skill you chose…
               </p>
             ) : target ? (
               <p className="text-muted-foreground text-sm wrap-break-word">
-                Saving the draft replaces all files in this package.
+                When you save, the new files replace all the old files in this
+                skill.
               </p>
             ) : null}
           </div>

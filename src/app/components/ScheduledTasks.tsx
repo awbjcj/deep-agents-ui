@@ -107,8 +107,8 @@ export function ScheduledTasks({
             role="status"
             className="border-border bg-muted rounded-md border p-4 text-sm"
           >
-            The scheduler is disabled by an administrator. Tasks are saved, but
-            executions will wait until it is enabled.
+            An admin turned off scheduling. You can save tasks now. They’ll run
+            once scheduling is back on.
           </p>
         )}
         {(loadError || error) && (
@@ -163,7 +163,7 @@ export function ScheduledTasks({
             <p className="m-0 max-w-sm text-sm leading-relaxed">
               {offset
                 ? "Go back to the previous page to see your tasks."
-                : "Choose New task to schedule an agent, set a time, and select where the results go."}
+                : "Select New task. Tell the agent what to do, when to run, and which chat to use."}
             </p>
           </div>
         )}
@@ -187,10 +187,10 @@ export function ScheduledTasks({
         {(offset > 0 || data?.next_offset != null) && (
           <nav
             aria-label="Task pages"
-            className="flex items-center justify-between gap-3"
+            className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3"
           >
             <Button
-              className="min-h-11"
+              className="min-h-11 justify-self-start px-2 text-xs sm:px-4 sm:text-sm"
               variant="outline"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - 20))}
@@ -201,7 +201,7 @@ export function ScheduledTasks({
               Page {Math.floor(offset / 20) + 1}
             </span>
             <Button
-              className="min-h-11"
+              className="min-h-11 justify-self-end px-2 text-xs sm:px-4 sm:text-sm"
               variant="outline"
               disabled={data?.next_offset == null}
               onClick={() => {

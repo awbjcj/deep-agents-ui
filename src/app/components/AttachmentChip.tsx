@@ -122,7 +122,7 @@ export const AttachmentChip = React.memo<Props>(
           onClick={() => onRemove(item.localId)}
           disabled={disabled}
           title={`Remove ${filename}`}
-          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-[color,background-color,transform] duration-150 focus-visible:ring-2 focus-visible:outline-none active:scale-95 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transform-none motion-reduce:transition-none"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring pointer-press:duration-150 pointer-press:scale-95 ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-[color,background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
         >
           <X className="h-3 w-3" />
         </button>

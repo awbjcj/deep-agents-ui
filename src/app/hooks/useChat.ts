@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { browserRunLimit, buildRunConfig } from "@/lib/runLimits";
-import { useStream } from "@langchain/langgraph-sdk/react";
+import {
+  useStream,
+  type UseDeepAgentStream,
+  type UseDeepAgentStreamOptions,
+  type UseStreamThread,
+} from "@langchain/langgraph-sdk/react";
 import {
   type Message,
   type Assistant,
@@ -12,16 +17,14 @@ import {
   type ThreadState,
 } from "@langchain/langgraph-sdk";
 import { v4 as uuidv4 } from "uuid";
-import type { UseStreamThread } from "@langchain/langgraph-sdk/react";
 import type { TodoItem } from "@/app/types/types";
 import {
   ApprovalReviewError,
-  buildInterruptResume,
-  createInterruptResumeHandler,
   currentApprovalDecisions,
   pendingApprovalInterrupts,
-  selectPendingInterrupt,
   validateResumeIds,
+  type ApprovalDecisions,
+  type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
@@ -36,9 +39,18 @@ import {
   MessageDeliveryError,
   type MessageDelivery,
 } from "@/lib/message-delivery";
-import type { ResumeInterruptValue } from "@/app/types/types";
-import { useProcessedMessages } from "@/app/hooks/internal/conversationProjection";
-import { useRecoverableThread } from "@/app/hooks/useRecoverableThread";
+import {
+  isUserTurn,
+  useProcessedMessages,
+} from "@/app/hooks/internal/conversationProjection";
+import {
+  EMPTY_STABLE_SUBAGENTS,
+  stabilizeSubagents,
+} from "@/app/hooks/internal/stableSubagents";
+import {
+  ThreadUnavailableError,
+  useRecoverableThread,
+} from "@/app/hooks/useRecoverableThread";
 import {
   useNotifications,
   type StreamNotificationEvent,
@@ -68,11 +80,13 @@ import type { SourceAttachmentRecord } from "@/lib/artifact-links";
 import {
   EMPTY_PENDING_FILES,
   applyPendingDelta,
+  isSubagentNamespace,
   mergePendingFiles,
   prunePendingFiles,
-  subagentFileDelta,
+  restorePendingFiles,
+  streamFileDelta,
   withoutPendingFiles,
-  type PendingSubagentFiles,
+  type PendingFiles,
 } from "@/lib/pending-files";
 import {
   EMPTY_LIVE_VERIFICATION,
@@ -322,15 +336,26 @@ export function useChat({
     [ingestStreamEvent]
   );
 
-  // Files saved by a running or review-paused subagent reach the root thread
-  // state only when its `task` returns; overlay them from namespaced updates.
-  const [pendingSubagentFiles, setPendingSubagentFiles] =
-    useState<PendingSubagentFiles>(EMPTY_PENDING_FILES);
+  // Task files can precede the shared state, especially across parallel tasks.
+  const [pendingFiles, setPendingFiles] =
+    useState<PendingFiles>(EMPTY_PENDING_FILES);
+  const recoveredFileSnapshots = useRef(new WeakSet<object>());
+  const serverFilesRef = useRef<Record<string, string>>({});
   const handleUpdateEvent = useCallback(
     (data: unknown, options: { namespace: string[] | undefined }) => {
-      const delta = subagentFileDelta(data, options.namespace);
+      const delta = streamFileDelta(data, options.namespace);
       if (!delta) return;
-      setPendingSubagentFiles((previous) => applyPendingDelta(previous, delta));
+      setPendingFiles((previous) =>
+        isSubagentNamespace(options.namespace)
+          ? applyPendingDelta(previous, delta)
+          : restorePendingFiles(previous, serverFilesRef.current, [
+              {
+                files: delta.files,
+                source_image_attachments: delta.records,
+                source_attachment_records: delta.documents,
+              },
+            ])
+      );
     },
     []
   );
@@ -398,8 +423,12 @@ export function useChat({
   );
 
   const handleThreadHistoryError = useCallback(
-    (_error: unknown, failedThreadId: string) => {
+    (error: unknown, failedThreadId: string) => {
       if (threadIdRef.current !== failedThreadId) return;
+      if (error instanceof ThreadUnavailableError) {
+        void setThreadId(null);
+        return;
+      }
       if (!reportedHistoryErrorsRef.current.has(failedThreadId)) {
         reportedHistoryErrorsRef.current.add(failedThreadId);
         toast.error("Couldn't load this conversation", {
@@ -408,7 +437,7 @@ export function useChat({
         });
       }
     },
-    []
+    [setThreadId]
   );
 
   const recoverableThread = useRecoverableThread<StateType>({
@@ -498,14 +527,24 @@ export function useChat({
       onStop: handleStreamStopped,
       onUpdateEvent: handleUpdateEvent,
       thread: history,
+      filterSubagentMessages: true,
     },
     { onCustomEvent: handleCustomEvent }
-  );
-  const rawStream = useStream<StateType>(streamOptions);
+  ) satisfies UseDeepAgentStreamOptions<StateType>;
+  // The Python graph has no local agent type to infer the SDK's subagent API.
+  const rawStream = useStream<StateType>(
+    streamOptions
+  ) as UseDeepAgentStream<StateType>;
 
   // Render consumers need a reactive snapshot. Only event handlers use the
   // latest-value ref, keeping callbacks stable without hiding state changes.
   const stream = rawStream;
+  const stableSubagents = useRef(EMPTY_STABLE_SUBAGENTS);
+  stableSubagents.current = stabilizeSubagents(
+    stableSubagents.current,
+    stream.subagents
+  );
+  const subagents = stableSubagents.current.map;
   const streamRef = useRef(rawStream);
   streamRef.current = rawStream;
   const approvalScope = JSON.stringify([
@@ -584,8 +623,11 @@ export function useChat({
     return () => clearTimeout(timer);
   }, [threadId, stream.isThreadLoading]);
 
+  const threadUnavailable = history.error instanceof ThreadUnavailableError;
   const historyError =
-    Boolean(history.error) || (threadId !== null && slowThreadId === threadId);
+    !threadUnavailable &&
+    (Boolean(history.error) ||
+      (threadId !== null && slowThreadId === threadId));
   const retryHistory = useCallback(() => {
     setSlowThreadId(null);
     if (threadId) reportedHistoryErrorsRef.current.delete(threadId);
@@ -843,6 +885,43 @@ export function useChat({
     [buildConfig]
   );
 
+  const runActive = stream.isLoading || messageRuns.serverRunning;
+  const approvalPending = pendingApprovals.length > 0 || isApprovalSubmitting;
+  const runSettled = !runActive && !approvalPending;
+
+  // Conversation Projection (see CONTEXT.md): the identity-stable transform
+  // from the raw stream into render-ready messages. Tool-call reconciliation
+  // (fold each tool result back into its originating call) now lives in the
+  // projection, which preserves per-message and per-tool-call references
+  // across frames.
+  const { messages: streamedMessages, getMessagesMetadata } = stream;
+  // Checkpoint messages carry accepted handoffs. Auxiliary model drafts never
+  // become cards; a root progress event supplies the single live placeholder.
+  const visibleMessages = useMemo(() => {
+    if (contextRecords.current.threadId !== threadId) {
+      contextRecords.current = { threadId, records: new Map() };
+    }
+    const visible: Message[] = [];
+    streamedMessages.forEach((message, index) => {
+      const metadata = getMessagesMetadata(message, index);
+      if (!isTaskGraderMessage(metadata)) {
+        visible.push(
+          markStreamedContextSummary(message, metadata?.streamMetadata)
+        );
+      }
+    });
+    return projectContextUpdates(
+      visible,
+      liveContextUpdate?.threadId === threadId ? liveContextUpdate : null,
+      contextRecords.current.records
+    );
+  }, [streamedMessages, getMessagesMetadata, liveContextUpdate, threadId]);
+  const processedMessages = useProcessedMessages(
+    visibleMessages,
+    approvalPending && !runActive,
+    runActive || stream.isThreadLoading
+  );
+
   // Optimistic file state.
   //
   // `client.threads.updateState` writes the new map server-side but
@@ -862,21 +941,71 @@ export function useChat({
     () => stream.values.files ?? {},
     [stream.values.files]
   );
-  const serverFilesRef = useRef(serverFiles);
   serverFilesRef.current = serverFiles;
   const rootFiles = optimisticFiles ?? serverFiles;
   const filesRef = useRef(rootFiles);
   filesRef.current = rootFiles;
 
-  const runSettled = !stream.isLoading && stream.interrupts.length === 0;
+  // Clear the old thread's overlay before recovering the new checkpoint.
   useEffect(() => {
-    setPendingSubagentFiles((previous) =>
+    recoveredFileSnapshots.current = new WeakSet();
+    setPendingFiles(EMPTY_PENDING_FILES);
+  }, [client, threadId]);
+
+  useEffect(() => {
+    setPendingFiles((previous) =>
       prunePendingFiles(previous, serverFiles, runSettled)
     );
   }, [serverFiles, runSettled]);
+  useEffect(() => {
+    if (runSettled || threadId !== streamThreadId) return;
+    const snapshots: Record<string, unknown>[] = [];
+    // A completed parallel task's result is checkpointed before its files
+    // enter root values. Recover it even if its tool call is already complete.
+    for (const task of history.data?.[0]?.tasks ?? []) {
+      const result = task.result;
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !("files" in result) ||
+        recoveredFileSnapshots.current.has(result)
+      )
+        continue;
+      recoveredFileSnapshots.current.add(result);
+      snapshots.push(result as Record<string, unknown>);
+    }
+    for (let i = processedMessages.length - 1; i >= 0; i--) {
+      const { message, toolCalls } = processedMessages[i];
+      if (isUserTurn(message)) break;
+      for (const call of toolCalls) {
+        if (
+          call.name !== "task" ||
+          (call.status !== "pending" && call.status !== "waiting")
+        )
+          continue;
+        const values = subagents.get(call.id)?.values;
+        if (!values?.files || recoveredFileSnapshots.current.has(values))
+          continue;
+        recoveredFileSnapshots.current.add(values);
+        snapshots.push(values);
+      }
+    }
+    if (snapshots.length)
+      setPendingFiles((previous) =>
+        restorePendingFiles(previous, serverFiles, snapshots)
+      );
+  }, [
+    serverFiles,
+    runSettled,
+    history.data,
+    processedMessages,
+    subagents,
+    threadId,
+    streamThreadId,
+  ]);
   const livePendingFiles = useMemo(
-    () => prunePendingFiles(pendingSubagentFiles, serverFiles, runSettled),
-    [pendingSubagentFiles, serverFiles, runSettled]
+    () => prunePendingFiles(pendingFiles, serverFiles, runSettled),
+    [pendingFiles, serverFiles, runSettled]
   );
   const files = useMemo(
     () => mergePendingFiles(rootFiles, livePendingFiles),
@@ -1010,15 +1139,13 @@ export function useChat({
     }
   }, [optimisticSourceImageAttachments, serverSourceImageAttachments]);
 
-  // Switching threads must clear the override; otherwise a write in one thread
-  // would visually persist into the next.
+  // Do not carry a file edit into another thread or account.
   useEffect(() => {
     filesOverrideBaselineRef.current = null;
     sourceOverrideBaselineRef.current = null;
     setOptimisticFiles(null);
     setOptimisticSourceImageAttachments(null);
-    setPendingSubagentFiles(EMPTY_PENDING_FILES);
-  }, [threadId]);
+  }, [client, threadId]);
 
   const removeSourceImageNow = useCallback(
     async (record: SourceImageRecord) => {
@@ -1255,38 +1382,51 @@ export function useChat({
 
   const submitApproval = useCallback(
     async (
-      resume: Record<string, ResumeInterruptValue>,
-      mode?: AutomaticApprovalMode,
-      signal?: AbortSignal
+      resume: ApprovalDecisions,
+      reviewed: readonly ApprovalInterrupt[],
+      automation?: { mode: AutomaticApprovalMode; signal: AbortSignal }
     ): Promise<false | readonly string[]> => {
-      validateResumeIds(Object.keys(resume));
+      const { mode, signal } = automation ?? {};
+      const requestedIds = Object.keys(resume);
+      validateResumeIds(requestedIds);
       if (!activeAssistant?.assistant_id) {
         throw new ApprovalReviewError(
           "The assistant is still loading. Try again shortly."
         );
       }
       let dispatchedIds: string[] | null = null;
-      const reviewed = [...pendingApprovalsRef.current];
       try {
         await trackApprovalSubmission(
-          Object.keys(resume),
+          requestedIds,
           async (isCurrent, actionSignal, onAccepted) => {
             if (!threadId) throw new Error("No conversation is selected.");
-            // Read the server: React may not have rendered the preceding resume yet.
-            const preflightSignal = AbortSignal.any([
-              actionSignal,
-              AbortSignal.timeout(15000),
-            ]);
+            const readHead = () =>
+              client.threads.getState<StateType>(threadId, undefined, {
+                subgraphs: true,
+                signal: AbortSignal.any([
+                  actionSignal,
+                  AbortSignal.timeout(15000),
+                ]),
+              });
+            const publishHead = async (
+              state: ThreadState<StateType>,
+              interrupts: ReturnType<typeof pendingApprovalInterrupts>
+            ) => {
+              setVerifiedApprovalHead({
+                threadId,
+                connection: client,
+                state,
+              });
+              if (!streamRef.current.isLoading) {
+                restoredValues.current = { values: state.values, interrupts };
+                await detachStream(threadId, () => streamRef.current.stop());
+                setApprovalSnapshotVersion((previous) => previous + 1);
+              }
+            };
+            // Check the snapshot the reviewer saw against the current server head.
             let snapshot;
             try {
-              snapshot = await client.threads.getState<StateType>(
-                threadId,
-                undefined,
-                {
-                  subgraphs: true,
-                  signal: preflightSignal,
-                }
-              );
+              snapshot = await readHead();
             } catch (error) {
               if (!isCurrent()) return;
               throw error;
@@ -1295,21 +1435,9 @@ export function useChat({
             const pending = pendingApprovalInterrupts(snapshot);
             const current = currentApprovalDecisions(resume, reviewed, pending);
             const ids = Object.keys(current);
-            if (ids.length !== Object.keys(resume).length) {
-              // The expanded state is authoritative even if history lags it.
-              setVerifiedApprovalHead({
-                threadId,
-                connection: client,
-                state: snapshot,
-              });
-              if (!streamRef.current.isLoading) {
-                restoredValues.current = {
-                  values: snapshot.values,
-                  interrupts: pending,
-                };
-                await detachStream(threadId, () => streamRef.current.stop());
-                setApprovalSnapshotVersion((previous) => previous + 1);
-              }
+            if (ids.length !== requestedIds.length) {
+              await publishHead(snapshot, pending);
+              if (!isCurrent() || threadIdRef.current !== threadId) return;
               if (!mode)
                 throw new ApprovalReviewError(
                   "This approval is no longer pending. Review the current action."
@@ -1388,37 +1516,15 @@ export function useChat({
             }
             if (!isCurrent() || threadIdRef.current !== threadId) return;
             try {
-              const latest = await client.threads.getState<StateType>(
-                threadId,
-                undefined,
-                {
-                  subgraphs: true,
-                  signal: AbortSignal.any([
-                    actionSignal,
-                    AbortSignal.timeout(15000),
-                  ]),
-                }
-              );
+              const latest = await readHead();
               if (!isCurrent() || threadIdRef.current !== threadId) return;
               const pending = pendingApprovalInterrupts(latest);
               const remaining = new Set(pending.map((item) => item.id));
+              await publishHead(latest, pending);
               if (ids.some((id) => remaining.has(id))) {
                 throw new ApprovalReviewError(
                   "The approval is still pending. Review it and try again."
                 );
-              }
-              setVerifiedApprovalHead({
-                threadId,
-                connection: client,
-                state: latest,
-              });
-              if (!streamRef.current.isLoading) {
-                restoredValues.current = {
-                  values: latest.values,
-                  interrupts: pending,
-                };
-                await detachStream(threadId, () => streamRef.current.stop());
-                setApprovalSnapshotVersion((previous) => previous + 1);
               }
             } catch (error) {
               if (!isCurrent()) return;
@@ -1471,22 +1577,22 @@ export function useChat({
   approvalModeRef.current = approvals.mode;
   const { onManualResume, reset: resetApprovalMode } = approvals;
 
-  const interrupt = selectPendingInterrupt(pendingApprovals);
-  const selectedInterruptId = interrupt?.id;
   const resumeInterrupts = useCallback(
-    (resume: Record<string, ResumeInterruptValue>) => {
-      try {
-        for (const [id, decision] of Object.entries(resume)) {
-          buildInterruptResume(pendingApprovalsRef.current, id, decision);
-        }
-      } catch {
+    (resume: ApprovalDecisions, reviewed: readonly ApprovalInterrupt[]) => {
+      const ids = Object.keys(resume);
+      const current = currentApprovalDecisions(
+        resume,
+        reviewed,
+        pendingApprovalsRef.current
+      );
+      if (Object.keys(current).length !== ids.length) {
         toast.error(
           "This approval is no longer pending. Review the current action."
         );
         return;
       }
-      approvalModeRef.current = onManualResume(Object.keys(resume));
-      void submitApproval(resume).catch((error: unknown) => {
+      approvalModeRef.current = onManualResume(ids);
+      void submitApproval(resume, reviewed).catch((error: unknown) => {
         toast.error(
           "Could not submit the approval. Review the current action and try again.",
           {
@@ -1500,21 +1606,6 @@ export function useChat({
     },
     [onManualResume, submitApproval]
   );
-  const resumeInterrupt = useCallback(
-    (value: ResumeInterruptValue, interruptId = selectedInterruptId) =>
-      createInterruptResumeHandler({
-        getPending: () => pendingApprovalsRef.current,
-        selectedId: interruptId,
-        submit: resumeInterrupts,
-        onStale: () => {
-          toast.error(
-            "This approval is no longer pending. Review the current action."
-          );
-        },
-      })(value),
-    [selectedInterruptId, resumeInterrupts]
-  );
-
   const stopStream = useCallback(async () => {
     resetApprovalMode();
     cancelQueuedApprovals();
@@ -1540,41 +1631,6 @@ export function useChat({
     stopMessageRuns,
     pauseMessageQueue,
   ]);
-
-  // Conversation Projection (see CONTEXT.md): the identity-stable transform
-  // from the raw stream into render-ready messages. Tool-call reconciliation
-  // (fold each tool result back into its originating call) now lives in the
-  // projection, which additionally preserves per-message and per-tool-call
-  // references so a streamed token re-renders only the live message instead of
-  // every artifact in the thread.
-  const isInterrupted = stream.interrupts.length > 0;
-  const { messages: streamedMessages, getMessagesMetadata } = stream;
-  // Checkpoint messages carry accepted handoffs. Auxiliary model drafts never
-  // become cards; a root progress event supplies the single live placeholder.
-  const visibleMessages = useMemo(() => {
-    if (contextRecords.current.threadId !== threadId) {
-      contextRecords.current = { threadId, records: new Map() };
-    }
-    const visible: Message[] = [];
-    streamedMessages.forEach((message, index) => {
-      const metadata = getMessagesMetadata(message, index);
-      if (!isTaskGraderMessage(metadata)) {
-        visible.push(
-          markStreamedContextSummary(message, metadata?.streamMetadata)
-        );
-      }
-    });
-    return projectContextUpdates(
-      visible,
-      liveContextUpdate?.threadId === threadId ? liveContextUpdate : null,
-      contextRecords.current.records
-    );
-  }, [streamedMessages, getMessagesMetadata, liveContextUpdate, threadId]);
-  const processedMessages = useProcessedMessages(
-    visibleMessages,
-    isInterrupted,
-    stream.isLoading || stream.isThreadLoading
-  );
 
   // Expose the current snapshot alongside stable event handlers.
   const todos = stream.values.todos ?? EMPTY_TODOS;
@@ -1618,6 +1674,7 @@ export function useChat({
       stream,
       todos,
       files,
+      subagents,
       pendingFilePaths,
       sourceImageAttachments,
       sourceAttachmentRecords,
@@ -1637,7 +1694,6 @@ export function useChat({
       isStopping,
       historyError,
       retryHistory,
-      interrupt,
       interrupts: pendingApprovals,
       getMessagesMetadata,
       sendMessage,
@@ -1646,7 +1702,6 @@ export function useChat({
       continueStream,
       stopStream,
       markCurrentThreadAsResolved,
-      resumeInterrupt,
       resumeInterrupts,
       approvals,
       taskVerification,
@@ -1657,6 +1712,7 @@ export function useChat({
       stream,
       todos,
       files,
+      subagents,
       pendingFilePaths,
       sourceImageAttachments,
       sourceAttachmentRecords,
@@ -1676,7 +1732,6 @@ export function useChat({
       isStopping,
       historyError,
       retryHistory,
-      interrupt,
       pendingApprovals,
       getMessagesMetadata,
       sendMessage,
@@ -1685,7 +1740,6 @@ export function useChat({
       continueStream,
       stopStream,
       markCurrentThreadAsResolved,
-      resumeInterrupt,
       resumeInterrupts,
       approvals,
       taskVerification,

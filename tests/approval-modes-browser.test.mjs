@@ -36,7 +36,7 @@ test(
         function Fixture() {
           const [options, setOptions] = React.useState({ scope: 'alice:one', accountId: 'alice', role: 'admin', ready: true, busy: false, failed: false, pending: [] });
           window.update = (change) => setOptions((prev) => ({ ...prev, ...change }));
-          const approvals = useApprovalMode({ ...options, submit: async (resume, mode) => {
+          const approvals = useApprovalMode({ ...options, submit: async (resume, _reviewed, { mode }) => {
             window.submissions.push(resume);
             window.modes.push(mode);
             if (window.holdSubmit) {

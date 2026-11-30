@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemedToaster } from "@/app/components/ThemedToaster";
 import { AppReadyBeacon } from "@/app/components/AppReadyBeacon";
+import { PointerInput } from "@/app/components/PointerInput";
 import { bootRecoveryScript } from "@/app/bootRecovery";
 import { APP_BUILD_ID, APP_BUILD_META_NAME } from "@/app/buildFreshness";
 import "./globals.css";
@@ -74,6 +75,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning>
         <AppReadyBeacon />
+        <PointerInput />
         <ThemeProvider>
           <AuthProvider>
             <NotificationsProvider>

@@ -224,7 +224,7 @@ test(
         .getByLabel("Task name", { exact: true })
         .fill("Weekly project review");
       await dialog
-        .getByLabel("Prompt", { exact: true })
+        .getByLabel("What should the agent do?", { exact: true })
         .fill("Summarize project risks and next actions.");
       await dialog.getByLabel("Start date and time").fill("2030-01-01T09:00");
       await dialog.getByLabel("Timezone", { exact: true }).fill("Invalid/");
@@ -269,7 +269,9 @@ test(
       await dialog.getByRole("alert").waitFor();
       await checkAccessibility();
       assert.equal(
-        await dialog.getByLabel("Prompt", { exact: true }).inputValue(),
+        await dialog
+          .getByLabel("What should the agent do?", { exact: true })
+          .inputValue(),
         "Summarize project risks and next actions."
       );
       failSave = false;
@@ -292,7 +294,9 @@ test(
         .waitFor();
       await article.getByRole("button", { name: "Edit", exact: true }).click();
       assert.equal(await dialog.getByLabel("Frequency").inputValue(), "weekly");
-      await dialog.getByLabel("Prompt", { exact: true }).fill("Updated prompt");
+      await dialog
+        .getByLabel("What should the agent do?", { exact: true })
+        .fill("Updated prompt");
       await page.keyboard.press("Escape");
       await dialog.getByText("Discard your unsaved changes?").waitFor();
       await checkAccessibility();

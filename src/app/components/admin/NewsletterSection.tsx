@@ -396,7 +396,7 @@ export function NewsletterSection() {
                   key={starter.label}
                   type="button"
                   onClick={() => applyStarter(starter)}
-                  className="group border-border bg-card rounded-lg border p-3 text-left shadow-sm transition-[border-color,transform,box-shadow] duration-150 ease-out hover:border-(--aptiv-orange)/50 hover:shadow-md active:scale-[.98]"
+                  className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.98] rounded-lg border p-3 text-left shadow-sm transition-[border-color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:border-(--aptiv-orange)/50 hover:shadow-md"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-(--aptiv-orange)" />
                   <span className="mt-2 block text-xs font-semibold">
@@ -639,7 +639,7 @@ function AudienceButton({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[border-color,background-color,color,transform] duration-150 ease-out active:scale-[.97]",
+        "pointer-press:duration-150 pointer-press:scale-[.97] inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)]",
         selected
           ? "border-primary/50 bg-primary/10 text-primary"
           : "border-border bg-card text-muted-foreground hover:text-foreground"
@@ -725,7 +725,7 @@ function HistoryView({
           key={item.id}
           type="button"
           onClick={() => onSelect(item)}
-          className="group border-border bg-card flex w-full items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-(--aptiv-orange)/35 hover:shadow-md active:scale-[.99]"
+          className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.99] flex w-full items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition-[border-color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:border-(--aptiv-orange)/35 hover:shadow-md"
         >
           <span className="bg-muted text-muted-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-lg group-hover:text-(--aptiv-orange)">
             <Mail className="h-4 w-4" />
@@ -741,7 +741,7 @@ function HistoryView({
               {formatDate(item.created_at)} · {item.total_recipients} recipients
             </span>
           </span>
-          <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-0.5" />
+          <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
         </button>
       ))}
     </div>

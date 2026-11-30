@@ -197,7 +197,7 @@ test("UI surfaces gate restricted assistants and Code Analyzer panels", async ()
   assert.match(dialog, /setAssistantId\(DEFAULT_ASSISTANT_ID\)/);
   assert.match(
     dialog,
-    /Only for developers and administrators that an administrator has enrolled\. Choose it explicitly: the Deep Agent never switches to it, and a conversation stays with the agent it started in\. It runs within a fixed budget/
+    /An admin must grant access to a developer or admin account\.[\s\S]*Each chat keeps the agent it started with\.[\s\S]*limits on time, model calls, and tool calls/
   );
   const deepAgent = dialog.slice(
     dialog.indexOf('"VSDA Deep Agent": {'),

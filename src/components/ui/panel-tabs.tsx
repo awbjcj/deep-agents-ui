@@ -46,7 +46,7 @@ type PanelTabsVariant = "underline" | "soft" | "segmented";
  * automatic, which is the more discoverable default.
  */
 type PanelTabsActivation = "automatic" | "manual";
-type PanelTabsLayout = "strip" | "two-row" | "rail";
+type PanelTabsLayout = "strip" | "grid" | "side-grid" | "rail";
 
 interface PanelTabsProps<Id extends string> {
   tabs: readonly PanelTabDef<Id>[];
@@ -58,10 +58,8 @@ interface PanelTabsProps<Id extends string> {
   label: string;
   variant?: PanelTabsVariant;
   activation?: PanelTabsActivation;
-  /** Arrange an underline tab list as a compact grid with exactly two rows. */
+  /** Adapt a settings list to the width and height of its panel. */
   layout?: PanelTabsLayout;
-  /** Compact navigation column count; the default preserves the admin grid. */
-  columns?: number;
   className?: string;
 }
 
@@ -74,10 +72,10 @@ export function PanelTabs<Id extends string>({
   variant = "underline",
   activation = "automatic",
   layout = "strip",
-  columns = 4,
   className,
 }: PanelTabsProps<Id>) {
   const listRef = React.useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = React.useState<Id | null>(null);
 
   const focusTab = React.useCallback(
     (id: Id) => {
@@ -117,7 +115,8 @@ export function PanelTabs<Id extends string>({
   const isUnderline = variant === "underline";
   const isPanel = variant !== "segmented";
   const isSoft = variant === "soft";
-  const isTwoRow = isPanel && layout === "two-row";
+  const isGrid = isPanel && layout === "grid";
+  const isSideGrid = isPanel && layout === "side-grid";
   const isRail = isPanel && layout === "rail";
 
   return (
@@ -126,21 +125,23 @@ export function PanelTabs<Id extends string>({
       role="tablist"
       aria-label={label}
       aria-orientation={isRail ? "vertical" : "horizontal"}
-      style={
-        isTwoRow
-          ? {
-              gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            }
-          : undefined
-      }
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setFocused(null);
+      }}
       className={cn(
         isPanel
           ? isRail
             ? "flex min-w-0 flex-col gap-1 px-3"
-            : isTwoRow
-              ? "grid min-w-0 auto-rows-fr items-stretch gap-1 overflow-x-auto overscroll-x-contain px-2 pb-1"
-              : "flex min-w-0 scrollbar-none items-end gap-1.5 overflow-x-auto overscroll-x-contain px-4 [&::-webkit-scrollbar]:hidden"
+            : isGrid
+              ? "grid min-w-0 auto-rows-fr grid-cols-2 items-stretch gap-1 px-2 @[22.5rem]/panel:grid-cols-6 @[29rem]/panel:grid-cols-4 @[22.5rem]/panel:@max-[29rem]/panel:[&>button]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-3"
+              : isSideGrid
+                ? "grid min-w-0 grid-cols-2 gap-0.5 px-1"
+                : "flex min-w-0 scrollbar-none items-end gap-1.5 overflow-x-auto overscroll-x-contain px-4 [&::-webkit-scrollbar]:hidden"
           : "border-border bg-muted/35 grid auto-cols-fr grid-flow-col rounded-md border p-1",
+        isGrid &&
+          tabs.length === 10 &&
+          "@[31rem]/panel:grid-cols-5 @[29rem]/panel:@max-[31rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",
         className
       )}
     >
@@ -163,19 +164,23 @@ export function PanelTabs<Id extends string>({
             title={tab.disabled ? tab.disabledReason : undefined}
             // Roving tabindex: the strip is a single stop in the page tab
             // order, and arrow keys move within it.
-            tabIndex={isActive ? 0 : -1}
+            tabIndex={(focused ?? value) === tab.id ? 0 : -1}
+            onFocus={() => setFocused(tab.id)}
             onClick={() => {
               if (!tab.disabled) onValueChange(tab.id);
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
               "group relative inline-flex items-center justify-center gap-1.5 text-center font-medium whitespace-nowrap transition-colors motion-reduce:transition-none",
-              "focus-visible:ring-primary/40 focus-visible:ring-2 focus-visible:outline-none",
+              "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
               isPanel
                 ? cn(
-                    "min-h-touch shrink-0 rounded-t-md px-3 py-2.5 text-xs tracking-normal normal-case @[480px]/panel:text-sm",
-                    isTwoRow &&
-                      "w-full min-w-0 flex-col gap-1 px-0.5 py-2 text-xs @[440px]/panel:flex-row @[440px]/panel:px-1",
+                    "shrink-0 rounded-t-md px-3 py-2.5 text-xs tracking-normal normal-case @[480px]/panel:text-sm",
+                    !isSideGrid && "min-h-touch",
+                    isGrid &&
+                      "w-full min-w-0 justify-start gap-1 px-1.5 py-1 text-xs @[22.5rem]/panel:flex-col @[22.5rem]/panel:justify-center @[22.5rem]/panel:px-1 @[22.5rem]/panel:py-1.5",
+                    isSideGrid &&
+                      "min-h-9 min-w-0 justify-start gap-1 px-1 py-1 text-xs @[480px]/panel:text-xs",
                     isRail &&
                       "w-full justify-start gap-2 rounded-md px-3 text-sm"
                   )
@@ -183,7 +188,7 @@ export function PanelTabs<Id extends string>({
               isSoft && "rounded-lg",
               isActive
                 ? isSoft
-                  ? "bg-primary/10 text-primary"
+                  ? "bg-primary/12 text-foreground font-semibold"
                   : isRail
                     ? "bg-primary/10 text-primary"
                     : isUnderline
@@ -198,15 +203,20 @@ export function PanelTabs<Id extends string>({
           >
             {Icon ? (
               <Icon
-                className={cn("h-4 w-4 shrink-0", isTwoRow && "h-3.5 w-3.5")}
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  (isGrid || isSideGrid) && "h-3.5 w-3.5"
+                )}
                 aria-hidden="true"
               />
             ) : null}
             <span
               data-slot="panel-tab-label"
               className={cn(
-                "min-w-0 wrap-break-word whitespace-normal",
-                isRail ? "text-left" : "text-center"
+                isGrid || isSideGrid || isRail
+                  ? "whitespace-nowrap"
+                  : "min-w-0 wrap-break-word whitespace-normal",
+                isRail || isSideGrid ? "text-left" : "text-center"
               )}
             >
               {tab.label}

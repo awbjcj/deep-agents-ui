@@ -42,7 +42,7 @@ export const CHANNEL_META: Record<ChannelId, ChannelMeta> = {
     icon: UsersRound,
     place: "Personal chat with the VSDA bot",
     reviews:
-      "Review cards: choose Approve or Reject, then submit. Questions include an answer field.",
+      "Choose Approve or Reject on the card, then submit your choice. Type answers in the box on the card.",
     open: "Open in Teams",
     sendPrefilled: "Teams opens with the command ready. Select Send.",
     sendManual:
@@ -54,7 +54,7 @@ export const CHANNEL_META: Record<ChannelId, ChannelMeta> = {
     icon: Hash,
     place: "Direct message with the VSDA app",
     reviews:
-      "Approve and Reject buttons, with a confirmation before approving. Questions include an answer field.",
+      "Choose Approve or Reject in Slack. Slack asks you to confirm before approving. Type answers in the box provided.",
     open: "Open Slack",
     sendPrefilled: "Slack opens your direct message. Send the command.",
     sendManual:
@@ -79,7 +79,8 @@ export const SELF_CHAT_META: ChannelMeta = {
   short: "Teams self-chat",
   icon: MessageSquare,
   place: "Your private chat with yourself",
-  reviews: "Text commands, with a link to review in the web conversation.",
+  reviews:
+    "Send text commands in Teams. Use the link to review actions in the web chat.",
   open: "Open in Teams",
   sendPrefilled: "",
   sendManual: "",
@@ -114,7 +115,7 @@ export function channelStatus(
 ): ChannelStatus {
   const active = binding?.transport === CHANNEL_TRANSPORT[channel.id];
   if (active && binding?.needs_reconnect)
-    return { tone: "attention", label: "Needs relink" };
+    return { tone: "attention", label: "Link again" };
   if (!channel.available)
     return {
       tone: "unavailable",

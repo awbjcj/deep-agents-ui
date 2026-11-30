@@ -3,26 +3,12 @@ import type { ResumeInterruptValue } from "../types/types";
 /** A safe, actionable explanation that can be shown when a review fails. */
 export class ApprovalReviewError extends Error {}
 
-/** Choose a concrete pending interrupt, including concurrent subagent writes. */
-export function selectPendingInterrupt<T>(
-  pending: readonly T[]
-): T | undefined {
-  return pending[0];
+export interface ApprovalInterrupt {
+  id?: string;
+  value?: unknown;
 }
 
-/** Bind a rendered review to its original interrupt, never the next pending one. */
-export function buildInterruptResume(
-  pending: readonly { id?: string }[],
-  selectedId: string | undefined,
-  decision: ResumeInterruptValue
-): Record<string, ResumeInterruptValue> {
-  if (!selectedId || !pending.some((item) => item.id === selectedId)) {
-    throw new Error(
-      "This approval is no longer pending. Review the current action."
-    );
-  }
-  return { [selectedId]: decision };
-}
+export type ApprovalDecisions = Record<string, ResumeInterruptValue>;
 
 /** LangGraph recognizes an ID-addressed resume only for 128-bit hex IDs. */
 export function validateResumeIds(ids: readonly string[]): void {
@@ -31,32 +17,6 @@ export function validateResumeIds(ids: readonly string[]): void {
       "This approval has an invalid ID. Refresh the conversation."
     );
   }
-}
-
-interface InterruptResumeHandlerOptions {
-  getPending: () => readonly { id?: string }[];
-  selectedId: string | undefined;
-  submit: (resume: Record<string, ResumeInterruptValue>) => void;
-  onStale: () => void;
-}
-
-/** Create the callback used by an approval panel, bound to its rendered ID. */
-export function createInterruptResumeHandler({
-  getPending,
-  selectedId,
-  submit,
-  onStale,
-}: InterruptResumeHandlerOptions): (value: ResumeInterruptValue) => void {
-  return (value) => {
-    let resume: Record<string, ResumeInterruptValue>;
-    try {
-      resume = buildInterruptResume(getPending(), selectedId, value);
-    } catch {
-      onStale();
-      return;
-    }
-    submit(resume);
-  };
 }
 
 /** Find pending interrupts in an expanded thread state, including subagents. */
@@ -85,10 +45,10 @@ export function pendingApprovalInterrupts(
 
 /** Keep only decisions whose reviewed interrupt is still the same on the server. */
 export function currentApprovalDecisions(
-  resume: Record<string, ResumeInterruptValue>,
-  reviewed: readonly { id?: string; value?: unknown }[],
-  current: readonly { id?: string; value?: unknown }[]
-): Record<string, ResumeInterruptValue> {
+  resume: ApprovalDecisions,
+  reviewed: readonly ApprovalInterrupt[],
+  current: readonly ApprovalInterrupt[]
+): ApprovalDecisions {
   const reviewValue = (value: unknown): unknown => {
     if (!value || typeof value !== "object" || Array.isArray(value))
       return value;

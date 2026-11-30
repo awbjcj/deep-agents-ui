@@ -500,7 +500,7 @@ test(
       await slackConfirm.getByText("U0OWNER", { exact: true }).waitFor();
       await slackConfirm.getByRole("button", { name: "Not mine" }).click();
       await page
-        .getByText("Link request discarded. Nothing was linked.", {
+        .getByText("Link canceled. Your chat account stayed the same.", {
           exact: true,
         })
         .waitFor();

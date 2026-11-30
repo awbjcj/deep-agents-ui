@@ -52,7 +52,7 @@ test(
           ] : [], submission.submittingIds, scope, connection, false, submission.acceptedIds);
           return <main>
             <output>Queued messages: 1</output>
-            <PendingToolApprovals interrupts={interrupts} onResume={resume} submittingIds={submission.submittingIds} />
+            <PendingToolApprovals interrupts={interrupts} onSubmit={(decisions) => resume(undefined, Object.keys(decisions)[0])} submittingIds={submission.submittingIds} />
           </main>;
         }
         createRoot(document.getElementById('root')).render(<Fixture />);

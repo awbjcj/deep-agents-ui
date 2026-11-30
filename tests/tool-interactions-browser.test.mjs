@@ -24,7 +24,7 @@ test(
     import { createRoot } from 'react-dom/client';
     import { ToolEvidenceCards } from './src/app/components/ToolEvidenceCards';
     import { ToolApprovalInterrupt } from './src/app/components/ToolApprovalInterrupt';
-    import { PendingToolApproval } from './src/app/components/PendingToolApproval';
+    import { PendingToolApprovals } from './src/app/components/PendingToolApproval';
     import { ChatComposer } from './src/app/components/ChatComposer';
     const items = [{ id: '1', title: 'Design notes', excerpt: 'A source excerpt', metadata: 'source_type: confluence', url: 'https://example.com/page' }, { id: '2', title: 'Ticket summary', excerpt: 'Another source', metadata: 'key: TEST-42' }];
     const longTool = 'update_' + 'long_action_name_'.repeat(8);
@@ -34,10 +34,10 @@ test(
       return <section aria-label="Batch fixture">
         <button type="button" onClick={refresh}>Refresh approval</button>
         <button type="button" onClick={() => setInterruptId('second')}>Replace approval</button>
-        <PendingToolApproval interrupt={{ id: interruptId, value: { action_requests: [
+        <PendingToolApprovals submittingIds={[]} interrupts={[{ id: interruptId, value: { action_requests: [
           { name: longTool, args: { message: 'original' } },
           { name: 'add_chat_member', args: { member: 'x'.repeat(2048) } },
-        ] } }} onResume={(value) => window.batchSubmission = value} />
+        ] } }]} onSubmit={(decisions) => window.batchSubmission = decisions[interruptId]} />
       </section>;
     }
     function Fixture() {

@@ -48,8 +48,6 @@ interface ApprovalModeControlProps {
   unavailableReason?: string;
 }
 
-const INSTANT = "animate-none!";
-
 const ICONS: Record<ApprovalMode, LucideIcon> = {
   interactive: ShieldCheck,
   allow_read: BookOpenCheck,
@@ -146,7 +144,8 @@ export function ApprovalModeControl({
           <SelectContent
             side="top"
             align="start"
-            className={cn("w-72 rounded-xl", INSTANT)}
+            motion={false}
+            className="w-72 rounded-xl"
             onCloseAutoFocus={(event) => {
               if (!handingOff.current) return;
               handingOff.current = false;
@@ -217,11 +216,8 @@ export function ApprovalModeControl({
       </div>
 
       <DialogContent
-        className={cn(
-          "max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6 [&_p]:mb-0!",
-          INSTANT
-        )}
-        overlayClassName={INSTANT}
+        motion={false}
+        className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-2xl p-5 sm:p-6 [&_p]:mb-0!"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           trigger.current?.focus({ preventScroll: true });
@@ -236,8 +232,9 @@ export function ApprovalModeControl({
           </div>
           <DialogTitle>Enable autopilot?</DialogTitle>
           <DialogDescription>
-            Automatically approve pending and future actions in this chat,
-            including subagent calls.
+            Let the agent approve actions in this chat for you, including
+            actions from its specialist agents. This applies to actions waiting
+            now and actions that come later.
           </DialogDescription>
         </DialogHeader>
         <div className="border-destructive/25 bg-destructive/5 rounded-xl border px-4 py-3 text-sm leading-6">
@@ -250,16 +247,16 @@ export function ApprovalModeControl({
           <div>
             <dt className="font-medium">This chat only</dt>
             <dd className="text-muted-foreground mt-0.5">
-              Returns to Interactive when you leave, reload, sign out, or stop
-              the run. Available to admins and developers; tool permissions
-              still apply.
+              The chat goes back to Interactive when you leave, reload, sign
+              out, or stop the run. Only admins and developers can turn this on.
+              Your tool permissions still apply.
             </dd>
           </div>
           <div>
             <dt className="font-medium">Allow reads</dt>
             <dd className="text-muted-foreground mt-0.5">
-              Searches and reads run automatically. Writes and sends still
-              require approval.
+              The agent can search and read on its own. It still asks before
+              changing data or sending messages.
             </dd>
           </div>
         </dl>

@@ -251,6 +251,16 @@ export const copilotQuotaStatusSchema = z
   });
 export type CopilotQuotaStatus = z.infer<typeof copilotQuotaStatusSchema>;
 
+/** Display shape for providers that may omit a current quota reading. */
+export type CopilotQuotaDisplay = Omit<
+  CopilotQuotaStatus,
+  "entitlement_requests" | "used_requests" | "remaining_percentage"
+> & {
+  entitlement_requests: number | null;
+  used_requests: number | null;
+  remaining_percentage: number | null;
+};
+
 export const COPILOT_USAGE_EXPLANATION =
   "Copilot premium interactions are billed through your GitHub account and are separate from Deep Agents token, call, and cost quotas. Copilot analysis is disabled when this account quota is reached.";
 

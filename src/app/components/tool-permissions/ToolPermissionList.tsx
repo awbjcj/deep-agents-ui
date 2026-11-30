@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { RequestActions } from "@/app/components/account-requests/RequestActions";
+import { GrantExpiry } from "@/app/components/account-requests/GrantExpiry";
 import { cn } from "@/lib/utils";
 import { canToggleTool, type ToolCatalogEntry } from "@/lib/tool-permissions";
 
@@ -19,6 +21,9 @@ interface ToolPermissionListProps {
   allowedIds: readonly string[];
   effectiveIds?: readonly string[];
   unavailableTools?: Readonly<Record<string, string>>;
+  grantedToolExpiries?: Readonly<Record<string, string | null>>;
+  requestableToolIds?: readonly string[];
+  developerAccessToolIds?: readonly string[];
   savedSelectedIds?: readonly string[];
   selectedStatusLabel?: string | null;
   compactGroups?: boolean;
@@ -33,6 +38,9 @@ export function ToolPermissionList({
   allowedIds,
   effectiveIds = selectedIds,
   unavailableTools = {},
+  grantedToolExpiries = {},
+  requestableToolIds = [],
+  developerAccessToolIds = [],
   savedSelectedIds = selectedIds,
   selectedStatusLabel = "Active",
   compactGroups = false,
@@ -72,6 +80,8 @@ export function ToolPermissionList({
               const allowed = allowedIds.includes(tool.id);
               const effective = effectiveIds.includes(tool.id);
               const unavailableReason = unavailableTools[tool.id];
+              const expiration = grantedToolExpiries[tool.id];
+              const requestDeveloper = developerAccessToolIds.includes(tool.id);
               const pendingSelection =
                 onToggle && checked && allowed && !effective;
               const pendingRemoval = onToggle && !checked && effective;
@@ -128,6 +138,7 @@ export function ToolPermissionList({
                           {tool.label}
                         </span>
                       </ToolName>
+                      {expiration && <GrantExpiry date={expiration} />}
                       {unavailableReason ? (
                         <span className="text-muted-foreground shrink-0 text-xs font-semibold">
                           Unavailable
@@ -158,6 +169,16 @@ export function ToolPermissionList({
                         </span>
                       ) : null}
                     </div>
+                    {!allowed &&
+                      (requestDeveloper ||
+                        requestableToolIds.includes(tool.id)) && (
+                        <RequestActions
+                          location="tool"
+                          toolId={tool.id}
+                          toolLabel={tool.label}
+                          developerTool={requestDeveloper}
+                        />
+                      )}
                     <div
                       id={`${controlId}-description`}
                       className="text-muted-foreground mt-1 space-y-1 text-xs leading-relaxed"
@@ -209,7 +230,7 @@ export function ToolPermissionList({
                   </span>
                 ) : null}
                 <ChevronDown
-                  className="text-muted-foreground h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                  className="text-muted-foreground disclosure-motion h-3.5 w-3.5 shrink-0 group-open:rotate-180"
                   aria-hidden="true"
                 />
               </summary>

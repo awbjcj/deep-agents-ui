@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PanelImperativeHandle } from "react-resizable-panels";
 import { getPanelLayout, PANEL_WIDTHS } from "@/lib/panel-layout";
 
-/** Coordinate column budgets and the shared, header-aligned settings default. */
+/** Coordinate column budgets and the default widths for settings panels. */
 export function usePanelLayout({
   openPanel,
   compact,
@@ -23,7 +23,7 @@ export function usePanelLayout({
     width: 1440,
     alignedWidth: 640,
     threadsOpen,
-    settingsOpen: openPanel !== null,
+    openPanel,
   });
   const layout = useMemo(() => getPanelLayout(geometry), [geometry]);
 
@@ -42,13 +42,13 @@ export function usePanelLayout({
         width: bounds.width,
         alignedWidth: bounds.right - (divider.left + divider.width / 2),
         threadsOpen,
-        settingsOpen: openPanel !== null,
+        openPanel,
       };
       setGeometry((previous) =>
         previous.width === next.width &&
         previous.alignedWidth === next.alignedWidth &&
         previous.threadsOpen === next.threadsOpen &&
-        previous.settingsOpen === next.settingsOpen
+        previous.openPanel === next.openPanel
           ? previous
           : next
       );
@@ -75,7 +75,7 @@ export function usePanelLayout({
     const arrangement = `${openPanel}|${threadsOpen}`;
     if (appliedArrangement.current === arrangement) return;
     // Wait for the panel library to register the newly mounted panel and its
-    // constraints before applying the header-aligned default.
+    // constraints before applying the default width.
     const frame = requestAnimationFrame(() => {
       const threadSize = threadsOpen
         ? (threadsRef.current?.getSize().asPercentage ?? 0)
@@ -90,7 +90,10 @@ export function usePanelLayout({
           Math.min(layout.settings.defaultSize, available)
         )}%`
       );
-      if (geometry.settingsOpen && geometry.threadsOpen === threadsOpen)
+      if (
+        geometry.openPanel === openPanel &&
+        geometry.threadsOpen === threadsOpen
+      )
         appliedArrangement.current = arrangement;
     });
     return () => cancelAnimationFrame(frame);

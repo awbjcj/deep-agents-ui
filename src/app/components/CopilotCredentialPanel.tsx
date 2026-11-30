@@ -1,5 +1,14 @@
 "use client";
 
+import { CredentialSection } from "@/app/components/settings/CredentialSection";
+import { DESTRUCTIVE_OUTLINE } from "@/app/components/settings/credentialStyles";
+import { CredentialTest } from "@/app/components/settings/CredentialTest";
+import {
+  credentialStatusLabels,
+  savedCredentialStatus,
+  useCredentialTests,
+} from "@/app/hooks/useCredentialTests";
+
 import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
@@ -35,6 +44,12 @@ export function CopilotCredentialPanel() {
   const [token, setToken] = useState("");
   const [githubHost, setGithubHost] = useState(DEFAULT_GITHUB_HOST);
   const [expiry, setExpiry] = useState("");
+  const connection = useCredentialTests();
+  const draft = {
+    service: "copilot" as const,
+    secret: token,
+    github_host: githubHost.trim().toLowerCase(),
+  };
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -71,7 +86,7 @@ export function CopilotCredentialPanel() {
     } catch {
       if (quotaRequest.current.id === id && !controller.signal.aborted)
         setQuotaError(
-          "Could not verify quota. Copilot analysis stays unavailable until this check succeeds."
+          "We couldn’t check your Copilot usage. Copilot analysis is available once that check passes."
         );
     } finally {
       if (quotaRequest.current.id === id) {
@@ -116,7 +131,9 @@ export function CopilotCredentialPanel() {
     let expiresAt: string | null = null;
     if (!remove) {
       if (!githubHostSchema.safeParse(githubHost).success) {
-        setError("Use your exact company.ghe.com hostname.");
+        setError(
+          "Enter your company’s exact GitHub host, such as company.ghe.com."
+        );
         return;
       }
       if (
@@ -151,6 +168,11 @@ export function CopilotCredentialPanel() {
             expires_at: expiresAt,
             github_host: githubHostSchema.parse(githubHost),
           }));
+      connection.record(
+        "copilot",
+        remove ? null : draft,
+        nextStatus.updated_at
+      );
       setStatus(nextStatus);
       setToken("");
       setExpiry("");
@@ -173,64 +195,32 @@ export function CopilotCredentialPanel() {
   const expired =
     status?.expires_at && new Date(status.expires_at).getTime() <= Date.now();
   const quotaAvailable = Boolean(status?.configured && !expired);
-  const configured = quotaAvailable;
+  const configured = Boolean(status?.configured);
+  const savedStatus = configured
+    ? savedCredentialStatus("copilot", status?.updated_at)
+    : undefined;
+  const testSaved = Boolean(
+    configured &&
+    !expired &&
+    !token &&
+    draft.github_host === status?.github_host &&
+    !expiry
+  );
   return (
-    <section
-      aria-labelledby="copilot-credential-title"
-      className="border-border bg-card space-y-4 overflow-hidden rounded-xl border p-4 shadow-sm"
+    <CredentialSection
+      id="copilot-credential-title"
+      title="Copilot analysis"
+      description={COPILOT_USAGE_EXPLANATION}
+      icon={GitFork}
     >
-      <div className="border-border/70 bg-muted/20 -mx-4 -mt-4 flex items-start gap-3 border-b px-4 py-3.5">
-        <span className="border-primary/20 bg-primary/10 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border">
-          <GitFork
-            aria-hidden="true"
-            className="h-4 w-4"
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3
-              id="copilot-credential-title"
-              className="text-sm font-semibold tracking-tight"
-            >
-              Copilot analysis
-            </h3>
-            <p
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${
-                configured
-                  ? "border-primary/25 bg-primary/10 text-primary"
-                  : expired
-                    ? "border-destructive/30 bg-destructive/10 text-destructive"
-                    : "border-border bg-background/70 text-muted-foreground"
-              }`}
-              role="status"
-            >
-              {configured ? (
-                <CheckCircle2
-                  aria-hidden="true"
-                  className="h-3 w-3"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-current"
-                />
-              )}
-              {busy && !status
-                ? "Loading token status…"
-                : !status
-                  ? "Token status unavailable"
-                  : expired
-                    ? "Token expired"
-                    : status.configured
-                      ? "Personal token configured"
-                      : "No personal token configured"}
-            </p>
-          </div>
-        </div>
-      </div>
-      <p className="text-muted-foreground text-xs leading-relaxed">
-        {COPILOT_USAGE_EXPLANATION}
-      </p>
+      {!configured && busy && !status && (
+        <p
+          role="status"
+          className="text-muted-foreground text-xs"
+        >
+          Loading token status…
+        </p>
+      )}
       <CopilotQuotaMeter
         quota={quotaAvailable ? quota : null}
         available={quotaAvailable}
@@ -241,7 +231,10 @@ export function CopilotCredentialPanel() {
       <SavedSetting
         revision={status?.updated_at}
         title="Copilot credential"
-        status={configured ? "Saved" : undefined}
+        status={savedStatus}
+        missingStatus={status ? credentialStatusLabels.missing : undefined}
+        updatedAt={configured ? status?.updated_at : undefined}
+        expiresAt={configured ? status?.expires_at : undefined}
       >
         <fieldset
           disabled={busy || !status}
@@ -255,14 +248,17 @@ export function CopilotCredentialPanel() {
               maxLength={253}
               autoCapitalize="none"
               spellCheck={false}
-              onChange={(event) => setGithubHost(event.target.value)}
+              onChange={(event) => {
+                connection.clear("copilot");
+                setGithubHost(event.target.value);
+              }}
               aria-describedby="copilot-host-help"
             />
             <p
               id="copilot-host-help"
               className="text-muted-foreground text-xs leading-relaxed"
             >
-              Use your exact company.ghe.com hostname.
+              Enter your company’s exact GitHub host, such as company.ghe.com.
               {status?.configured && ` Saved account: ${status.github_host}.`}
             </p>
           </div>
@@ -276,17 +272,20 @@ export function CopilotCredentialPanel() {
               autoComplete="new-password"
               value={token}
               maxLength={8192}
-              onChange={(event) => setToken(event.target.value)}
+              onChange={(event) => {
+                connection.clear("copilot");
+                setToken(event.target.value);
+              }}
               aria-describedby="copilot-token-help"
             />
             <p
               id="copilot-token-help"
               className="text-muted-foreground text-xs leading-relaxed"
             >
-              Enter a fine-grained token with the Copilot Requests account
-              permission and a Copilot license. Saved tokens are never shown.
-              Replacing or removing a token requests cancellation of analyses
-              using it; a request already sent to GitHub may finish.
+              Use a fine-grained token with Copilot Requests permission and an
+              account with a Copilot license. The app hides saved tokens. If you
+              replace or remove a token, the app asks running analyses that use
+              it to stop. A request already sent to GitHub may finish.
             </p>
           </div>
           <div className="space-y-1.5">
@@ -299,19 +298,32 @@ export function CopilotCredentialPanel() {
               value={expiry}
               onChange={(event) => setExpiry(event.target.value)}
             />
-            {status?.expires_at && (
-              <p className="text-muted-foreground text-xs">
-                Current expiry: {new Date(status.expires_at).toLocaleString()}
-              </p>
-            )}
           </div>
+          {(testSaved || token) && (
+            <CredentialTest
+              result={connection.results.copilot}
+              disabled={busy || !githubHostSchema.safeParse(githubHost).success}
+              saved={testSaved}
+              savedStatus={
+                testSaved && savedStatus === "Verified" ? "verified" : undefined
+              }
+              onTest={() => {
+                if (testSaved)
+                  void connection.testSaved(
+                    "copilot",
+                    { service: "copilot" },
+                    status?.updated_at
+                  );
+                else void connection.test("copilot", draft);
+              }}
+            />
+          )}
           <div className="flex flex-col gap-2 pt-1 sm:flex-row">
             <Button
               type="button"
-              size="sm"
-              disabled={!token || busy}
+              disabled={!token || busy || connection.isTesting}
               onClick={() => void update(false)}
-              className="transition-[background-color,box-shadow,transform] [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+              className="min-h-touch"
             >
               {busy ? (
                 <Loader2
@@ -328,11 +340,10 @@ export function CopilotCredentialPanel() {
             </Button>
             <Button
               type="button"
-              size="sm"
               variant="outline"
-              disabled={!status?.configured || busy}
+              disabled={!status?.configured || busy || connection.isTesting}
               onClick={() => void update(true)}
-              className="text-destructive hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+              className={DESTRUCTIVE_OUTLINE}
             >
               <Trash2
                 aria-hidden="true"
@@ -371,6 +382,6 @@ export function CopilotCredentialPanel() {
           </p>
         </div>
       )}
-    </section>
+    </CredentialSection>
   );
 }

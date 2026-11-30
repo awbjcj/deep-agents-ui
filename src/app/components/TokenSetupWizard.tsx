@@ -1,14 +1,10 @@
 "use client";
 
+import { CredentialTest } from "@/app/components/settings/CredentialTest";
+import { useCredentialTests } from "@/app/hooks/useCredentialTests";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  EyeOff,
-  Loader2,
-} from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { MaskedTokenInput } from "@/app/components/settings/MaskedTokenInput";
 import { Label } from "@/components/ui/label";
 import { apiGetTokens, apiUpdateTokens } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
@@ -28,6 +24,7 @@ import { useNotifications } from "@/app/hooks/useNotifications";
 import {
   hasSavedToken,
   OPEN_TOKEN_WIZARD_EVENT,
+  SERVICE_TOKENS_UPDATED_EVENT,
   TOKEN_SERVICE_GUIDES,
   type TokenServiceGuide,
 } from "@/app/components/tokenServiceGuides";
@@ -129,12 +126,16 @@ export function TokenSetupWizard() {
     [guides, values]
   );
 
-  const handleClose = useCallback(() => {
+  const connection = useCredentialTests();
+  const handleClose = () => {
+    for (const guide of guides) connection.clear(guide.key);
+    setValues({});
     markDismissed();
     setOpen(false);
-  }, [markDismissed]);
+  };
 
-  const handleFinish = useCallback(async () => {
+  const handleFinish = async () => {
+    if (isSaving || connection.isTesting) return;
     const payload: Record<string, string> = {};
     for (const guide of guides) {
       const value = values[guide.key]?.trim();
@@ -147,29 +148,40 @@ export function TokenSetupWizard() {
     setIsSaving(true);
     try {
       const updated = await apiUpdateTokens(payload);
+      for (const guide of guides) {
+        const secret = payload[guide.payloadField];
+        if (secret)
+          connection.record(
+            guide.key,
+            { service: guide.payloadField, secret },
+            updated.credential_revisions?.[guide.payloadField]
+          );
+      }
+      window.dispatchEvent(
+        new CustomEvent(SERVICE_TOKENS_UPDATED_EVENT, { detail: updated })
+      );
       applyClearedNotifications(updated.cleared_notifications);
       toast.success(
         `Saved ${Object.keys(payload).length} token${
           Object.keys(payload).length === 1 ? "" : "s"
         }`
       );
-      markDismissed();
-      setOpen(false);
+      handleClose();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to save tokens");
     } finally {
       setIsSaving(false);
     }
-  }, [applyClearedNotifications, guides, handleClose, markDismissed, values]);
+  };
 
-  const goNext = useCallback(() => {
+  const goNext = () => {
     if (isLast) {
       void handleFinish();
     } else {
       setShowValue(false);
       setStep((s) => s + 1);
     }
-  }, [handleFinish, isLast]);
+  };
 
   const goBack = useCallback(() => {
     setShowValue(false);
@@ -224,33 +236,33 @@ export function TokenSetupWizard() {
             >
               Paste token
             </Label>
-            <div className="relative">
-              <Input
-                id="wizardTokenInput"
-                type={showValue ? "text" : "password"}
-                value={values[current.key] ?? ""}
-                onChange={(e) =>
-                  setValues((prev) => ({
-                    ...prev,
-                    [current.key]: e.target.value,
-                  }))
+            <MaskedTokenInput
+              id="wizardTokenInput"
+              tokenLabel="token"
+              revealed={showValue}
+              onToggle={() => setShowValue((visible) => !visible)}
+              disabled={isSaving}
+              value={values[current.key] ?? ""}
+              onChange={(event) => {
+                connection.clear(current.key);
+                setValues((previous) => ({
+                  ...previous,
+                  [current.key]: event.target.value,
+                }));
+              }}
+            />
+            {values[current.key]?.trim() && (
+              <CredentialTest
+                result={connection.results[current.key]}
+                disabled={isSaving}
+                onTest={() =>
+                  void connection.test(current.key, {
+                    service: current.payloadField,
+                    secret: values[current.key].trim(),
+                  })
                 }
-                autoComplete="off"
-                className="pr-10"
               />
-              <button
-                type="button"
-                onClick={() => setShowValue((v) => !v)}
-                className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
-                aria-label={showValue ? "Hide token" : "Show token"}
-              >
-                {showValue ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            )}
             <p className="text-muted-foreground text-xs">
               Tokens are saved when you finish.
             </p>
@@ -283,7 +295,7 @@ export function TokenSetupWizard() {
             <Button
               size="sm"
               onClick={goNext}
-              disabled={isSaving}
+              disabled={isSaving || (isLast && connection.isTesting)}
               className="h-8 gap-1.5 px-3 text-xs font-semibold"
             >
               {isSaving ? (

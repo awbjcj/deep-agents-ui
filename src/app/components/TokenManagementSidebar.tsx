@@ -1,5 +1,13 @@
 "use client";
 
+import { CredentialSection } from "@/app/components/settings/CredentialSection";
+import { CredentialTest } from "@/app/components/settings/CredentialTest";
+import {
+  credentialStatusLabels,
+  savedCredentialStatus,
+  useCredentialTests,
+} from "@/app/hooks/useCredentialTests";
+
 import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { flushSync } from "react-dom";
@@ -8,9 +16,8 @@ import { SettingsContent, SettingsFooter } from "./settings/SettingsLayout";
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
 import { SettingsLoading } from "@/app/components/settings/SettingsFeedback";
 
-import { formatTimestamp } from "@/app/utils/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { MaskedTokenInput } from "@/app/components/settings/MaskedTokenInput";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { apiGetTokens, apiUpdateTokens, UserTokens } from "@/lib/auth";
@@ -20,6 +27,7 @@ import { canUseCodeAnalyzer } from "@/lib/agent-access";
 import {
   hasSavedToken,
   OPEN_TOKEN_WIZARD_EVENT,
+  SERVICE_TOKENS_UPDATED_EVENT,
   TOKEN_SERVICE_GUIDES,
   type TokenServiceGuide,
   type TokenServiceKey,
@@ -28,16 +36,9 @@ import { TokenSetupGuide } from "@/app/components/tokenSetupGuides";
 import { ScmCredentials } from "@/app/components/ScmCredentials";
 import { AsperaCredentials } from "@/app/components/AsperaCredentials";
 import { CopilotCredentialPanel } from "@/app/components/CopilotCredentialPanel";
-import { Eye, EyeOff, Loader2, Save, Wand2 } from "lucide-react";
+import { KeyRound, Loader2, Save, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-
-/** Whether the backend reports a meaningful timestamp for a saved token. */
-function hasUpdatedAt(value: string | null | undefined): value is string {
-  if (!value) return false;
-  const trimmed = value.trim();
-  return trimmed !== "" && trimmed !== "Unknown";
-}
 
 interface TokenManagementSidebarProps {
   /** Service key (including the legacy "polarion" alias) to focus on mount. */
@@ -85,6 +86,11 @@ export function TokenManagementSidebar({
 
   useEffect(() => {
     fetchTokens();
+    const update = (event: Event) =>
+      setTokenMeta((event as CustomEvent<UserTokens>).detail);
+    window.addEventListener(SERVICE_TOKENS_UPDATED_EVENT, update);
+    return () =>
+      window.removeEventListener(SERVICE_TOKENS_UPDATED_EVENT, update);
   }, [fetchTokens]);
 
   // When the sidebar opens via a banner action, scroll the matching token
@@ -101,13 +107,7 @@ export function TokenManagementSidebar({
         flushSync(() => trigger.click());
       const el = document.getElementById(targetId) as HTMLInputElement | null;
       if (el) {
-        el.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-            .matches
-            ? "auto"
-            : "smooth",
-          block: "center",
-        });
+        el.scrollIntoView({ behavior: "instant", block: "center" });
         el.focus({ preventScroll: true });
       }
       onFocusConsumed?.();
@@ -115,8 +115,10 @@ export function TokenManagementSidebar({
     return () => cancelAnimationFrame(frame);
   }, [initialFocus, isLoading, onFocusConsumed]);
 
+  const connection = useCredentialTests();
+
   const handleSave = async () => {
-    if (!dirty) return;
+    if (!dirty || isSaving || connection.isTesting) return;
     setIsSaving(true);
     try {
       const payload: Parameters<typeof apiUpdateTokens>[0] = {};
@@ -125,6 +127,16 @@ export function TokenManagementSidebar({
         if (value !== undefined) payload[guide.payloadField] = value;
       }
       const updated = await apiUpdateTokens(payload);
+      for (const guide of TOKEN_SERVICE_GUIDES) {
+        const secret = payload[guide.payloadField]?.trim();
+        if (secret !== undefined) {
+          connection.record(
+            guide.key,
+            { service: guide.payloadField, secret },
+            updated.credential_revisions?.[guide.payloadField]
+          );
+        }
+      }
       setTokenMeta(updated);
       applyClearedNotifications(updated.cleared_notifications);
       setTokenDraft({});
@@ -138,7 +150,10 @@ export function TokenManagementSidebar({
     }
   };
 
-  const discard = () => setTokenDraft({});
+  const discard = () => {
+    for (const guide of TOKEN_SERVICE_GUIDES) connection.clear(guide.key);
+    setTokenDraft({});
+  };
 
   const missingCount = TOKEN_SERVICE_GUIDES.filter(
     (guide) => !hasSavedToken(tokenMeta?.[guide.previewField])
@@ -148,7 +163,7 @@ export function TokenManagementSidebar({
     <div className="absolute inset-0 flex flex-col">
       {/* Title bar is supplied by parent WorkspacePanel. */}
       <ScrollArea className="h-0 flex-1">
-        <SettingsContent>
+        <SettingsContent className="@container/tokens">
           {isLoading ? (
             <SettingsLoading />
           ) : loadError ? (
@@ -157,8 +172,7 @@ export function TokenManagementSidebar({
               className="border-border space-y-3 rounded-lg border p-4 text-sm"
             >
               <p>
-                Could not load your token settings. Your saved credentials have
-                not changed.
+                Couldn’t load your token settings. Your saved tokens are safe.
               </p>
               <Button
                 variant="outline"
@@ -169,62 +183,73 @@ export function TokenManagementSidebar({
             </div>
           ) : (
             <>
-              <div className="border-border bg-card flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border p-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    window.dispatchEvent(new Event(OPEN_TOKEN_WIZARD_EVENT))
-                  }
-                  className="min-h-9"
-                >
-                  <Wand2
-                    className="size-4"
-                    aria-hidden="true"
-                  />
-                  Guided setup
-                </Button>
-                {tokenMeta && missingCount > 0 && (
-                  <span className="text-muted-foreground text-xs">
-                    {missingCount}{" "}
-                    {missingCount === 1 ? "service needs" : "services need"} a
-                    token
-                  </span>
-                )}
-              </div>
-
-              <form
-                id="token-settings-form"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void handleSave();
-                }}
+              <CredentialSection
+                id="service-tokens-title"
+                title="Service tokens"
+                icon={KeyRound}
+                separated={false}
+                description={
+                  missingCount > 0
+                    ? `${missingCount} ${missingCount === 1 ? "service needs" : "services need"} a token`
+                    : "Add a token to give the agent access to a service."
+                }
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      window.dispatchEvent(new Event(OPEN_TOKEN_WIZARD_EVENT))
+                    }
+                    className="min-h-touch"
+                    disabled={dirty || isSaving}
+                  >
+                    <Wand2 aria-hidden="true" />
+                    Help getting a token
+                  </Button>
+                }
               >
-                <fieldset
-                  disabled={isSaving}
-                  className="min-w-0 space-y-5"
+                <form
+                  id="token-settings-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleSave();
+                  }}
                 >
-                  {TOKEN_SERVICE_GUIDES.map((guide) => (
-                    <TokenField
-                      key={guide.key}
-                      guide={guide}
-                      username={username}
-                      value={tokenDraft[guide.key] ?? ""}
-                      preview={tokenMeta?.[guide.previewField]}
-                      updatedAt={
-                        tokenMeta?.[`${guide.payloadField}_updated_at`]
-                      }
-                      timeGap={tokenMeta?.[`${guide.payloadField}_time_gap`]}
-                      onChange={(value) =>
-                        setTokenDraft((draft) => ({
-                          ...draft,
-                          [guide.key]: value,
-                        }))
-                      }
-                    />
-                  ))}
-                </fieldset>
-              </form>
+                  <fieldset
+                    disabled={isSaving}
+                    className="min-w-0 space-y-2"
+                  >
+                    {TOKEN_SERVICE_GUIDES.map((guide) => (
+                      <TokenField
+                        key={guide.key}
+                        guide={guide}
+                        username={username}
+                        value={tokenDraft[guide.key]}
+                        preview={tokenMeta?.[guide.previewField]}
+                        updatedAt={
+                          tokenMeta?.[`${guide.payloadField}_updated_at`]
+                        }
+                        expiresAt={
+                          tokenMeta?.credential_expirations?.[
+                            guide.payloadField
+                          ]
+                        }
+                        verificationRevision={
+                          tokenMeta?.credential_revisions?.[guide.payloadField]
+                        }
+                        connection={connection}
+                        onChange={(value) => {
+                          connection.clear(guide.key);
+                          setTokenDraft((draft) => ({
+                            ...draft,
+                            [guide.key]: value,
+                          }));
+                        }}
+                      />
+                    ))}
+                  </fieldset>
+                </form>
+              </CredentialSection>
               {codeAnalyzerAllowed && (
                 <>
                   <ScmCredentials />
@@ -237,7 +262,7 @@ export function TokenManagementSidebar({
         </SettingsContent>
       </ScrollArea>
       {!isLoading && !loadError && (
-        <SettingsFooter>
+        <SettingsFooter aria-label="Service token actions">
           <p
             role="status"
             className="text-muted-foreground m-0 text-xs"
@@ -245,8 +270,8 @@ export function TokenManagementSidebar({
             {isSaving
               ? "Saving tokens…"
               : dirty
-                ? "Unsaved token changes"
-                : "Only edited tokens are saved."}
+                ? "You have unsaved token changes."
+                : "Saving updates only the tokens you changed."}
           </p>
           <div className="flex items-center gap-2">
             {dirty && (
@@ -263,8 +288,8 @@ export function TokenManagementSidebar({
             <Button
               type="submit"
               form="token-settings-form"
-              disabled={isSaving || !dirty}
-              className="min-h-touch flex-1"
+              disabled={isSaving || connection.isTesting || !dirty}
+              className="min-h-touch"
             >
               {isSaving ? (
                 <Loader2
@@ -292,72 +317,84 @@ function TokenField({
   value,
   preview,
   updatedAt,
-  timeGap,
+  expiresAt,
+  verificationRevision,
+  connection,
   onChange,
 }: {
   guide: TokenServiceGuide;
   username: string;
-  value: string;
+  value?: string;
   preview?: string | null;
   updatedAt?: string | null;
-  timeGap?: string | null;
+  expiresAt?: string | null;
+  verificationRevision?: string;
+  connection: ReturnType<typeof useCredentialTests>;
   onChange: (value: string) => void;
 }) {
   const [show, setShow] = useState(false);
   const id = `${guide.key}Token`;
   const saved = hasSavedToken(preview);
+  const secret = value?.trim() ?? "";
+  const testSaved = saved && value === undefined;
+  const savedStatus = saved
+    ? savedCredentialStatus(guide.key, verificationRevision)
+    : undefined;
   return (
     <SavedSetting
       revision={updatedAt}
       title={guide.label}
       triggerId={`${id}-edit`}
-      status={saved ? "Saved" : undefined}
+      status={savedStatus}
+      missingStatus={credentialStatusLabels.missing}
+      updatedAt={saved ? (verificationRevision ?? updatedAt) : undefined}
+      expiresAt={saved ? expiresAt : undefined}
     >
       <section className="space-y-2">
         <Label
           htmlFor={id}
-          className="text-sm font-medium"
+          className="sr-only"
         >
           {guide.label}
         </Label>
         {saved && (
-          <div className="text-muted-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-            <code className="bg-muted text-foreground rounded px-1.5 py-0.5 break-all">
-              {preview}
-            </code>
-            {hasUpdatedAt(updatedAt) && (
-              <span>
-                Updated{" "}
-                <time dateTime={updatedAt}>{formatTimestamp(updatedAt)}</time>
-                {timeGap && <span> ({timeGap})</span>}
-              </span>
-            )}
-          </div>
+          <code className="bg-muted text-muted-foreground inline-block rounded px-1.5 py-0.5 text-xs">
+            {preview}
+          </code>
         )}
-        <div className="relative">
-          <Input
-            id={id}
-            type={show ? "text" : "password"}
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder={saved ? "Enter a replacement token" : "Paste a token"}
-            className="pr-11"
+        <MaskedTokenInput
+          id={id}
+          tokenLabel={guide.label}
+          revealed={show}
+          onToggle={() => setShow((visible) => !visible)}
+          value={value ?? ""}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={saved ? "Enter a replacement token" : "Paste a token"}
+        />
+        {(testSaved || secret) && (
+          <CredentialTest
+            result={connection.results[guide.key]}
+            disabled={false}
+            saved={testSaved}
+            savedStatus={
+              testSaved && savedStatus === "Verified" ? "verified" : undefined
+            }
+            onTest={() => {
+              if (testSaved) {
+                void connection.testSaved(
+                  guide.key,
+                  { service: guide.payloadField },
+                  verificationRevision
+                );
+              } else {
+                void connection.test(guide.key, {
+                  service: guide.payloadField,
+                  secret,
+                });
+              }
+            }}
           />
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`${show ? "Hide" : "Show"} ${guide.label}`}
-            aria-controls={id}
-            onClick={() => setShow((visible) => !visible)}
-            className="absolute top-1/2 right-0 size-10 -translate-y-1/2"
-          >
-            {show ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-          </Button>
-        </div>
+        )}
         <TokenSetupGuide
           guide={guide}
           username={username}

@@ -26,7 +26,7 @@ export function ResponseSources({ sources }: { sources: ResponseSource[] }) {
             {sources.length}
           </span>
           <ChevronDown
-            className="text-muted-foreground ml-auto h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+            className="text-muted-foreground disclosure-motion ml-auto h-3.5 w-3.5 shrink-0 group-open:rotate-180"
             aria-hidden="true"
           />
         </summary>

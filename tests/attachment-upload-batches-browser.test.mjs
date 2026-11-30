@@ -31,7 +31,7 @@ test(
             const [createdThreadId, setCreatedThread] = React.useState();
             window.setThread = setThread;
             window.createDraftThread = (id) => { setCreatedThread(id); setThread(id); };
-            window.attachments = useAttachments({ threadId, createdThreadId, ensureThreadId: async () => 'A', files: {} });
+            window.attachments = useAttachments({ threadId, createdThreadId, ensureThreadId: async () => 'A', files: {}, uploadMaxMb: 10 });
             return <div><h1>Attachment batch</h1>{window.attachments.items.map(item =>
               <p key={item.localId}>{item.file?.name ?? item.meta?.filename}: {item.phase}</p>
             )}</div>;
@@ -49,8 +49,7 @@ test(
               export const ACCEPT_ATTR = ${JSON.stringify(uploads.ACCEPT_ATTR)};
               export const SUPPORTED_DOC_EXTS = ${JSON.stringify(uploads.SUPPORTED_DOC_EXTS)};
               export const SUPPORTED_IMAGE_EXTS = ${JSON.stringify(uploads.SUPPORTED_IMAGE_EXTS)};
-              export const UPLOAD_MAX_BYTES = ${uploads.UPLOAD_MAX_BYTES};
-              export const UPLOAD_MAX_MIB = ${uploads.UPLOAD_MAX_MIB};
+              export const UPLOAD_MAX_MB = ${uploads.UPLOAD_MAX_MB};
               export const UPLOAD_MAX_PER_SEND = ${uploads.UPLOAD_MAX_PER_SEND};
               export async function uploadFile(thread, file, signal) {
                 window.started.push([thread, file.name]);
@@ -69,7 +68,13 @@ test(
                 const state_files_key = file.name === 'missing-path.png' ? null : file.name;
                 return { filename: file.name, kind: 'image', state_files_key, image: { media_type: 'image/png', data_b64: 'AAAA' } };
               }
-              export async function deleteUpload() {}
+              export async function deleteUpload(thread, path) {
+                if (path === 'upload.png') {
+                  await new Promise((resolve, reject) => {
+                    window.rejectDelete = () => reject(new Error('File is busy'));
+                  });
+                }
+              }
             `,
             }));
           },
@@ -150,6 +155,55 @@ test(
         5
       );
       await page.screenshot({ path: "/tmp/vsda-attachment-batch.png" });
+
+      await reset();
+      const mixed = await page.evaluate(() => {
+        const { addFiles, addReferences, prepareAttachments } =
+          window.attachments;
+        const reference = (path) => ({
+          path,
+          filename: path,
+          kind: "document",
+        });
+        addFiles([new File(["image"], "upload.png")]);
+        addReferences(["one", "two", "three"].map(reference));
+        const result = addReferences(
+          ["one", "four", "over-limit"].map(reference)
+        );
+        const prepared = prepareAttachments();
+        const paths = prepared.attachments.map(({ path }) => path);
+        prepared.release();
+        return { ...result, paths };
+      });
+      assert.deepEqual(mixed, {
+        attached: ["one", "four"],
+        added: ["four"],
+        paths: ["one", "two", "three", "four"],
+      });
+      await page.waitForFunction(() => window.pending.length === 1);
+      await settle();
+      await page.waitForFunction(() => !window.attachments.hasUploading);
+      assert.equal(
+        await page.evaluate(() => window.attachments.items.length),
+        5
+      );
+
+      const replacement = await page.evaluate(() => {
+        const { items, remove, addReferences } = window.attachments;
+        remove(
+          items.find((item) => item.meta?.filename === "upload.png").localId
+        );
+        return addReferences([
+          { path: "replacement", filename: "replacement", kind: "document" },
+        ]);
+      });
+      assert.deepEqual(replacement, { attached: [], added: [] });
+      await page.evaluate(() => window.rejectDelete());
+      await page.getByText("upload.png: ready").waitFor();
+      assert.equal(
+        await page.evaluate(() => window.attachments.items.length),
+        5
+      );
 
       await reset();
       await page.evaluate(() => {
@@ -248,7 +302,7 @@ test(
       await reset();
       assert.ok(uploads.ACCEPT_ATTR.split(",").includes(".csv"));
       await page.evaluate(() => {
-        const pdf = new Uint8Array(30 * 1024 * 1024);
+        const pdf = new Uint8Array(10_000_000);
         window.attachments.addFiles([
           new File(["Name,Value\nExample,1"], "report.csv"),
           new File([pdf], "at-limit.pdf"),

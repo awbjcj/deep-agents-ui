@@ -118,15 +118,16 @@ test(
             .getByRole("heading", { name: "Reset your password" })
             .waitFor();
           await page.getByLabel("Aptiv email").fill(email);
-          await page
-            .getByRole("button", { name: "Email temporary password" })
-            .click();
+          await page.getByRole("button", { name: "Email reset link" }).click();
           await page
             .getByRole("heading", { name: "Check your email" })
             .waitFor();
           const confirmation = page.getByRole("status");
           await confirmation.getByText(email, { exact: true }).waitFor();
-          assert.match(await confirmation.textContent(), /If .* is registered/);
+          assert.match(
+            await confirmation.textContent(),
+            /is verified and email recovery is available/
+          );
           await capture(page, "reset-375-dark");
           await page.getByRole("link", { name: "Back to sign in" }).click();
           await page
@@ -235,7 +236,7 @@ test(
             "text"
           );
           await tokens
-            .getByRole("button", { name: "Guided setup" })
+            .getByRole("button", { name: "Help getting a token" })
             .scrollIntoViewIfNeeded();
           await capture(page, "workspace-375-light");
           await workspace

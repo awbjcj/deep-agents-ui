@@ -7,13 +7,22 @@ import {
   staticServer,
 } from "./tool-permissions-browser-fixture.mjs";
 import { settingsReviewFixture } from "./settings-review-fixture.mjs";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { clippedSettingsTabs, loadPlaywright } from "./browser-fixtures.mjs";
 
 const PANELS = [
   [
     "Workspace",
     "right-panel",
-    ["Models", "Tools", "Skills", "Tokens", "Bots", "Connections"],
+    [
+      "Models",
+      "Usage",
+      "Tools",
+      "Skills",
+      "Tokens",
+      "Bots",
+      "Connections",
+      "Attachments",
+    ],
   ],
   [
     "Admin console",
@@ -23,10 +32,12 @@ const PANELS = [
       "Models",
       "Tools",
       "Runtime",
+      "Code analysis",
       "Memories",
       "Search",
       "Sources",
       "Newsletters",
+      "RL Dataset",
     ],
   ],
 ];
@@ -163,10 +174,7 @@ test(
                   axeViolations: violations.length,
                   violations,
                 });
-                if (
-                  evidence &&
-                  ["Models", "Tools", "Runtime", "Tokens"].includes(section)
-                )
+                if (evidence)
                   await page.screenshot({
                     path: join(evidence, `${name}.png`),
                   });
@@ -240,13 +248,20 @@ test(
           for (const [width, height] of [
             [667, 375],
             [576, 320],
+            [320, 568],
           ]) {
             await page.setViewportSize({ width, height });
             await page.waitForFunction(
               () =>
                 document
                   .querySelector('#right-panel [role="tablist"]')
-                  ?.getAttribute("aria-orientation") === "vertical"
+                  ?.getAttribute("aria-orientation") === "horizontal"
+            );
+            assert.deepEqual(
+              await clippedSettingsTabs(
+                panel.getByRole("tablist", { name: "Workspace sections" })
+              ),
+              []
             );
             for (const section of ["Models", "Tools", "Connections"]) {
               await panel
@@ -284,6 +299,19 @@ test(
           }
           await panel
             .getByRole("button", { name: "Close workspace panel", exact: true })
+            .click();
+          await page
+            .getByRole("button", { name: "Admin console", exact: true })
+            .click();
+          const admin = page.locator("#admin-panel");
+          assert.deepEqual(
+            await clippedSettingsTabs(
+              admin.getByRole("tablist", { name: "Admin sections" })
+            ),
+            []
+          );
+          await admin
+            .getByRole("button", { name: "Close admin panel", exact: true })
             .click();
           await page.setViewportSize({ width: 375, height: 667 });
           const scan = async (selector, label) => {

@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { AlertCircle, AlertTriangle, Info, ArrowRight, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/app/hooks/useNotifications";
@@ -46,13 +47,21 @@ const SEVERITY_VISUAL: Record<string, SeverityVisual> = {
 };
 
 export function NotificationBanner() {
-  const { notifications, snooze, requestTokenFocus } = useNotifications();
+  const {
+    notifications,
+    snooze,
+    acknowledge,
+    requestTokenFocus,
+    requestConnectivityFocus,
+    requestAccountRequestsFocus,
+  } = useNotifications();
 
   const handleAction = useCallback(
-    (service: string | null | undefined) => {
-      requestTokenFocus(service ?? null);
+    (target: string | null, service: string | null | undefined) => {
+      if (target === "connectivity") requestConnectivityFocus();
+      else requestTokenFocus(service ?? null);
     },
-    [requestTokenFocus]
+    [requestConnectivityFocus, requestTokenFocus]
   );
 
   if (notifications.length === 0) return null;
@@ -67,10 +76,17 @@ export function NotificationBanner() {
         const visual = SEVERITY_VISUAL[n.severity] ?? SEVERITY_VISUAL.error;
         const { Icon } = visual;
         const service = n.action_params?.service ?? null;
+        const requestId = n.action_params?.request_id;
+        const isAccountNotice = n.action_target === "account_requests";
         const showActionButton =
-          !!n.action_label && n.action_target === "tokens";
+          !!n.action_label &&
+          (n.action_target === "tokens" ||
+            n.action_target === "connectivity" ||
+            (isAccountNotice && !!requestId));
         const isTokenNotice =
-          showActionButton && /_token_(expired|not_configured)$/.test(n.code);
+          showActionButton &&
+          n.action_target === "tokens" &&
+          /_token_(expired|not_configured)$/.test(n.code);
         const titleId = `notification-${n.id}-title`;
         // The title identifies the credential and the action opens its field.
         // Preserve Graph's cross-service impact and any other notice's detail.
@@ -132,7 +148,14 @@ export function NotificationBanner() {
                 size="sm"
                 variant="outline"
                 aria-describedby={titleId}
-                onClick={() => handleAction(service)}
+                onClick={() => {
+                  if (isAccountNotice && requestId) {
+                    requestAccountRequestsFocus(requestId);
+                    void acknowledge(n.id).catch(() =>
+                      toast.error("Could not dismiss the notification.")
+                    );
+                  } else handleAction(n.action_target, service);
+                }}
                 className="col-start-2 row-start-2 min-h-9 justify-self-start text-left text-xs whitespace-normal @sm/notices:col-start-3 @sm/notices:row-start-1"
               >
                 {n.action_label}
@@ -146,9 +169,18 @@ export function NotificationBanner() {
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="Snooze for one hour"
+              aria-label={
+                isAccountNotice ? "Dismiss notification" : "Snooze for one hour"
+              }
               aria-describedby={titleId}
-              onClick={() => snooze(n.id, 1)}
+              onClick={() => {
+                const dismiss = isAccountNotice
+                  ? acknowledge(n.id)
+                  : snooze(n.id, 1);
+                void dismiss.catch(() =>
+                  toast.error("Could not dismiss the notification.")
+                );
+              }}
               className={cn(
                 "text-muted-foreground col-start-3 row-start-1 size-9",
                 showActionButton && "@sm/notices:col-start-4"

@@ -88,6 +88,8 @@ test(
           });
         }
         if (path === "/api/user/scm/servers") return json([]);
+        if (path === "/api/admin/account-requests")
+          return json({ items: [], next_cursor: null });
         if (path === "/api/admin/connectivity") return json({ urls: {} });
         if (path === "/api/admin/run-mode")
           return json({
@@ -141,9 +143,7 @@ test(
         .click();
       await page.getByRole("tab", { name: "Tokens", exact: true }).click();
       const section = page.getByRole("region", { name: "Copilot analysis" });
-      await section
-        .getByText("No personal token configured", { exact: true })
-        .waitFor();
+      await section.getByText("Not set", { exact: true }).waitFor();
       const input = section.getByLabel("Fine-grained personal access token");
       assert.equal(await input.getAttribute("type"), "password");
       assert.equal(await input.inputValue(), "");
@@ -172,7 +172,7 @@ test(
       await section.getByText("86.0% remaining", { exact: true }).waitFor();
       assert.equal(quotaRequests, 1);
       await section
-        .getByRole("button", { name: "Copilot credential Saved" })
+        .getByRole("button", { name: "Copilot credential Unverified" })
         .click();
       assert.equal(await input.inputValue(), "");
       assert.equal(
@@ -204,12 +204,8 @@ test(
       await page.setViewportSize({ width: 1440, height: 1000 });
       await page.getByRole("button", { name: "Close workspace panel" }).click();
       await page.getByRole("button", { name: "Admin console" }).click();
-      await page.getByRole("tab", { name: "Runtime", exact: true }).waitFor();
-      await page.waitForTimeout(150);
-      await page.getByRole("tab", { name: "Runtime", exact: true }).click();
       await page
-        .locator("summary")
-        .filter({ hasText: "Execution resources" })
+        .getByRole("tab", { name: "Code analysis", exact: true })
         .click();
       const model = page.getByRole("combobox", { name: "Deep Agent model" });
       const savePolicy = page.getByRole("button", {
@@ -247,6 +243,22 @@ test(
       await settings
         .getByRole("button", { name: "Allowed Copilot models" })
         .click();
+      const modelChoices = page.getByRole("dialog", {
+        name: "Allowed Copilot models",
+      });
+      const sharedChoice = modelChoices.getByRole("checkbox", {
+        name: sharedModel.model,
+        exact: true,
+      });
+      await sharedChoice.waitFor({ timeout: 5000 });
+      assert.equal(await modelChoices.getByLabel("New model ID").count(), 0);
+      assert.equal(
+        await modelChoices
+          .getByRole("checkbox", { name: "developer-only-model", exact: true })
+          .count(),
+        0
+      );
+      await sharedChoice.check();
       await page.getByRole("checkbox", { name: "model-b" }).uncheck();
       await page.keyboard.press("Escape");
       await settings
@@ -299,10 +311,21 @@ test(
         await page.getByRole("option", { name: "model-b" }).count(),
         0
       );
-      await page.getByRole("option", { name: "model-a" }).click();
+      assert.equal(
+        await page.getByRole("option", { name: "model-a" }).count(),
+        1
+      );
+      await page.getByRole("option", { name: sharedModel.model }).click();
       const reportLimit = page.getByLabel("Report limit", { exact: true });
-      assert.equal(await reportLimit.inputValue(), "2.097152");
+      const artifactSize = page.getByLabel("Artifact size", { exact: true });
+      assert.equal(await reportLimit.inputValue(), "2");
+      assert.equal(await artifactSize.inputValue(), "1");
+      assert.equal(await reportLimit.getAttribute("step"), "1");
       await reportLimit.fill("1.25");
+      await savePolicy.click();
+      assert.equal(await reportLimit.getAttribute("aria-invalid"), "true");
+      assert.equal(engineSettings.copilot.enabled, undefined);
+      await reportLimit.fill("3");
       const catalogRequestsBeforeSave = catalogRequests;
       await savePolicy.click();
       await page
@@ -312,12 +335,17 @@ test(
       assert.deepEqual(engineSettings.copilot.allowed_github_hosts, [
         "acme.ghe.com",
       ]);
-      assert.deepEqual(engineSettings.copilot.allowed_models, ["model-a"]);
-      assert.equal(engineSettings.copilot.default_model, "model-a");
-      assert.equal(engineSettings.limits.report_markdown_max_bytes, 1250000);
+      assert.deepEqual(engineSettings.copilot.allowed_models, [
+        "model-a",
+        sharedModel.model,
+      ]);
+      assert.equal(engineSettings.copilot.default_model, sharedModel.model);
+      assert.equal(engineSettings.limits.report_markdown_max_bytes, 3_000_000);
       assert.equal(engineSettings.matlab.limits.max_artifact_bytes, 1234567);
       assert.deepEqual(engineSettings.model_override, sharedModel);
       assert.ok(catalogRequests > catalogRequestsBeforeSave);
+      assert.equal(await reportLimit.inputValue(), "3");
+      await artifactSize.fill("4");
       await settings.screenshot({
         path: resolve(evidence, "admin-policy.png"),
       });
@@ -336,6 +364,7 @@ test(
         .getByText("All settings are up to date", { exact: true })
         .waitFor();
       assert.equal(engineSettings.model_override, null);
+      assert.equal(engineSettings.matlab.limits.max_artifact_bytes, 4_000_000);
       assert.deepEqual(pageErrors, []);
       await context.close();
     } finally {

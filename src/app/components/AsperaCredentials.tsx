@@ -1,5 +1,15 @@
 "use client";
 
+import { KeyRound } from "lucide-react";
+import { CredentialSection } from "@/app/components/settings/CredentialSection";
+import { DESTRUCTIVE_OUTLINE } from "@/app/components/settings/credentialStyles";
+import { CredentialTest } from "@/app/components/settings/CredentialTest";
+import {
+  credentialStatusLabels,
+  savedCredentialStatus,
+  useCredentialTests,
+} from "@/app/hooks/useCredentialTests";
+
 import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -13,6 +23,7 @@ const endpoint = "/user/aspera/credentials";
 
 interface AsperaCredentialView {
   configured: boolean;
+  revision?: string | null;
   username?: string | null;
 }
 
@@ -35,6 +46,12 @@ export function AsperaCredentials() {
   );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const connection = useCredentialTests();
+  const draft = {
+    service: "aspera" as const,
+    secret: password,
+    username: username.trim(),
+  };
   const [pending, setPending] = useState<CredentialAction | null>(null);
   const [revision, setRevision] = useState(0);
   const [completed, setCompleted] = useState<CredentialAction | null>(null);
@@ -98,6 +115,11 @@ export function AsperaCredentials() {
         throw new Error();
       }
       const saved: AsperaCredentialView = await response.json();
+      connection.record(
+        "aspera",
+        method === "PUT" ? draft : null,
+        saved.revision
+      );
       setCredential(saved);
       setUsername(saved.username ?? "");
       setPassword("");
@@ -116,7 +138,8 @@ export function AsperaCredentials() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!pending && username.trim() && password) void update("PUT");
+    if (!pending && !connection.isTesting && username.trim() && password)
+      void update("PUT");
   }
 
   let status = credential?.configured
@@ -124,25 +147,35 @@ export function AsperaCredentials() {
     : "Save your Aspera login to find and download logs.";
   if (pending) status = actionText[pending].pending;
 
+  const testSaved = Boolean(
+    credential?.configured &&
+    !password &&
+    username.trim() === credential.username
+  );
+  const savedStatus = credential?.configured
+    ? savedCredentialStatus("aspera", credential.revision)
+    : undefined;
+
   return (
-    <section
-      aria-labelledby="aspera-credentials-title"
-      className="border-border @container/aspera space-y-3 border-t pt-4"
+    <CredentialSection
+      id="aspera-credentials-title"
+      title="Aspera"
+      description="Use your Aspera login to access files."
+      icon={KeyRound}
     >
-      <h3
-        id="aspera-credentials-title"
-        className="text-sm font-medium"
-      >
-        Aspera
-      </h3>
       {credential ? (
         <>
           <SavedSetting
             revision={revision}
             title="Aspera login"
-            status={credential.configured ? "Saved" : undefined}
+            status={savedStatus}
+            missingStatus={credentialStatusLabels.missing}
           >
-            <form onSubmit={save}>
+            <form
+              className="@container/aspera"
+              autoComplete="off"
+              onSubmit={save}
+            >
               <fieldset
                 disabled={pending !== null}
                 className="min-w-0 space-y-3"
@@ -160,11 +193,12 @@ export function AsperaCredentials() {
                       id="aspera-username"
                       ref={usernameInput}
                       className="border-muted-foreground/70"
-                      autoComplete="section-aspera username"
+                      autoComplete="off"
                       autoCapitalize="none"
                       spellCheck={false}
                       value={username}
                       onChange={(event) => {
+                        connection.clear("aspera");
                         setUsername(event.target.value);
                         setCompleted(null);
                         setUpdateError("");
@@ -179,9 +213,10 @@ export function AsperaCredentials() {
                       id="aspera-password"
                       className="border-muted-foreground/70"
                       type="password"
-                      autoComplete="section-aspera current-password"
+                      autoComplete="new-password"
                       value={password}
                       onChange={(event) => {
+                        connection.clear("aspera");
                         setPassword(event.target.value);
                         setCompleted(null);
                         setUpdateError("");
@@ -191,6 +226,27 @@ export function AsperaCredentials() {
                     />
                   </div>
                 </div>
+                {(testSaved || password) && (
+                  <CredentialTest
+                    result={connection.results.aspera}
+                    disabled={!username.trim() || pending !== null}
+                    saved={testSaved}
+                    savedStatus={
+                      testSaved && savedStatus === "Verified"
+                        ? "verified"
+                        : undefined
+                    }
+                    onTest={() => {
+                      if (testSaved)
+                        void connection.testSaved(
+                          "aspera",
+                          { service: "aspera" },
+                          credential.revision
+                        );
+                      else void connection.test("aspera", draft);
+                    }}
+                  />
+                )}
                 {updateError && (
                   <p
                     role="alert"
@@ -203,7 +259,9 @@ export function AsperaCredentials() {
                   <Button
                     type="submit"
                     variant="default"
-                    disabled={!username.trim() || !password}
+                    disabled={
+                      !username.trim() || !password || connection.isTesting
+                    }
                     className="min-h-touch"
                   >
                     Save Aspera login
@@ -211,9 +269,10 @@ export function AsperaCredentials() {
                   {credential.configured && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
+                      disabled={connection.isTesting}
                       onClick={() => void update("DELETE")}
-                      className="min-h-touch"
+                      className={DESTRUCTIVE_OUTLINE}
                     >
                       Remove Aspera login
                     </Button>
@@ -255,6 +314,6 @@ export function AsperaCredentials() {
           Loading Aspera settings…
         </p>
       )}
-    </section>
+    </CredentialSection>
   );
 }

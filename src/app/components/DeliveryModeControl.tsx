@@ -55,9 +55,10 @@ export function DeliveryModeControl({
         <SelectValue>{OPTIONS[value].label}</SelectValue>
       </SelectTrigger>
       <SelectContent
+        motion={false}
         side="top"
         align="end"
-        className="w-64 animate-none! rounded-xl"
+        className="w-64 rounded-xl"
       >
         {(Object.keys(OPTIONS) as MessageDelivery[]).map((option) => (
           <SelectItem

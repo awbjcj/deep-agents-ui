@@ -101,12 +101,15 @@ test("the credential row is locked while its submitted secret is saving", async 
     "utf8"
   );
 
-  assert.equal(source.match(/disabled=\{busy\}/g)?.length, 3);
-  assert.match(source, /disabled=\{busy \|\| !value\.token\.trim\(\)\}/);
+  assert.equal(source.match(/disabled=\{busy\}/g)?.length, 2);
+  assert.match(
+    source,
+    /disabled=\{\s*busy \|\| !canSave \|\| result\?\.status === "testing"\s*\}/
+  );
   assert.match(source, /const busy = pending !== null/);
   assert.match(
     source,
-    /server\.credential_state !== undefined &&[\s\S]*server\.credential_state !== "missing"/
+    /!!server\.credential_state && server\.credential_state !== "missing"/
   );
 });
 
@@ -183,4 +186,38 @@ test("GitLab servers accept per-user credentials and source selections", async (
     }).targets[0].provider,
     "gitlab"
   );
+});
+
+test("GitHub servers require a login name and select pull requests by head", async () => {
+  const { sourceChoice } = await import("../src/lib/code-workspace.ts");
+  const { sourceResourceLabel } =
+    await import("../src/app/components/code-workspace/types.ts");
+  assert.equal(
+    scmServerSchema.parse({
+      id: "ghe",
+      provider: "github",
+      display_name: "GitHub Enterprise",
+      enabled: true,
+      generation: 1,
+    }).provider,
+    "github"
+  );
+  assert.throws(
+    () => credentialUpdate("pat", "", "github"),
+    /GitHub login name/
+  );
+  assert.deepEqual(
+    sourceChoice(
+      {
+        number: 7,
+        subject: "Fix braking",
+        current_revision: "a".repeat(40),
+        branch: "main",
+      },
+      "reviews",
+      "github"
+    ),
+    { label: "Fix braking", selector: "a".repeat(40), detail: "main" }
+  );
+  assert.equal(sourceResourceLabel("reviews", "github"), "Pull requests");
 });

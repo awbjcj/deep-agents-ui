@@ -111,7 +111,9 @@ export function FilesPopover({
     <>
       {Object.keys(files).length === 0 ? (
         <div className="flex h-full items-center justify-center p-4 text-center">
-          <p className="text-muted-foreground text-xs">No files created yet</p>
+          <p className="text-muted-foreground text-xs">
+            No files in this chat yet
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,256px),1fr))] gap-2">
@@ -139,7 +141,7 @@ export function FilesPopover({
                   onClick={() => setSelectedPath(filePath)}
                   title={filePath}
                   className={cn(
-                    "focus-visible:ring-ring flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border px-2 py-3 shadow-sm transition-[border-color,background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
+                    "focus-visible:ring-ring flex w-full cursor-pointer flex-col items-center gap-2 rounded-xl border px-2 py-3 shadow-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:transition-none focus-visible:outline-none motion-reduce:transition-none",
                     sourceRecord
                       ? "border-primary/20 hover:border-primary/45 bg-primary/[0.035] hover:bg-primary/6 hover:shadow-md"
                       : "hover:border-primary/40 border-border bg-(--color-file-button) hover:bg-(--color-file-button-hover) hover:shadow-md"
@@ -167,7 +169,7 @@ export function FilesPopover({
                   {pending && (
                     <span
                       className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-semibold"
-                      title="Saved by a running agent step; it joins the conversation when that step finishes."
+                      title="This file will be saved to the chat when the agent finishes this step."
                     >
                       Saving
                     </span>

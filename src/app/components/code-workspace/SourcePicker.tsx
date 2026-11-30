@@ -45,6 +45,12 @@ const sourceFields: Record<
     hint: "Branch, tag, commit SHA, or HEAD for the default branch.",
     resources: ["branches", "tags", "commits", "reviews"],
   },
+  github: {
+    repository: "owner/repository",
+    revision: "main or HEAD",
+    hint: "Branch, tag, commit SHA, or HEAD for the default branch.",
+    resources: ["branches", "tags", "commits", "reviews"],
+  },
   plastic: {
     repository: "Project repository",
     revision: "br:/main or cs:123",
@@ -148,8 +154,8 @@ export function SourcePicker({
               server.credential_state ?? ""
             ) && (
               <p className="text-muted-foreground text-sm">
-                Connect this server in Workspace → Tokens before looking up
-                source.
+                To look up code on this server, connect it in Workspace →
+                Tokens.
               </p>
             )}
         </div>

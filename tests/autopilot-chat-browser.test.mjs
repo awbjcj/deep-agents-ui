@@ -4,9 +4,11 @@ import { mkdir } from "node:fs/promises";
 import {
   staticServer,
   authenticatedPage,
+  deferred,
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
 import { loadPlaywright } from "./browser-fixtures.mjs";
+import { DEFAULT_SKILL_LIMITS } from "../src/lib/skill-drafts.ts";
 
 test(
   "built chat sends authorized autopilot resumes and returns to manual approval on opt-out",
@@ -210,6 +212,73 @@ test(
     const fallback = makePolicyFixture();
     const submissions = [];
     const stateRequests = [];
+    const checkingCheckpoint = deferred();
+    const verifyCheckpoint = deferred();
+    const rootFiles = { "/notes.md": "Input notes" };
+    const reportPath =
+      "/_artifacts/developer-fixture/nested/polarion-report.csv";
+    const branchFiles = [
+      {
+        "/signal-plot.png": {
+          content:
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+          encoding: "base64",
+        },
+      },
+      { [reportPath]: "Requirement,Result\nTiming,Passed" },
+    ];
+    const completedFiles = {
+      "/completed-plot.png": branchFiles[0]["/signal-plot.png"],
+    };
+    const agents = ["Log-Analyzer-Agent", "Polarion-Agent"];
+    const tools = ["summarize_log_signals", "get_polarion_work_item"];
+    const messages = [
+      { type: "human", id: "human", content: "Search" },
+      {
+        type: "ai",
+        id: "delegate",
+        content: "",
+        tool_calls: agents.map((name, index) => ({
+          id: `task-${index}`,
+          name: "task",
+          args: { subagent_type: name, description: `Check source ${index}` },
+        })),
+      },
+    ];
+    const columns = Array.from(
+      { length: 8 },
+      (_, i) => `Verification evidence ${i + 1}`
+    );
+    const table = [
+      columns,
+      columns.map(() => "---"),
+      columns.map(() => "Recorded values match the documented state"),
+    ]
+      .map((cells) => `| ${cells.join(" | ")} |`)
+      .join("\n");
+    const results = agents.map((name, index) => ({
+      type: "tool",
+      id: `result-${index}`,
+      tool_call_id: `task-${index}`,
+      name: "task",
+      content:
+        index === 0
+          ? [
+              "## Signal review",
+              table,
+              `[Requirements spreadsheet](${reportPath})`,
+              ...Array.from(
+                { length: 12 },
+                (_, i) =>
+                  `In interval ${i + 1}, both timestamp sources agreed after alignment. The recorded state and the requirements trace confirm the expected transition.`
+              ),
+              "**End of signal review.**",
+            ].join("\n\n")
+          : `${name} finished`,
+      status: "success",
+    }));
+    let persistedMessages = messages;
+    let persistedFiles = rootFiles;
     let pending = [
       "11111111111111111111111111111111",
       "22222222222222222222222222222222",
@@ -219,8 +288,8 @@ test(
     }));
     const state = () => ({
       values: {
-        messages: [{ type: "human", id: "human", content: "Search" }],
-        files: {},
+        messages: persistedMessages,
+        files: persistedFiles,
         todos: [],
       },
       tasks: pending.map((interrupt, index) => ({
@@ -259,10 +328,29 @@ test(
             available_modes: ["interactive", "allow_read", "autopilot"],
             read_tools: ["search_jira_tickets"],
           });
+        if (url.pathname.endsWith("/code-analysis/jobs")) return json([]);
+        if (url.pathname.endsWith("/api/skills"))
+          return json({
+            entries: [],
+            library_revision: 0,
+            system_revision: "fixture",
+            limits: DEFAULT_SKILL_LIMITS,
+          });
         if (url.pathname.endsWith("/threads/nested/history"))
           return json([state()]);
         if (url.pathname.endsWith("/threads/nested/state")) {
           stateRequests.push(url.searchParams.get("subgraphs"));
+          if (submissions.length) {
+            checkingCheckpoint.resolve();
+            await verifyCheckpoint.promise;
+            persistedFiles = Object.assign(
+              {},
+              rootFiles,
+              ...branchFiles,
+              completedFiles
+            );
+            persistedMessages = [...messages, ...results];
+          }
           return json({
             ...state(),
             tasks: [
@@ -278,14 +366,48 @@ test(
         if (url.pathname.endsWith("/threads/nested/runs/stream")) {
           submissions.push(route.request().postDataJSON());
           pending = [];
+          // The completed task's root update can arrive without its earlier
+          // subagent updates, for example after reconnecting mid-run.
+          const completedUpdate = `event: updates\ndata: ${JSON.stringify({
+            tools: { files: completedFiles },
+          })}\n\n`;
+          const updates = branchFiles
+            .map(
+              (files, i) =>
+                `event: updates|tools:branch-${i}\ndata: ${JSON.stringify({ tools: { files } })}\n\n`
+            )
+            .join("");
+          const activity = tools
+            .map((name, index) => {
+              const message = {
+                type: "ai",
+                id: `activity-${index}`,
+                content: `Checking source ${index}`,
+                tool_calls: [{ id: `call-${index}`, name, args: {} }],
+              };
+              const metadata = { lc_subagent_tool_call_id: `task-${index}` };
+              return `event: messages|tools:branch-${index}\ndata: ${JSON.stringify([message, metadata])}\n\n`;
+            })
+            .join("");
+          const done = {
+            type: "tool",
+            id: "summary",
+            tool_call_id: "call-0",
+            name: tools[0],
+            content: "Signal summary",
+          };
+          const completed = `event: messages|tools:branch-0\ndata: ${JSON.stringify([done, { lc_subagent_tool_call_id: "task-0" }])}\n\nevent: messages\ndata: ${JSON.stringify([results[0], {}])}\n\n`;
           return route.fulfill({
             contentType: "text/event-stream",
-            body: `event: metadata\ndata: {"run_id":"resume","thread_id":"nested"}\n\nevent: values\ndata: ${JSON.stringify({ ...state().values, __interrupt__: [] })}\n\nevent: end\ndata: {}\n\n`,
+            body: `event: metadata\ndata: {"run_id":"resume","thread_id":"nested"}\n\n${completedUpdate}${updates}${activity}${completed}event: values\ndata: ${JSON.stringify(state().values)}\n\nevent: values\ndata: {"__interrupt__":[]}\n\nevent: end\ndata: {}\n\n`,
           });
         }
         if (url.pathname.endsWith("/threads/nested/runs"))
           return json(
-            url.searchParams.get("status") === "running" ? [] : [queued]
+            url.searchParams.get("status") === "running" ||
+              persistedMessages !== messages
+              ? []
+              : [queued]
           );
         if (url.pathname.endsWith("/threads/search")) return json([]);
         return fallback.route(route, account);
@@ -298,12 +420,123 @@ test(
         policy,
         "developer"
       );
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.getByRole("combobox", { name: /^Approval mode/ }).click();
       await page.getByRole("option", { name: /^Allow reads/ }).click();
-      await page.waitForFunction(() =>
-        document.body.textContent?.includes("Allow reads")
+      await checkingCheckpoint.promise;
+      const files = page.getByRole("button", { name: /^Files 4$/ });
+      await files.waitFor({ timeout: 5000 });
+      await files.click();
+      await page.getByText("signal-plot.png", { exact: true }).waitFor();
+      await page.getByText("completed-plot.png", { exact: true }).waitFor();
+      await page.getByText("polarion-report.csv", { exact: true }).waitFor();
+      for (const [index, name] of agents.entries()) {
+        const indicator = page.getByRole("button", { name, exact: true });
+        if ((await indicator.getAttribute("aria-expanded")) === "false")
+          await indicator.click();
+        const panel = page.getByRole("region", { name });
+        await panel
+          .getByText(`Checking source ${index}`, { exact: true })
+          .waitFor({ timeout: 5000 });
+        assert.equal(
+          await panel.getByRole("button", { name: tools[index] }).count(),
+          1
+        );
+        assert.equal(
+          await panel.locator("[data-run-status=interrupted]").count(),
+          0
+        );
+        const status = index === 0 ? "completed" : "waiting";
+        await indicator
+          .locator(`[data-run-status=${status}]`)
+          .waitFor({ timeout: 5000 });
+      }
+      const report = page.getByRole("region", { name: agents[0], exact: true });
+      const sibling = page.getByRole("region", {
+        name: agents[1],
+        exact: true,
+      });
+      const reportBox = await report.boundingBox();
+      const siblingBox = await sibling.boundingBox();
+      assert.ok(
+        siblingBox.y >= reportBox.y + reportBox.height,
+        "subagent panels stack on desktop"
       );
-      await page.waitForTimeout(1500);
+      assert.ok(reportBox.width > 800 && reportBox.height > 400);
+      const tableViewport = report.getByRole("region", {
+        name: "Markdown table",
+      });
+      assert.ok(
+        await tableViewport.evaluate(
+          (element) => element.scrollWidth > element.clientWidth
+        )
+      );
+      verifyCheckpoint.resolve();
+      const enlarge = report.getByRole("button", {
+        name: `Enlarge ${agents[0]}`,
+        exact: true,
+      });
+      await enlarge.click();
+      const viewer = page.getByRole("dialog", { name: agents[0], exact: true });
+      await viewer
+        .getByText("End of signal review.", { exact: true })
+        .waitFor();
+      assert.ok((await viewer.boundingBox()).width > reportBox.width);
+      const fullscreen = viewer.getByRole("button", {
+        name: "Full screen",
+        exact: true,
+      });
+      await fullscreen.click();
+      assert.deepEqual(await viewer.boundingBox(), {
+        x: 0,
+        y: 0,
+        width: 1440,
+        height: 1000,
+      });
+      await viewer
+        .getByRole("button", { name: "Open polarion-report.csv", exact: true })
+        .click({ timeout: 5000 });
+      const sheet = page.getByRole("dialog", { name: "polarion-report.csv" });
+      await sheet.getByRole("cell", { name: "Timing", exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached" });
+      await viewer
+        .getByRole("button", { name: "Exit full screen", exact: true })
+        .waitFor();
+      await page.keyboard.press("Escape");
+      await fullscreen.waitFor();
+      assert.ok((await viewer.boundingBox()).width < 1440);
+      await page.keyboard.press("Escape");
+      await viewer.waitFor({ state: "detached" });
+      await page.waitForFunction(
+        (name) => document.activeElement?.getAttribute("aria-label") === name,
+        `Enlarge ${agents[0]}`
+      );
+      await page.reload();
+      await files.waitFor({ timeout: 5000 });
+      assert.equal(
+        await report
+          .getByRole("button", { name: `Full screen ${agents[0]}` })
+          .count(),
+        0,
+        "the card offers one viewer control; full screen lives in the viewer"
+      );
+      await enlarge.click();
+      await fullscreen.click();
+      await viewer
+        .getByText("End of signal review.", { exact: true })
+        .waitFor();
+      if (process.env.APPROVAL_ACTIVITY_EVIDENCE)
+        await page.screenshot({ path: process.env.APPROVAL_ACTIVITY_EVIDENCE });
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.deepEqual(await viewer.boundingBox(), {
+        x: 0,
+        y: 0,
+        width: 390,
+        height: 844,
+      });
+      await viewer.getByRole("button", { name: "Close", exact: true }).click();
+      await viewer.waitFor({ state: "detached" });
       assert.equal(submissions.length, 1);
       assert.deepEqual(Object.keys(submissions[0].command.resume).sort(), [
         "11111111111111111111111111111111",
@@ -317,6 +550,7 @@ test(
       assert.deepEqual(pageErrors, []);
       await context.close();
     } finally {
+      verifyCheckpoint.resolve();
       await browser.close();
       await server.close();
     }

@@ -125,8 +125,8 @@ function AccountSkills({
               variant="ghost"
               size="icon"
               className="size-9"
-              aria-label="Refresh catalog"
-              title="Refresh catalog"
+              aria-label="Refresh skills"
+              title="Refresh skills"
               disabled={skills.loading || skills.busy}
               onClick={() => void skills.refresh()}
             >
@@ -157,7 +157,7 @@ function AccountSkills({
               size="sm"
               onClick={() => void skills.refresh()}
             >
-              Retry catalog
+              Try loading skills again
             </Button>
           </div>
         )}
@@ -212,9 +212,9 @@ function AccountSkills({
               role="alert"
               className="rounded-lg border border-amber-500/50 p-3 text-sm"
             >
-              This name is already in use. Your draft is still here. Change the
-              name in SKILL.md, or import a package and explicitly choose an
-              owned replacement target.
+              That name is taken. Your draft is still here. Change the name in
+              SKILL.md, or import the files and choose a skill you own to
+              replace.
             </p>
           )}
           {skills.conflict &&
@@ -225,9 +225,9 @@ function AccountSkills({
                 className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-sm"
               >
                 <p>
-                  The saved package changed. Your draft is still here. View the
-                  latest version before deciding whether to discard your
-                  changes.
+                  The saved skill changed while you were editing. Your draft is
+                  still here. Check the latest saved version before you decide
+                  what to keep.
                 </p>
                 <Button
                   variant="outline"
@@ -257,7 +257,7 @@ function AccountSkills({
                 variant="outline"
                 onClick={skills.reloadLatest}
               >
-                Reload latest and discard draft
+                Discard draft and load saved version
               </Button>
             </section>
           )}

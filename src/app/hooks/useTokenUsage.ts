@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
+import useSWR from "swr";
 import { useAuth } from "@/providers/AuthProvider";
+import { apiFetch } from "@/lib/auth";
 
 export type TokenUsageSnapshot = {
   used: number;
@@ -22,42 +22,22 @@ export type TokenUsageSnapshot = {
   cost_pct: number;
   cost_is_unlimited: boolean;
   enforced: "tokens" | "calls";
+  personal_copilot_calls?: number;
+  personal_copilot_weighted_tokens?: number;
 };
 
 const POLL_MS = 30_000;
 
-export function useTokenUsage(): TokenUsageSnapshot | null {
+/** Poll weekly usage while its workspace tab is open. */
+export function useTokenUsage() {
   const { user } = useAuth();
-  const [snapshot, setSnapshot] = useState<TokenUsageSnapshot | null>(null);
-
-  useEffect(() => {
-    if (!user?.access_token) {
-      setSnapshot(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    const fetchOnce = async () => {
-      try {
-        const resp = await fetch("/api/user/token-usage", {
-          headers: { Authorization: `Bearer ${user.access_token}` },
-        });
-        if (!resp.ok) return;
-        const data: TokenUsageSnapshot = await resp.json();
-        if (!cancelled) setSnapshot(data);
-      } catch {
-        // Best-effort status only; model controls remain usable if this fails.
-      }
-    };
-
-    fetchOnce();
-    const intervalId = window.setInterval(fetchOnce, POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [user?.access_token]);
-
-  return snapshot;
+  return useSWR<TokenUsageSnapshot>(
+    user ? ["token-usage", user.user_id] : null,
+    async () => {
+      const response = await apiFetch("/user/token-usage");
+      if (!response.ok) throw new Error("Could not load account usage.");
+      return response.json();
+    },
+    { refreshInterval: POLL_MS, shouldRetryOnError: false }
+  );
 }

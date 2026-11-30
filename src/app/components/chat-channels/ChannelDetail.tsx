@@ -99,7 +99,7 @@ export const ChannelDetail = forwardRef<HTMLHeadingElement, ChannelDetailProps>(
     return (
       <section
         aria-labelledby={titleId}
-        className="border-border bg-card motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 overflow-hidden rounded-xl border motion-safe:duration-300"
+        className="border-border bg-card overflow-hidden rounded-xl border"
       >
         <div className="border-border flex items-start gap-3 border-b p-4">
           <AppTile icon={meta.icon} />
@@ -146,7 +146,7 @@ function Unavailable({ channel }: { channel: ChatChannel }) {
       <p className="text-muted-foreground leading-relaxed">
         {operator
           ? `Set these server settings and restart the backend. Users can then link ${meta.short} here.`
-          : "Ask an administrator to enable it. Once it is available, you can link it here in under a minute."}
+          : "Ask an admin to turn on this app. Then come back here to link it."}
       </p>
       {operator && (
         <div className="space-y-2">
@@ -202,8 +202,8 @@ function SelfChatOption({
         {selfChat && !binding?.needs_reconnect ? (
           <p className="font-medium">
             {binding?.enabled
-              ? "Your Teams self-chat is connected."
-              : "Your Teams self-chat is paused. Turn it on above to resume."}
+              ? "Your Teams self-chat is on."
+              : "Your Teams self-chat is paused. Turn it on above to use it again."}
           </p>
         ) : otherOn ? (
           <p className="text-muted-foreground">

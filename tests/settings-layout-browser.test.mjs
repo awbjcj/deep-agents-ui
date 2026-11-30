@@ -6,7 +6,11 @@ import {
   authenticatedPage,
   staticServer,
 } from "./tool-permissions-browser-fixture.mjs";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  clippedSettingsTabs,
+  compileBrowserStyles,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 import { settingsReviewFixture } from "./settings-review-fixture.mjs";
 
 test(
@@ -15,7 +19,9 @@ test(
   async () => {
     const { build } = await import("esbuild");
     const { chromium } = await loadPlaywright();
-    const browser = await chromium.launch();
+    const browser = await chromium.launch({
+      executablePath: process.env.CHAT_CHROMIUM_PATH,
+    });
     try {
       const { outputFiles } = await build({
         absWorkingDir: join(import.meta.dirname, ".."),
@@ -35,6 +41,12 @@ test(
               return <main className="max-w-md space-y-4 p-4">
                 <button>Other settings</button>
                 <output aria-label="Revision">{revision}</output>
+                <SavedSetting title="Expired credential" status="Verified" expiresAt="2026-11-01T11:59:00Z">
+                  <p>Credential details</p>
+                </SavedSetting>
+                <SavedSetting title="Expiring credential" status="Verified" expiresAt="2026-11-01T12:00:05Z">
+                  <p>Credential details</p>
+                </SavedSetting>
                 <SavedSetting title="Review credential" status={saved ? 'Saved' : undefined} revision={revision}>
                   <fieldset disabled={busy} className="space-y-3">
                     <label>Replacement<input aria-label="Replacement" /></label>
@@ -63,6 +75,8 @@ test(
       });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      await page.clock.install({ time: new Date("2026-11-01T12:00:00Z") });
+      await page.clock.pauseAt(new Date("2026-11-01T12:00:01Z"));
       await page.setContent('<div id="root"></div>');
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: outputFiles[0].text, type: "module" });
@@ -70,6 +84,16 @@ test(
         name: "Review credential Saved",
       });
       await summary.waitFor();
+      await page
+        .getByRole("button", { name: "Expired credential Expired" })
+        .waitFor();
+      await page
+        .getByRole("button", { name: "Expiring credential Verified" })
+        .waitFor();
+      await page.clock.runFor(4_001);
+      await page
+        .getByRole("button", { name: "Expiring credential Expired" })
+        .waitFor();
       await page.evaluate(() => window.refreshSetting());
       await page
         .getByRole("status", { name: "Revision" })
@@ -102,10 +126,9 @@ test(
           .getByRole("button", { name: "Save credential", exact: true })
           .click();
         await page.evaluate(() => window.finishSave());
-        await page.waitForFunction(() =>
-          document.activeElement?.textContent?.includes("Review credential")
-        );
-        assert.equal(await summary.getAttribute("aria-expanded"), "false");
+        await summary
+          .and(page.locator('[aria-expanded="false"]:focus'))
+          .waitFor();
       }
       assert.deepEqual(errors, []);
       if (process.env.SETTINGS_LAYOUT_EVIDENCE) {
@@ -182,7 +205,10 @@ test(
             .getByRole("tab", { name: "Tokens", exact: true })
             .click();
           await workspace
-            .getByRole("button", { name: "Graph API Token Saved", exact: true })
+            .getByRole("button", {
+              name: "Graph API Token Unverified",
+              exact: true,
+            })
             .click();
           const token = workspace.getByLabel("Graph API Token", {
             exact: true,
@@ -293,7 +319,7 @@ test(
     );
 
     await t.test(
-      "mobile account menu supports keyboard navigation, theme, Enter submission and persistent errors",
+      "account menu aligns identity and adapts actions while keeping keyboard access",
       async () => {
         const policy = settingsReviewFixture();
         const { page, context, pageErrors } = await authenticatedPage(
@@ -303,10 +329,35 @@ test(
           "user"
         );
         try {
-          await page.setViewportSize({ width: 390, height: 844 });
           const trigger = page.getByRole("button", {
             name: /Account menu for/,
           });
+          for (const width of [1440, 1024, 768]) {
+            await page.setViewportSize({ width, height: 844 });
+            await trigger.press("ArrowDown");
+            const menu = page.getByRole("menu");
+            const signOut = menu.getByRole("menuitem", { name: "Sign out" });
+            await signOut.waitFor();
+            assert.equal(await menu.getByRole("menuitem").count(), 1);
+            assert.ok(
+              await signOut.evaluate((node) => node === document.activeElement)
+            );
+            const [nameBox, badgeBox] = await Promise.all([
+              menu.getByText("user-fixture", { exact: true }).boundingBox(),
+              menu.getByText("user", { exact: true }).boundingBox(),
+            ]);
+            assert.ok(badgeBox.x > nameBox.x);
+            assert.ok(
+              Math.abs(
+                nameBox.y +
+                  nameBox.height / 2 -
+                  badgeBox.y -
+                  badgeBox.height / 2
+              ) <= 1
+            );
+            await page.keyboard.press("Escape");
+          }
+          await page.setViewportSize({ width: 320, height: 844 });
           await trigger.focus();
           await page.keyboard.press("ArrowDown");
           const settings = page.getByRole("menuitem", {
@@ -490,7 +541,7 @@ test(
             .click();
           await workspace
             .getByRole("alert")
-            .filter({ hasText: "Could not load your token settings" })
+            .filter({ hasText: "Couldn’t load your token settings" })
             .waitFor();
           assert.equal(await workspace.locator("#graphToken").count(), 0);
           policy.failTokens = false;
@@ -498,7 +549,10 @@ test(
             .getByRole("button", { name: "Retry loading tokens" })
             .click();
           await workspace
-            .getByRole("button", { name: "Graph API Token Saved", exact: true })
+            .getByRole("button", {
+              name: "Graph API Token Unverified",
+              exact: true,
+            })
             .click();
           await workspace
             .getByLabel("Graph API Token", { exact: true })
@@ -509,7 +563,7 @@ test(
             .click();
           await workspace
             .getByRole("alert")
-            .filter({ hasText: "Could not load your model settings" })
+            .filter({ hasText: "Couldn’t load your model settings" })
             .waitFor();
           assert.equal(
             await workspace
@@ -562,7 +616,7 @@ test(
     await t.test(
       "all settings, auth and task pages fit both themes and compact, tablet and desktop widths",
       async () => {
-        for (const width of [320, 390, 768, 1440]) {
+        for (const width of [320, 390, 768, 1024, 1280, 1440]) {
           for (const theme of ["light", "dark"]) {
             const { page, context, pageErrors } = await authenticatedPage(
               browser,
@@ -591,11 +645,13 @@ test(
                   "Workspace sections",
                   [
                     "Models",
+                    "Usage",
                     "Tools",
                     "Skills",
                     "Tokens",
                     "Bots",
                     "Connections",
+                    "Attachments",
                   ],
                 ],
                 [
@@ -607,10 +663,12 @@ test(
                     "Models",
                     "Tools",
                     "Runtime",
+                    "Code analysis",
                     "Memories",
                     "Search",
                     "Sources",
                     "Newsletters",
+                    "RL Dataset",
                   ],
                 ],
               ]) {
@@ -622,6 +680,36 @@ test(
                   name: sectionLabel,
                   exact: true,
                 });
+                await navigation.waitFor();
+                await page.evaluate(() => document.fonts.ready);
+                assert.deepEqual(
+                  await navigation.getByRole("tab").allTextContents(),
+                  sections
+                );
+                if (panelId === "admin-panel" && width >= 768) {
+                  const rowSizes = await navigation
+                    .getByRole("tab")
+                    .evaluateAll((tabs) => {
+                      const rows = new Map();
+                      for (const tab of tabs) {
+                        const top = tab.getBoundingClientRect().top;
+                        rows.set(top, (rows.get(top) ?? 0) + 1);
+                      }
+                      return [...rows.values()];
+                    });
+                  assert.deepEqual(
+                    rowSizes,
+                    [5, 5],
+                    `${width}: admin tab rows`
+                  );
+                  assert.equal(
+                    await navigation
+                      .getByRole("tab")
+                      .first()
+                      .evaluate((tab) => getComputedStyle(tab).flexDirection),
+                    "column"
+                  );
+                }
                 for (const tab of await navigation.getByRole("tab").all()) {
                   const box = await tab.boundingBox();
                   assert.ok(
@@ -630,12 +718,48 @@ test(
                   );
                 }
                 for (const section of sections) {
-                  await navigation
-                    .getByRole("tab", { name: section, exact: true })
-                    .click();
+                  const tab = navigation.getByRole("tab", {
+                    name: section,
+                    exact: true,
+                  });
+                  await tab.click();
                   await panel
                     .getByRole("tabpanel", { name: section, exact: true })
                     .waitFor();
+                  assert.deepEqual(
+                    await clippedSettingsTabs(navigation),
+                    [],
+                    `${width} ${theme}: ${sectionLabel} labels fit with ${section} selected`
+                  );
+                  if (width === 320 && theme === "light") {
+                    if (section === "Usage") {
+                      await panel
+                        .getByRole("meter", {
+                          name: "Weekly token budget usage",
+                        })
+                        .waitFor();
+                      await panel
+                        .getByRole("button", { name: "Cost", exact: true })
+                        .click();
+                      await panel
+                        .getByRole("meter", {
+                          name: "Weekly cost budget usage",
+                        })
+                        .waitFor();
+                    }
+                    if (section === "Attachments") {
+                      const preference = panel.getByRole("switch", {
+                        name: "Include source images",
+                      });
+                      await preference.click();
+                      await page.waitForFunction(
+                        () =>
+                          document
+                            .querySelector("#source-image-attachments:enabled")
+                            ?.getAttribute("aria-checked") === "false"
+                      );
+                    }
+                  }
                   await capture(
                     page,
                     `${panelId}-${section.toLowerCase()}-${width}-${theme}`
@@ -655,6 +779,7 @@ test(
                   const active = navigation.getByRole("tab", {
                     selected: true,
                   });
+                  assert.deepEqual(await clippedSettingsTabs(navigation), []);
                   await active.focus();
                   await page.keyboard.press("ArrowDown");
                   assert.equal(
@@ -723,7 +848,7 @@ test(
           {
             mockApi: true,
             captures,
-            widths: [320, 390, 768, 1440],
+            widths: [320, 390, 768, 1024, 1280, 1440],
             themes: ["light", "dark"],
           },
           null,

@@ -550,9 +550,7 @@ test(
       const modelSelect = page.locator("#model-select");
       await modelSelect.click();
       await page.getByRole("option", { name: /GPT-6/ }).click();
-      await page
-        .getByRole("button", { name: "Save custom configuration" })
-        .click();
+      await page.getByRole("button", { name: "Save custom settings" }).click();
       await page.getByRole("button", { name: /^Model: GPT-6,/ }).waitFor();
       await releaseRead(page, pickerRead);
       assert.match(await trigger.getAttribute("aria-label"), /^Model: GPT-6,/);

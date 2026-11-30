@@ -156,9 +156,9 @@ export function LinkFlow({
 
 function LinkSteps({ meta }: { meta: ChannelMeta }) {
   const steps = [
-    "Get a one-time link code. It works once and expires in 5 minutes.",
+    "Get a link code. You can use it once within 5 minutes.",
     `Send it to the VSDA bot in ${meta.short}.`,
-    "Confirm your account here to finish linking.",
+    "Come back here and confirm your chat account.",
   ];
   return (
     <ol className="list-none space-y-2 pl-0">
@@ -209,7 +209,7 @@ function CodeTicket({
   }
 
   return (
-    <div className="border-border bg-muted/30 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 rounded-lg border p-3 motion-safe:duration-200">
+    <div className="border-border bg-muted/30 status-enter rounded-lg border p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xxs text-muted-foreground font-semibold tracking-wide uppercase">
           {expired ? "Code expired" : `Send this in ${meta.short}`}

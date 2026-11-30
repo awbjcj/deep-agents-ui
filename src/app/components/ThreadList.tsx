@@ -163,7 +163,7 @@ function SelectionControl({
       className={cn(
         "text-muted-foreground inline-flex min-w-0 items-center gap-2 rounded-md text-xs font-medium outline-none",
         "focus-visible:ring-primary/40 focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2",
-        "transition-[color,transform] duration-150 active:scale-[0.97]",
+        "pointer-press:duration-150 pointer-press:scale-[0.97] transition-[color,scale] duration-100 [transition-timing-function:var(--ease-out)]",
         showLabel && "hover:text-foreground px-1 py-1"
       )}
     >
@@ -550,7 +550,7 @@ export function ThreadList({
             size="sm"
             onClick={handleToggleManaging}
             aria-pressed={isManaging}
-            className="transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97]"
+            className="pointer-press:duration-150 pointer-press:scale-[0.97] transition-[color,background-color,border-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
           >
             <ListChecks className="size-4" />
             {isManaging ? "Done" : "Manage"}
@@ -579,7 +579,7 @@ export function ThreadList({
             size="sm"
             disabled={selectedThreads.length === 0}
             onClick={() => setIsBatchDeleteOpen(true)}
-            className="h-7 transition-[background-color,transform] duration-150 active:scale-[0.97]"
+            className="pointer-press:duration-150 pointer-press:scale-[0.97] h-7 transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
           >
             <Trash2 className="size-3.5" />
             Delete
@@ -729,21 +729,21 @@ export function ThreadList({
                               </span>
                             )}
                           </p>
-                          {/* Fixed-width slot: dot and buttons share the same position */}
-                          <div className="relative h-5 w-[42px] shrink-0 justify-self-end">
+                          {/* Fine pointers can reveal actions in the status slot. */}
+                          <div className="relative h-5 w-13 shrink-0 justify-self-end [@media(hover:hover)_and_(pointer:fine)]:w-[42px]">
                             <span
                               aria-hidden="true"
                               title={thread.status}
                               className={cn(
-                                "ring-background/40 absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 transition-opacity duration-150",
+                                "ring-background/40 absolute top-1/2 left-1 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 [@media(hover:hover)_and_(pointer:fine)]:left-1/2",
                                 getThreadColor(thread.status),
                                 !isManaging &&
                                   editingId !== thread.id &&
-                                  "group-focus-within:opacity-0 group-hover:opacity-0"
+                                  "pointer-fine:group-hover:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-0"
                               )}
                             />
                             {!isManaging && editingId !== thread.id && (
-                              <div className="absolute inset-0 flex items-center justify-end gap-0.5 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+                              <div className="absolute inset-0 flex items-center justify-end gap-0.5 group-focus-within:opacity-100 group-focus-within:transition-none motion-safe:duration-150 pointer-fine:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:transition-opacity">
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -810,9 +810,9 @@ export function ThreadList({
           className="sm:max-w-sm"
           showCloseButton={false}
         >
-          <DialogHeader>
+          <DialogHeader className="min-w-0 pr-0">
             <DialogTitle>Delete thread?</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="wrap-anywhere">
               <span className="text-foreground font-medium">
                 &ldquo;{deleteTarget?.title}&rdquo;
               </span>{" "}
@@ -888,7 +888,7 @@ export function ThreadList({
               variant="destructive"
               onClick={handleBatchDelete}
               disabled={isBatchDeleting || selectedThreads.length === 0}
-              className="transition-[background-color,transform] duration-150 active:scale-[0.97]"
+              className="pointer-press:duration-150 pointer-press:scale-[0.97] transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
             >
               {isBatchDeleting && <Loader2 className="size-4 animate-spin" />}
               Delete {selectedThreads.length}

@@ -44,7 +44,9 @@ import { Assistant } from "@langchain/langgraph-sdk";
 import { ClientProvider, useClient } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useNotifications } from "@/app/hooks/useNotifications";
+import { useAdminRequestSummary } from "@/app/hooks/useAdminRequestSummary";
 import { useTheme } from "@/providers/ThemeProvider";
+import { useConnectivity } from "@/providers/ConnectivityProvider";
 import {
   Bot,
   ChevronDown,
@@ -54,6 +56,8 @@ import {
   SquarePen,
   UserCog,
   CalendarClock,
+  GitBranch,
+  AlertTriangle,
 } from "lucide-react";
 import {
   Tooltip,
@@ -242,8 +246,39 @@ function HomePageInner({
       : null);
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const isAdmin = user?.role === "admin";
-  const { pendingTokenFocus, requestTokenFocus, refreshNotifications } =
-    useNotifications();
+  const {
+    pendingTokenFocus,
+    requestTokenFocus,
+    refreshNotifications,
+    pendingAccountRequestFocus,
+    requestAccountRequestsFocus,
+    connectivityFocusNonce,
+    requestConnectivityFocus,
+  } = useNotifications();
+  const lastConnectivityFocus = useRef(connectivityFocusNonce);
+  const {
+    personalCopilotAvailable,
+    personalCopilotConnected,
+    personalCopilotActive,
+    personalCopilotGithubLogin,
+    personalCopilotStatus,
+  } = useConnectivity();
+  const { data: adminRequestSummary } = useAdminRequestSummary();
+  const personalCopilotBadgeLabel =
+    personalCopilotStatus === "quota_exhausted"
+      ? "Copilot quota exhausted"
+      : personalCopilotStatus === "auth_error"
+        ? "Copilot authorization required"
+        : personalCopilotActive
+          ? `Personal Copilot${personalCopilotGithubLogin ? ` (@${personalCopilotGithubLogin})` : ""}`
+          : !personalCopilotAvailable
+            ? "Personal Copilot paused"
+            : "Reconnect Copilot";
+  const pendingRequests = adminRequestSummary?.pending_count ?? 0;
+  const consumeAccountRequestFocus = useCallback(() => {
+    setAccountDialogOpen(true);
+    requestAccountRequestsFocus(null);
+  }, [requestAccountRequestsFocus]);
 
   // `mutateThreads` is swapped in by ThreadList after it mounts. Reading it
   // through a ref keeps `handleHistoryRevalidate` referentially stable, so
@@ -353,6 +388,18 @@ function HomePageInner({
       setAdminOpen(false);
     }
   }, [pendingTokenFocus, adminOpen, allowAdminLeave, requestTokenFocus]);
+
+  useEffect(() => {
+    if (lastConnectivityFocus.current === connectivityFocusNonce) return;
+    lastConnectivityFocus.current = connectivityFocusNonce;
+    if (adminOpen && !allowAdminLeave()) return;
+    setExpandedPanel(null);
+    if (!workspaceOpen) {
+      setWorkspaceOpen(true);
+      setWorkspaceTab("connectivity");
+    }
+    setAdminOpen(false);
+  }, [connectivityFocusNonce, adminOpen, allowAdminLeave, workspaceOpen]);
 
   useEffect(() => {
     // Cancellation guard: `config.assistantId`/`client` can change (or the page
@@ -477,11 +524,16 @@ function HomePageInner({
           />
         </Suspense>
       )}
-      {accountDialogEverOpened && (
+      {(accountDialogEverOpened || pendingAccountRequestFocus) && (
         <Suspense fallback={null}>
           <ChangeProfileDialog
-            open={accountDialogOpen}
-            onOpenChange={setAccountDialogOpen}
+            open={accountDialogOpen || !!pendingAccountRequestFocus}
+            focusRequestId={pendingAccountRequestFocus ?? undefined}
+            onRequestFocusConsumed={consumeAccountRequestFocus}
+            onOpenChange={(open) => {
+              setAccountDialogOpen(open);
+              if (!open) requestAccountRequestsFocus(null);
+            }}
           />
         </Suspense>
       )}
@@ -562,6 +614,35 @@ function HomePageInner({
             ref={sidePanel.headerActionsRef}
             className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:ml-0 max-[430px]:justify-between max-sm:ml-auto max-sm:gap-1"
           >
+            {personalCopilotConnected && (
+              <HeaderButton
+                variant="ghost"
+                type="button"
+                aria-label={`Open Connections. ${personalCopilotBadgeLabel}`}
+                onClick={requestConnectivityFocus}
+                className={cn(
+                  "max-lg:size-touch max-lg:p-0",
+                  personalCopilotStatus === "active"
+                    ? "text-(--color-primary)"
+                    : "text-(--color-warning)"
+                )}
+              >
+                {personalCopilotStatus === "active" ? (
+                  <GitBranch
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <AlertTriangle
+                    className="h-4 w-4"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="hidden max-w-48 truncate text-xs font-semibold lg:inline">
+                  {personalCopilotBadgeLabel}
+                </span>
+              </HeaderButton>
+            )}
             <HeaderButton
               variant="ghost"
               aria-label="Scheduled tasks"
@@ -645,6 +726,11 @@ function HomePageInner({
                       }
                     }}
                     aria-label="Admin console"
+                    aria-description={
+                      pendingRequests > 0
+                        ? pendingRequests + " pending requests"
+                        : undefined
+                    }
                     aria-pressed={adminOpen}
                     className={
                       adminOpen
@@ -652,10 +738,24 @@ function HomePageInner({
                         : "text-muted-foreground hover:text-foreground"
                     }
                   >
-                    <Shield className="h-4 w-4" />
+                    <span
+                      className="relative"
+                      aria-hidden="true"
+                    >
+                      <Shield className="h-4 w-4" />
+                      {pendingRequests > 0 && (
+                        <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                          {pendingRequests > 99 ? "99+" : pendingRequests}
+                        </span>
+                      )}
+                    </span>
                   </HeaderButton>
                 </TooltipTrigger>
-                <TooltipContent>Admin console</TooltipContent>
+                <TooltipContent>
+                  Admin console
+                  {pendingRequests > 0 &&
+                    " · " + pendingRequests + " pending requests"}
+                </TooltipContent>
               </Tooltip>
             )}
             <Tooltip>
@@ -783,6 +883,7 @@ function HomePageInner({
                 >
                   <Suspense fallback={<PanelFallback label="Workspace" />}>
                     <WorkspacePanel
+                      threadId={threadId}
                       key={user?.user_id ?? "signed-out"}
                       initialTab={workspaceTab}
                       initialTokenFocus={pendingTokenFocus}

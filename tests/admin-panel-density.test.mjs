@@ -15,18 +15,20 @@ test("admin navigation shares the responsive settings shell", async () => {
   ]);
 
   assert.match(panel, /<SettingsPanel/);
-  assert.match(tabs, /gridTemplateColumns:/);
-  assert.match(tabs, /isTwoRow &&[\s\S]*"w-full min-w-0 /);
+  assert.match(tabs, /grid-cols-2/);
+  assert.match(tabs, /isGrid &&[\s\S]*"w-full min-w-0 /);
   assert.doesNotMatch(panel, /id: "registration"/);
   const destinations = [
     ["users", "People"],
     ["tiers", "Models"],
     ["tools", "Tools"],
     ["runmode", "Runtime"],
+    ["code-analysis", "Code analysis"],
     ["scopes", "Memories"],
     ["library", "Search"],
     ["scm", "Sources"],
     ["newsletters", "Newsletters"],
+    ["rl-dataset", "RL Dataset"],
   ];
   let previous = -1;
   for (const [id, label] of destinations) {
@@ -87,7 +89,7 @@ test("relocated detailed settings are independently mounted and collapsed", asyn
   assert.doesNotMatch(primitives, /<details[^>]*\sopen(?:=|\s|>)/);
   assert.match(primitives, /group-open:rotate-180/);
   assert.match(limits, /<DisclosureSection[\s\S]*title="Usage limits"/);
-  assert.match(runtime, /title="Execution resources"/);
+  assert.doesNotMatch(runtime, /CodeAnalysisSettings/);
   assert.match(connectivity, /title="Provider endpoints"/);
   assert.match(sourcePolicy, /title="Source images and attachments"/);
   assert.match(tiers, /<UsageLimitControls \/>/);
@@ -106,15 +108,15 @@ test("admin user quotas default to the token view", async () => {
   assert.doesNotMatch(users, /UsageLimitControls/);
 });
 
-test("workspace model usage defaults to the token view", async () => {
-  const models = await readFile(
-    new URL("../src/app/components/ModelSidebar.tsx", import.meta.url),
+test("workspace usage defaults to the token view", async () => {
+  const usage = await readFile(
+    new URL("../src/app/components/UsageSidebar.tsx", import.meta.url),
     "utf8"
   );
 
-  assert.match(models, /useState<UsageDimension>\("tokens"\)/);
-  assert.match(models, /value=\{usageView\}/);
-  assert.match(models, /splitUsageByEnforcement\(\s*usage,\s*usageView\s*\)/);
+  assert.match(usage, /useState<UsageDimension>\("tokens"\)/);
+  assert.match(usage, /value=\{usageView\}/);
+  assert.match(usage, /splitUsageByEnforcement\(\s*usage,\s*usageView\s*\)/);
 });
 
 test("workspace tabs preserve ids and use the compact requested order", async () => {
@@ -124,10 +126,13 @@ test("workspace tabs preserve ids and use the compact requested order", async ()
   );
   const destinations = [
     ["models", "Models"],
+    ["usage", "Usage"],
     ["tools", "Tools"],
     ["skills", "Skills"],
     ["tokens", "Tokens"],
+    ["bots", "Bots"],
     ["connectivity", "Connections"],
+    ["attachments", "Attachments"],
   ];
   let previous = -1;
   for (const [id, label] of destinations) {
@@ -168,7 +173,7 @@ test("panel tabs and tool checkboxes remain legible and visible", async () => {
   assert.match(tabs, /items-center justify-center/);
   assert.match(tabs, /@\[480px\]\/panel:text-sm/);
   assert.match(tabs, /"h-4 w-4 shrink-0"/);
-  assert.doesNotMatch(tabs, /isTwoRow && "hidden/);
+  assert.doesNotMatch(tabs, /isGrid && "hidden/);
   assert.match(permissions, /import \{ Checkbox \}/);
   assert.match(permissions, /text-primary/);
   assert.doesNotMatch(permissions, /CheckCircle2/);

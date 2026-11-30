@@ -16,6 +16,42 @@ export async function compileBrowserStyles({ omitFontFaces = false } = {}) {
   });
 }
 
+/** Report tabs whose text wraps, leaves its button, or is clipped by the panel. */
+export function clippedSettingsTabs(tablist) {
+  return tablist.evaluate((list) => {
+    const nav = list.parentElement.getBoundingClientRect();
+    const pills = [...list.querySelectorAll('[role="tab"]')];
+    return pills.flatMap((tab, index) => {
+      const bounds = tab.getBoundingClientRect();
+      const label = tab.querySelector('[data-slot="panel-tab-label"]');
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const lines = [...range.getClientRects()];
+      const icon = tab.querySelector("svg").getBoundingClientRect();
+      const overlaps = (a, b) =>
+        a.left < b.right &&
+        a.right > b.left &&
+        a.top < b.bottom &&
+        a.bottom > b.top;
+      const inside = (a, b) =>
+        a.left >= b.left - 1 &&
+        a.right <= b.right + 1 &&
+        a.top >= b.top - 1 &&
+        a.bottom <= b.bottom + 1;
+
+      return lines.length !== 1 ||
+        !inside(lines[0], bounds) ||
+        !inside(bounds, nav) ||
+        overlaps(lines[0], icon) ||
+        pills
+          .slice(index + 1)
+          .some((other) => overlaps(bounds, other.getBoundingClientRect()))
+        ? [label.textContent]
+        : [];
+    });
+  });
+}
+
 /**
  * Shared helpers for the opt-in browser suites.
  *

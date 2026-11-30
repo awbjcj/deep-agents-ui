@@ -24,6 +24,7 @@ import {
 } from "@/app/components/ModelInferenceControls";
 import { COMPOSER_TRIGGER, TRIGGER_TONE } from "../ComposerMenuOption";
 import { ModelList, OutputStepper, ThinkingRow } from "./ModelPickerSections";
+import { RequestActions } from "@/app/components/account-requests/RequestActions";
 
 const DEFAULT_EFFORTS = ["low", "medium", "high"];
 
@@ -138,11 +139,12 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
         </button>
       </PopoverTrigger>
       <PopoverContent
+        motion={false}
         aria-label="Model selection"
         side="top"
         align="start"
         collisionPadding={8}
-        className="w-88 max-w-[calc(100vw-1rem)] animate-none! rounded-xl p-0"
+        className="w-88 max-w-[calc(100vw-1rem)] rounded-xl p-0"
         onOpenAutoFocus={(event) => {
           if (!listRef.current) return;
           event.preventDefault();
@@ -274,7 +276,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               )}
               {!entry?.supports_task_budget && draft.task_budget != null && (
                 <div className="text-muted-foreground text-xs">
-                  Saved task budget is inactive on this connection.{" "}
+                  This connection can’t use your saved task budget.{" "}
                   <button
                     type="button"
                     className="underline"
@@ -290,6 +292,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
           </>
         )}
 
+        <div className="px-3 pb-2">
+          <RequestActions location="model" />
+        </div>
         <div className="border-border bg-muted/40 text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 rounded-b-xl border-t px-3 py-2 text-xs [@media(pointer:coarse)]:hidden">
           <span className="inline-flex items-center gap-1">
             <Kbd>↑↓</Kbd> model

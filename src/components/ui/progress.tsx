@@ -19,7 +19,7 @@ const Progress = React.forwardRef<
     value={value}
   >
     <ProgressPrimitive.Indicator
-      className="bg-primary h-full w-full flex-1 transition-transform duration-200 motion-reduce:transition-none"
+      className="bg-primary h-full w-full flex-1 motion-safe:transition-transform motion-safe:duration-200 motion-safe:[transition-timing-function:var(--ease-out)]"
       style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />
   </ProgressPrimitive.Root>
