@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { RequestDialogHeader } from "./RequestDialogHeader";
 import { RequestForm } from "./RequestForm";
 import { RequestHistory } from "./RequestHistory";
+import { RequestTypePicker } from "./RequestTypePicker";
 
 const actions: Record<
   AccountRequestType,
@@ -92,6 +93,15 @@ const usageTypes = [
 ] as const;
 const actionClassName =
   "h-auto min-h-touch w-full min-w-0 justify-start gap-2 px-2.5 py-2 text-left leading-snug whitespace-normal";
+
+function canOpenRequest(option: AccountRequestOption) {
+  return (
+    option.available ||
+    !!option.pending_request_id ||
+    (option.pending_cap != null &&
+      (option.pending_count ?? 0) >= option.pending_cap)
+  );
+}
 
 interface RequestActionsProps {
   location: "usage" | "account" | "model" | "tool";
@@ -167,62 +177,40 @@ export function RequestActions({
     }
   }
 
-  function actionButton(option: AccountRequestOption, fromHub = false) {
+  function actionButton(option: AccountRequestOption) {
     const action = actions[option.type];
     const pending = option.pending_request_id;
-    const capReached =
-      option.pending_cap != null &&
-      (option.pending_count ?? 0) >= option.pending_cap;
-    const canOpen = option.available || pending || capReached;
     return (
       <Button
         key={option.type}
         size="sm"
-        variant={fromHub ? "ghost" : isTool ? "link" : "outline"}
+        variant={isTool ? "link" : "outline"}
         type="button"
         aria-label={
-          toolLabel && !fromHub
+          toolLabel
             ? developerTool
               ? "Request developer access for " + toolLabel
               : "Request access to " + toolLabel
             : undefined
         }
-        disabled={!canOpen}
+        disabled={!canOpenRequest(option)}
         className={
           isTool
             ? "min-h-touch h-auto justify-start justify-self-start px-0 text-left"
             : actionClassName
         }
         onClick={(event) => {
-          if (!fromHub) trigger.current = event.currentTarget;
+          trigger.current = event.currentTarget;
           openRequest(option);
         }}
       >
         <span className="min-w-0 flex-1 wrap-anywhere">
-          <span className="block">
-            {pending
-              ? (action.pending ??
-                "View pending " + requestLabels[option.type].toLowerCase())
-              : location === "tool" && !developerTool
-                ? "Request access"
-                : action.title}
-          </span>
-          {fromHub && !canOpen && option.disabled_reason && (
-            <span className="text-muted-foreground block text-xs font-normal">
-              {option.disabled_reason}
-            </span>
-          )}
-          {fromHub &&
-            option.pending_count != null &&
-            option.pending_count > 0 && (
-              <span className="text-muted-foreground block text-xs font-normal">
-                {option.pending_count}
-                {option.pending_cap != null
-                  ? " of " + option.pending_cap
-                  : ""}{" "}
-                pending
-              </span>
-            )}
+          {pending
+            ? (action.pending ??
+              "View pending " + requestLabels[option.type].toLowerCase())
+            : location === "tool" && !developerTool
+              ? "Request access"
+              : action.title}
         </span>
         {!isTool && (
           <ChevronRight
@@ -344,7 +332,11 @@ export function RequestActions({
         }}
       >
         <DialogContent
-          className="grid-cols-[minmax(0,1fr)]"
+          className={cn(
+            "grid-cols-[minmax(0,1fr)]",
+            panel === "hub" &&
+              "@container p-4 sm:max-w-[min(44rem,calc(100%-2rem))] sm:p-6"
+          )}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             dialogHeading.current?.focus();
@@ -367,12 +359,12 @@ export function RequestActions({
             description={
               details?.description ??
               (panel === "hub"
-                ? "Choose what you would like an administrator to review."
+                ? "Reviewed by an admin."
                 : "Track your requests and withdraw ones awaiting review.")
             }
           />
           {panel === "hub" && (
-            <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
+            <>
               {!data && !error && (
                 <p
                   role="status"
@@ -396,30 +388,14 @@ export function RequestActions({
                   </Button>
                 </p>
               )}
-              {data &&
-                Object.entries(requestGroups).map(([group, groupTypes]) => {
-                  const groupOptions = groupTypes.flatMap(
-                    (type) => data.find((option) => option.type === type) ?? []
-                  );
-                  if (!groupOptions.length) return null;
-                  return (
-                    <section
-                      key={group}
-                      aria-label={group}
-                      className="border-border/70 bg-muted/30 min-w-0 rounded-lg border p-1.5"
-                    >
-                      <h3 className="text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs font-semibold">
-                        {group}
-                      </h3>
-                      <div className="grid">
-                        {groupOptions.map((option) =>
-                          actionButton(option, true)
-                        )}
-                      </div>
-                    </section>
-                  );
-                })}
-            </div>
+              {data && (
+                <RequestTypePicker
+                  options={data}
+                  canOpen={canOpenRequest}
+                  onChoose={openRequest}
+                />
+              )}
+            </>
           )}
           {panel === "history" && (
             <>

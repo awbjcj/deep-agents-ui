@@ -465,19 +465,31 @@ test(
       await user.keyboard.press("Enter");
       const hub = user.getByRole("dialog", { name: "New request" });
       for (const name of [
-        "Request account deletion",
-        "Request a usage reset",
-        "Request a higher token limit",
-        "Report incorrect usage",
-        "Report a missing data source",
+        "Account deletion",
+        "Weekly usage reset",
+        "Token limit increase",
+        "Incorrect usage report",
+        "Missing data source report",
       ]) {
         await hub.getByRole("button", { name }).waitFor();
       }
+      const narrowLabels = await hub.getByRole("listitem").evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const label = row.querySelector("button span span span");
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          return range.getClientRects().length === 1 ? [] : [label.textContent];
+        })
+      );
+      assert.deepEqual(narrowLabels, [], "request names fit at 320px");
+      assert.ok(
+        await hub.evaluate((dialog) => dialog.scrollWidth <= dialog.clientWidth)
+      );
       assert.ok(
         !hits.some(({ path }) => path.endsWith("/account-request-targets"))
       );
       const action = hub.getByRole("button", {
-        name: "Request developer access",
+        name: "Developer access",
       });
       await action.focus();
       await user.keyboard.press("Enter");
@@ -623,6 +635,10 @@ test(
       const mobile = await open("user", 375, true);
       await mobile.getByRole("tab", { name: "Requests" }).click();
       await mobile.getByRole("button", { name: "New request" }).click();
+      const scopeChoice = mobile.getByRole("button", {
+        name: "Knowledge scope access",
+      });
+      await scopeChoice.waitFor();
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
         await mobile.screenshot({
           animations: "disabled",
@@ -631,9 +647,7 @@ test(
             "/request-hub-narrow.png",
         });
       }
-      await mobile
-        .getByRole("button", { name: "Request knowledge scope access" })
-        .click();
+      await scopeChoice.click();
       await mobile.getByRole("combobox", { name: "Knowledge scope" }).click();
       await mobile.getByRole("option", { name: /Integration Team/ }).click();
       await mobile.getByRole("combobox", { name: "Requested access" }).click();
@@ -655,7 +669,7 @@ test(
       await mobile.keyboard.press("Escape");
       await mobile.getByRole("button", { name: "New request" }).click();
       await mobile
-        .getByRole("button", { name: "Request a higher cost limit" })
+        .getByRole("button", { name: "Model cost limit increase" })
         .click();
       await mobile
         .getByLabel("Requested weekly model cost limit (USD)")
@@ -669,7 +683,7 @@ test(
       await mobile.keyboard.press("Escape");
       await mobile.getByRole("button", { name: "New request" }).click();
       await mobile
-        .getByRole("button", { name: "Report a missing data source" })
+        .getByRole("button", { name: "Missing data source report" })
         .click();
       await mobile.getByRole("combobox", { name: "Source system" }).click();
       await mobile.getByRole("option", { name: "Jira" }).click();
@@ -815,9 +829,25 @@ test(
       assert.ok(!hits.some(({ path }) => path.endsWith("/snooze")));
       await notices.keyboard.press("Escape");
       await notices.getByRole("button", { name: "New request" }).click();
-      await notices
-        .getByRole("button", { name: "Report a missing data source" })
+      const desktopHub = notices.getByRole("dialog", { name: "New request" });
+      await desktopHub
+        .getByRole("button", { name: "Missing data source report" })
         .waitFor();
+      const columns = await desktopHub
+        .getByRole("region")
+        .evaluateAll((groups) => {
+          const [quotas, access] = groups.map((group) =>
+            group.getBoundingClientRect()
+          );
+          return {
+            gap: access.left - quotas.right,
+            offset: access.top - quotas.top,
+          };
+        });
+      assert.ok(
+        columns.gap > 0 && Math.abs(columns.offset) < 1,
+        JSON.stringify(columns)
+      );
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
         await notices.screenshot({
           animations: "disabled",
