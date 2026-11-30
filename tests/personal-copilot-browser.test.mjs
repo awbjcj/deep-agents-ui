@@ -360,7 +360,37 @@ test(
         name: "Allow personal Copilot credit",
       });
       await enable.waitFor();
-      await enable.click();
+      const credential = page.getByLabel("Copilot gateway admin credential", {
+        exact: true,
+      });
+      const reset = page.getByRole("button", {
+        name: "Reset Copilot gateway admin credential",
+      });
+      const save = page.getByRole("button", { name: "Save credential" });
+      for (const width of [320, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const toggle = await enable.boundingBox();
+        const icon = await enable.locator("..").locator("svg").boundingBox();
+        assert.ok(
+          Math.abs(toggle.y + toggle.height / 2 - icon.y - icon.height / 2) <=
+            1,
+          `Copilot icon and switch share a centerline at ${width}px`
+        );
+        const input = await credential.boundingBox();
+        const resetButton = await reset.boundingBox();
+        const saveButton = await save.boundingBox();
+        assert.equal(resetButton.y, input.y);
+        if (width === 320) assert.ok(saveButton.y >= input.y + input.height);
+        else assert.equal(saveButton.y, input.y);
+      }
+      await enable.focus();
+      await page.keyboard.press("Space");
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#personal-copilot-enabled:enabled")
+            ?.getAttribute("aria-checked") === "true"
+      );
       assert.equal(adminEnabled, true);
       if (evidence) {
         await page.setViewportSize({ width: 1024, height: 900 });

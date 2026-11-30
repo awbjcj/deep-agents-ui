@@ -614,7 +614,7 @@ test(
     await t.test(
       "all settings, auth and task pages fit both themes and compact, tablet and desktop widths",
       async () => {
-        for (const width of [320, 390, 768, 1440]) {
+        for (const width of [320, 390, 768, 1024, 1280, 1440]) {
           for (const theme of ["light", "dark"]) {
             const { page, context, pageErrors } = await authenticatedPage(
               browser,
@@ -684,6 +684,30 @@ test(
                   await navigation.getByRole("tab").allTextContents(),
                   sections
                 );
+                if (panelId === "admin-panel" && width >= 768) {
+                  const rowSizes = await navigation
+                    .getByRole("tab")
+                    .evaluateAll((tabs) => {
+                      const rows = new Map();
+                      for (const tab of tabs) {
+                        const top = tab.getBoundingClientRect().top;
+                        rows.set(top, (rows.get(top) ?? 0) + 1);
+                      }
+                      return [...rows.values()];
+                    });
+                  assert.deepEqual(
+                    rowSizes,
+                    [5, 5],
+                    `${width}: admin tab rows`
+                  );
+                  assert.equal(
+                    await navigation
+                      .getByRole("tab")
+                      .first()
+                      .evaluate((tab) => getComputedStyle(tab).flexDirection),
+                    "column"
+                  );
+                }
                 for (const tab of await navigation.getByRole("tab").all()) {
                   const box = await tab.boundingBox();
                   assert.ok(
@@ -822,7 +846,7 @@ test(
           {
             mockApi: true,
             captures,
-            widths: [320, 390, 768, 1440],
+            widths: [320, 390, 768, 1024, 1280, 1440],
             themes: ["light", "dark"],
           },
           null,

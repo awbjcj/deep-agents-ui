@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ConnectivityTokenInfo } from "@/lib/auth";
+import { cn } from "@/lib/utils";
 
 /** A write-only credential with explicit replace, reset, and pending states. */
 export function ConnectivityTokenField({
@@ -15,12 +17,14 @@ export function ConnectivityTokenField({
   draft,
   disabled,
   onChange,
+  action,
 }: {
   settingKey: string;
   label: string;
   info?: ConnectivityTokenInfo;
   draft?: string;
   disabled: boolean;
+  action?: ReactNode;
   onChange: (value: string | undefined) => void;
 }) {
   const id = `runtime-${settingKey}`;
@@ -37,7 +41,7 @@ export function ConnectivityTokenField({
 
   return (
     <div
-      className="min-w-0 space-y-1.5"
+      className={cn("min-w-0 space-y-1.5", action && "@container/credential")}
       data-connectivity-token={settingKey}
     >
       <SavedSetting
@@ -56,7 +60,13 @@ export function ConnectivityTokenField({
           Token{" "}
           <span className="text-muted-foreground font-normal">(optional)</span>
         </Label>
-        <div className="flex items-center gap-2">
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            action &&
+              "grid grid-cols-[minmax(0,1fr)_auto] @sm/credential:grid-cols-[minmax(0,1fr)_auto_auto]"
+          )}
+        >
           <Input
             id={id}
             aria-label={label}
@@ -80,6 +90,11 @@ export function ConnectivityTokenField({
           >
             {resetting ? "Undo" : "Reset"}
           </Button>
+          {action && (
+            <div className="col-span-2 @sm/credential:col-span-1 [&>button]:w-full">
+              {action}
+            </div>
+          )}
         </div>
         <p
           id={`${id}-status`}

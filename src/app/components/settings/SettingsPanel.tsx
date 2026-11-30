@@ -38,7 +38,11 @@ export function SettingsPanel<Id extends string>({
     if (!node) return;
     const updateLayout = ({ width, height }: DOMRectReadOnly) => {
       // A single-column rail needs room for every destination.
-      if (width >= 720 && height >= 80 + tabs.length * 48) {
+      if (
+        (idPrefix === "workspace" || expanded) &&
+        width >= 720 &&
+        height >= 80 + tabs.length * 48
+      ) {
         setLayout("rail");
       } else {
         setLayout(width >= 480 && height <= 440 ? "side-grid" : "grid");
@@ -50,7 +54,7 @@ export function SettingsPanel<Id extends string>({
     updateLayout(node.getBoundingClientRect());
     observer.observe(node);
     return () => observer.disconnect();
-  }, [tabs.length]);
+  }, [expanded, idPrefix, tabs.length]);
   const section = tabs.find((tab) => tab.id === active);
 
   return (

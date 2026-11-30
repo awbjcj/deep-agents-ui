@@ -141,7 +141,7 @@ export function PanelTabs<Id extends string>({
           : "border-border bg-muted/35 grid auto-cols-fr grid-flow-col rounded-md border p-1",
         isGrid &&
           tabs.length === 10 &&
-          "@[36rem]/panel:grid-cols-5 @[29rem]/panel:@max-[36rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",
+          "@[31rem]/panel:grid-cols-5 @[29rem]/panel:@max-[31rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",
         className
       )}
     >

@@ -202,7 +202,7 @@ export function PersonalCopilotAdminSection() {
         </div>
       ) : (
         <div className="settings-surface overflow-hidden">
-          <div className="flex items-start gap-3 p-4">
+          <div className="flex items-center gap-3 p-4">
             <span className="bg-primary/10 text-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
               <GitBranch
                 className="h-4 w-4"
@@ -234,7 +234,7 @@ export function PersonalCopilotAdminSection() {
             />
           </div>
 
-          <div className="border-border/60 grid gap-4 border-t p-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="border-border/60 border-t p-4">
             <ConnectivityTokenField
               settingKey="copilot_api_admin_key"
               label="Copilot gateway admin credential"
@@ -242,26 +242,28 @@ export function PersonalCopilotAdminSection() {
               draft={adminKeyDraft}
               disabled={saving}
               onChange={setAdminKeyDraft}
+              action={
+                <Button
+                  type="button"
+                  onClick={() => void saveAdminKey()}
+                  disabled={saving || adminKeyDraft === undefined}
+                  className="min-h-10"
+                >
+                  {saving ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <KeyRound
+                      className="h-4 w-4"
+                      aria-hidden="true"
+                    />
+                  )}
+                  Save credential
+                </Button>
+              }
             />
-            <Button
-              type="button"
-              onClick={() => void saveAdminKey()}
-              disabled={saving || adminKeyDraft === undefined}
-              className="min-h-10 self-end"
-            >
-              {saving ? (
-                <Loader2
-                  className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-              ) : (
-                <KeyRound
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                />
-              )}
-              Save credential
-            </Button>
           </div>
 
           <div className="border-border/60 bg-muted/20 flex flex-wrap gap-x-4 gap-y-2 border-t px-4 py-3 text-xs">

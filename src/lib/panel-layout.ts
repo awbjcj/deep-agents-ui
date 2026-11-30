@@ -2,7 +2,7 @@
 export const PANEL_WIDTHS = {
   threads: { min: 256, preferred: 288, max: 360 },
   chat: { min: 480 },
-  settings: { min: 432, max: 768 },
+  settings: { min: 432, adminPreferred: 640, max: 768 },
 } as const;
 
 const clamp = (value: number, min: number, max: number) =>
@@ -13,13 +13,14 @@ export function getPanelLayout({
   width,
   alignedWidth,
   threadsOpen,
-  settingsOpen,
+  openPanel,
 }: {
   width: number;
   alignedWidth: number;
   threadsOpen: boolean;
-  settingsOpen: boolean;
+  openPanel: "workspace" | "admin" | null;
 }) {
+  const settingsOpen = openPanel !== null;
   // Keep constraints valid during the transition to the compact overlay layout.
   const availableWidth =
     Math.max(1280, width) - Number(threadsOpen) - Number(settingsOpen);
@@ -37,7 +38,9 @@ export function getPanelLayout({
       (threadsOpen ? PANEL_WIDTHS.threads.min : 0)
   );
   const settingsDefault = clamp(
-    alignedWidth,
+    openPanel === "admin"
+      ? Math.max(alignedWidth, PANEL_WIDTHS.settings.adminPreferred)
+      : alignedWidth,
     PANEL_WIDTHS.settings.min,
     Math.min(
       settingsMax,
