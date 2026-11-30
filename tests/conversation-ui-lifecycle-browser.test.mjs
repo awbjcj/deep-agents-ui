@@ -179,12 +179,14 @@ test(
         window.updateChat({
           isLoading: true,
           serverQueuedCount: 1,
-          interrupts: [{
-            id: "human-review",
-            value: {
-              action_requests: [{ name: "send_email", args: {} }],
+          interrupts: [
+            {
+              id: "human-review",
+              value: {
+                action_requests: [{ name: "send_email", args: {} }],
+              },
             },
-          }],
+          ],
         })
       );
       const approve = page.getByRole("button", {

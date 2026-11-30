@@ -279,7 +279,9 @@ test(
         ]);
         await graph.press("Enter");
         await page
-          .getByText("Saving updates only the tokens you changed.", { exact: true })
+          .getByText("Saving updates only the tokens you changed.", {
+            exact: true,
+          })
           .waitFor();
         await page.waitForFunction(
           () => document.activeElement?.id === "graphToken-edit"
@@ -301,7 +303,9 @@ test(
         }
         await input("confluence").press("Enter");
         await page
-          .getByText("Saving updates only the tokens you changed.", { exact: true })
+          .getByText("Saving updates only the tokens you changed.", {
+            exact: true,
+          })
           .waitFor();
         await page.waitForFunction(
           () => document.activeElement?.id === "confluenceToken-edit"

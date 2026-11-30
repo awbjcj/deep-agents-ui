@@ -259,7 +259,10 @@ test(
           await page.evaluate(() => window.patchChat({ isLoading: false }));
           await page.locator(".agent-activity").waitFor({ state: "hidden" });
           await page.evaluate(() =>
-            window.patchChat({ isLoading: true, interrupts: [{ id: "approval" }] })
+            window.patchChat({
+              isLoading: true,
+              interrupts: [{ id: "approval" }],
+            })
           );
           assert.equal(await page.locator(".agent-activity").count(), 0);
 

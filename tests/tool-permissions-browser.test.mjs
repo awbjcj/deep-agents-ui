@@ -569,9 +569,7 @@ test(
         0
       );
       await page.getByRole("button", { name: "Save changes" }).click();
-      await page
-        .getByText("Tool choices saved.")
-        .waitFor();
+      await page.getByText("Tool choices saved.").waitFor();
       await emailDetails.getByText("Active", { exact: true }).waitFor();
       assert.equal(
         await emailDetails.getByText("Pending save", { exact: true }).count(),
@@ -658,9 +656,7 @@ test(
 
       await page.getByRole("checkbox", { name: "Edit Jira ticket" }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
-      await page
-        .getByText("Tool choices saved.")
-        .waitFor();
+      await page.getByText("Tool choices saved.").waitFor();
       assert.deepEqual(policy.userPutBodies.at(-1).body.selected_tool_ids, [
         "edit_jira_ticket",
         "send_email",
@@ -706,9 +702,7 @@ test(
       await library.click();
       await page.getByRole("checkbox", { name: "Send draft email" }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
-      await page
-        .getByText("Tool choices saved.")
-        .waitFor();
+      await page.getByText("Tool choices saved.").waitFor();
 
       await page.getByRole("button", { name: "Close workspace panel" }).click();
       await openAdminTools(page);
@@ -840,9 +834,7 @@ test(
         true
       );
       await page.getByRole("button", { name: "Save changes" }).click();
-      await page
-        .getByText("Tool choices saved.")
-        .waitFor();
+      await page.getByText("Tool choices saved.").waitFor();
       assert.deepEqual(
         policy.userPutBodies.slice(-2).map(({ account }) => account),
         ["admin-account", "switched-admin-account"]

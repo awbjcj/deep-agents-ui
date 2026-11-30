@@ -269,7 +269,9 @@ test(
       await dialog.getByRole("alert").waitFor();
       await checkAccessibility();
       assert.equal(
-        await dialog.getByLabel("What should the agent do?", { exact: true }).inputValue(),
+        await dialog
+          .getByLabel("What should the agent do?", { exact: true })
+          .inputValue(),
         "Summarize project risks and next actions."
       );
       failSave = false;
@@ -292,7 +294,9 @@ test(
         .waitFor();
       await article.getByRole("button", { name: "Edit", exact: true }).click();
       assert.equal(await dialog.getByLabel("Frequency").inputValue(), "weekly");
-      await dialog.getByLabel("What should the agent do?", { exact: true }).fill("Updated prompt");
+      await dialog
+        .getByLabel("What should the agent do?", { exact: true })
+        .fill("Updated prompt");
       await page.keyboard.press("Escape");
       await dialog.getByText("Discard your unsaved changes?").waitFor();
       await checkAccessibility();

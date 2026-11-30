@@ -2,7 +2,10 @@
 
 import { useId } from "react";
 import type { Message } from "@langchain/langgraph-sdk";
-import { generatedResponseFiles, responsesDetails } from "@/lib/responses-details";
+import {
+  generatedResponseFiles,
+  responsesDetails,
+} from "@/lib/responses-details";
 import { fileBlob, fileMetadata, saveBlob } from "@/lib/file-downloads";
 import { fileContentToText } from "@/lib/uploads";
 import { toast } from "sonner";

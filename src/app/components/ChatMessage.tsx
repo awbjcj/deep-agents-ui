@@ -8,7 +8,10 @@ import { ReasoningSummary } from "./ReasoningSummary";
 import { ResponseDetails } from "@/app/components/ResponseDetails";
 import { ResponseRatingBar } from "@/app/components/ResponseRatingBar";
 import type { ThreadRatings } from "@/app/hooks/useThreadRatings";
-import { generatedResponseFiles, responsesDetails } from "@/lib/responses-details";
+import {
+  generatedResponseFiles,
+  responsesDetails,
+} from "@/lib/responses-details";
 import { MarkdownContent } from "@/app/components/MarkdownContent";
 import { ContextSummaryCard } from "@/app/components/ContextSummaryCard";
 import { SkillReferenceText } from "./skills/SkillReferenceText";
@@ -46,7 +49,11 @@ import {
   type SourceImageRecord,
 } from "@/lib/source-images";
 
-const ACTIVE_RESPONSE_STATUSES = new Set(["in_progress", "streaming", "pending"]);
+const ACTIVE_RESPONSE_STATUSES = new Set([
+  "in_progress",
+  "streaming",
+  "pending",
+]);
 
 interface ChatMessageProps {
   onUseEvidence?: (text: string) => void;
@@ -119,7 +126,9 @@ export const ChatMessage = React.memo<ChatMessageProps>(
       message.type === "ai" &&
       !isStreaming &&
       !summary &&
-      !ACTIVE_RESPONSE_STATUSES.has(typeof responseStatus === "string" ? responseStatus : "") &&
+      !ACTIVE_RESPONSE_STATUSES.has(
+        typeof responseStatus === "string" ? responseStatus : ""
+      ) &&
       (hasContent ||
         generatedResponseFiles(message).length > 0 ||
         responsesDetails(message).refusals.some((refusal) => refusal.trim()))

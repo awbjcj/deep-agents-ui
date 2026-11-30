@@ -9,13 +9,13 @@ Chat apps use **VSDA Deep Agent**. To use **VSDA Task Agent** or **VSDA Code
 Analyzer Agent**, choose it in the web chat. Both need a developer or admin
 account. An admin must also grant access to the Task Agent.
 
-| Area            | Behavior                                                                                                                                                                                                            |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connected app   | Status badge, **Enable** switch (server-confirmed, never optimistic), autopilot, review-waiting, and needs-attention notices, **Open conversation**, **Unlink** with confirmation, and connection details.          |
+| Area            | Behavior                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connected app   | Status badge, **Enable** switch (server-confirmed, never optimistic), autopilot, review-waiting, and needs-attention notices, **Open conversation**, **Unlink** with confirmation, and connection details.        |
 | App picker      | A native radio group (arrow keys move between apps). Each app shows _Active_, _Paused_, _Linked before_, _Ready to link_, _Confirm link_, _Not set up_, or _Link again_ with an icon and text, never color alone. |
-| App detail      | How reviews look in that app, then the one next step: link, turn on, or ask an administrator. Administrators also see which server settings are missing (names only).                                               |
-| Link flow       | Steps, a one-time code with copy and a five-minute countdown, **Open in Teams/Slack/Telegram**, and automatic detection. If another app is on, **Turn off … and continue** pauses it first.                         |
-| Teams self-chat | **Prefer your Teams self-chat?** keeps the Graph-token self-chat available as an alternative, including reconnection.                                                                                               |
+| App detail      | How reviews look in that app, then the one next step: link, turn on, or ask an administrator. Administrators also see which server settings are missing (names only).                                             |
+| Link flow       | Steps, a one-time code with copy and a five-minute countdown, **Open in Teams/Slack/Telegram**, and automatic detection. If another app is on, **Turn off … and continue** pauses it first.                       |
+| Teams self-chat | **Prefer your Teams self-chat?** keeps the Graph-token self-chat available as an alternative, including reconnection.                                                                                             |
 
 ## Linking
 

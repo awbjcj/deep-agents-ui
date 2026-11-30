@@ -460,7 +460,9 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                               stream={messageUi?.length ? stream : undefined}
                               graphId={assistant?.graph_id}
                               threadRatings={threadRatings}
-                              ratingToolContext={ratingToolsByMessage.get(data.stableKey)}
+                              ratingToolContext={ratingToolsByMessage.get(
+                                data.stableKey
+                              )}
                               files={files}
                               sourceImageAttachments={sourceImageAttachments}
                               rubricCheckNumber={checkNumbers.get(

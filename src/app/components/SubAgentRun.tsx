@@ -81,9 +81,13 @@ export const SubAgentRun = memo(function SubAgentRun({
   const currentTools =
     recentCalls &&
     [...new Set(recentCalls.map((call) => call.name))].join(", ");
-  const canRate = subAgent.status === "completed" || subAgent.status === "error";
+  const canRate =
+    subAgent.status === "completed" || subAgent.status === "error";
   const ratingTools = useMemo(
-    () => canRate ? rows.flatMap((row) => row.toolCalls.map((call) => call.name)) : undefined,
+    () =>
+      canRate
+        ? rows.flatMap((row) => row.toolCalls.map((call) => call.name))
+        : undefined,
     [canRate, rows]
   );
   const ratingFooter = canRate && threadRatings && (

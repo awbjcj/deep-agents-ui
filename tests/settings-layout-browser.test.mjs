@@ -126,7 +126,9 @@ test(
           .getByRole("button", { name: "Save credential", exact: true })
           .click();
         await page.evaluate(() => window.finishSave());
-        await summary.and(page.locator('[aria-expanded="false"]:focus')).waitFor();
+        await summary
+          .and(page.locator('[aria-expanded="false"]:focus'))
+          .waitFor();
       }
       assert.deepEqual(errors, []);
       if (process.env.SETTINGS_LAYOUT_EVIDENCE) {
