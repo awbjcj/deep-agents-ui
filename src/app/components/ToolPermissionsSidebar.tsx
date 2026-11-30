@@ -373,6 +373,7 @@ export function ToolPermissionsSidebar() {
                 grantedToolExpiries={snapshot.granted_tool_expiries}
                 requestableToolIds={snapshot.requestable_tool_ids}
                 developerAccessToolIds={snapshot.developer_access_tool_ids}
+                savedSelectedIds={snapshot.selected_tool_ids}
                 idPrefix={`personal-tools-${accountKey}`}
                 saving={saving}
                 onToggle={toggleTool}

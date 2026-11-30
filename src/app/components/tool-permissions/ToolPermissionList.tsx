@@ -26,7 +26,7 @@ interface ToolPermissionListProps {
   developerAccessToolIds?: readonly string[];
   savedSelectedIds?: readonly string[];
   selectedStatusLabel?: string | null;
-  compactGroups?: boolean;
+  selectionLabel?: "selected" | "allowed";
   idPrefix: string;
   saving: boolean;
   onToggle?: (toolId: string) => void;
@@ -43,7 +43,7 @@ export function ToolPermissionList({
   developerAccessToolIds = [],
   savedSelectedIds = selectedIds,
   selectedStatusLabel = "Active",
-  compactGroups = false,
+  selectionLabel = "selected",
   idPrefix,
   saving,
   onToggle,
@@ -57,13 +57,7 @@ export function ToolPermissionList({
   }
 
   return (
-    <div
-      className={
-        compactGroups
-          ? "grid grid-cols-1 items-start gap-2 @5xl/panel:grid-cols-2"
-          : "space-y-5"
-      }
-    >
+    <div className="grid grid-cols-1 items-start gap-2 @5xl/panel:grid-cols-2">
       {[...groups].map(([group, tools]) => {
         const groupId = `${idPrefix}-group-${toDomId(group)}`;
         const selectedCount = tools.filter((tool) =>
@@ -206,64 +200,46 @@ export function ToolPermissionList({
           </div>
         );
 
-        if (compactGroups) {
-          return (
-            <details
-              key={group}
-              className="settings-surface group overflow-hidden"
-            >
-              <summary className="hover:bg-muted/35 focus-visible:ring-primary/40 flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
-                <span
-                  id={groupId}
-                  className="text-foreground min-w-0 flex-1 text-xs font-semibold"
-                >
-                  {group}
-                </span>
-                {onToggle && (
-                  <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                    {selectedCount} of {tools.length} allowed
-                  </span>
-                )}
-                {groupChanged ? (
-                  <span className="text-foreground rounded-full border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 px-1.5 py-0.5 text-xs font-semibold">
-                    Draft changed
-                  </span>
-                ) : null}
-                <ChevronDown
-                  className="text-muted-foreground disclosure-motion h-3.5 w-3.5 shrink-0 group-open:rotate-180"
-                  aria-hidden="true"
-                />
-              </summary>
-              <div
-                aria-labelledby={groupId}
-                className="border-border/70 border-t p-2"
-              >
-                {rows}
-              </div>
-            </details>
-          );
-        }
-
         return (
-          <section
+          <details
             key={group}
-            aria-labelledby={groupId}
-            className="space-y-2"
+            className="settings-surface group overflow-hidden"
           >
-            <h4
-              id={groupId}
-              className="text-muted-foreground text-xs font-bold tracking-[0.18em] uppercase"
+            <summary className="hover:bg-muted/35 focus-visible:ring-primary/40 flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
+              <span
+                id={groupId}
+                className="text-foreground min-w-0 flex-1 text-xs font-semibold wrap-anywhere"
+              >
+                {group}
+              </span>
+              {onToggle && (
+                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                  {selectedCount} of {tools.length} {selectionLabel}
+                </span>
+              )}
+              {groupChanged && (
+                <span className="text-foreground rounded-full border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 px-1.5 py-0.5 text-xs font-semibold">
+                  Draft changed
+                </span>
+              )}
+              <ChevronDown
+                className="text-muted-foreground disclosure-motion h-3.5 w-3.5 shrink-0 group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div
+              aria-labelledby={groupId}
+              className="border-border/70 border-t p-2"
             >
-              {group}
-            </h4>
-            {group === "Responses" && (
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                Choose how the model searches, works with files, and runs longer
-                tasks. Availability depends on the selected provider.
-              </p>
-            )}
-            {rows}
-          </section>
+              {group === "Responses" && selectionLabel === "selected" && (
+                <p className="text-muted-foreground mb-2 px-1 text-xs leading-relaxed">
+                  Choose how the model searches, works with files, and runs
+                  longer tasks. Availability depends on the selected provider.
+                </p>
+              )}
+              {rows}
+            </div>
+          </details>
         );
       })}
     </div>
