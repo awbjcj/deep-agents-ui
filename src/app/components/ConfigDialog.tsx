@@ -407,7 +407,7 @@ export function ConfigDialog({
             Choose the agent for your next conversation.
           </DialogDescription>
         </DialogHeader>
-        <div className="-mx-6 grid min-h-0 gap-4 overflow-y-auto px-6 py-1">
+        <div className="-mx-5 grid min-h-0 gap-4 overflow-y-auto overscroll-contain px-5 py-1 sm:-mx-6 sm:px-6">
           <div className="grid gap-2">
             <Label
               htmlFor="assistantId"

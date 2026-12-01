@@ -32,7 +32,9 @@ export function SettingsPanel<Id extends string>({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<"grid" | "side-grid" | "rail">("grid");
+  const [layout, setLayout] = useState<"strip" | "grid" | "side-grid" | "rail">(
+    "grid"
+  );
   useLayoutEffect(() => {
     const node = panel.current;
     if (!node) return;
@@ -44,6 +46,9 @@ export function SettingsPanel<Id extends string>({
         height >= 80 + tabs.length * 48
       ) {
         setLayout("rail");
+      } else if (width < 480 && height < 620) {
+        // Wrapped destinations can leave no scrollable room above a form footer.
+        setLayout("strip");
       } else {
         setLayout(width >= 480 && height <= 440 ? "side-grid" : "grid");
       }
@@ -99,7 +104,10 @@ export function SettingsPanel<Id extends string>({
         </div>
       </header>
       <div
-        className={cn("flex min-h-0 flex-1", layout === "grid" && "flex-col")}
+        className={cn(
+          "flex min-h-0 flex-1",
+          (layout === "grid" || layout === "strip") && "flex-col"
+        )}
       >
         <div
           className={cn(
@@ -108,7 +116,8 @@ export function SettingsPanel<Id extends string>({
               "border-border w-52 overflow-y-auto border-r py-3",
             layout === "side-grid" &&
               "border-border w-[16.5rem] overflow-y-auto border-r py-1",
-            layout === "grid" && "border-border border-b px-1 py-2"
+            layout === "grid" && "border-border border-b px-1 py-2",
+            layout === "strip" && "border-border min-w-0 border-b py-1"
           )}
         >
           <PanelTabs

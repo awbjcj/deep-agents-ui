@@ -580,10 +580,10 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
             {isSaving
               ? "Saving model preferences…"
               : dirty
-                ? "Model settings save automatically. Select Save to try again now."
+                ? "Changes pending. Save to retry now."
                 : saved
                   ? "Model preferences saved."
-                  : "Model settings save automatically. Select Save limit to save a step limit."}
+                  : "Model preferences save automatically. Save step limits separately."}
           </p>
           <Button
             onClick={() => handleSave()}

@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { AuthProvider } from "@/providers/AuthProvider";
 import { NotificationsProvider } from "@/providers/NotificationsProvider";
@@ -10,6 +11,9 @@ import { PointerInput } from "@/app/components/PointerInput";
 import { bootRecoveryScript } from "@/app/bootRecovery";
 import { APP_BUILD_ID, APP_BUILD_META_NAME } from "@/app/buildFreshness";
 import "./globals.css";
+
+// Keep pinned controls inside the available viewport when a software keyboard opens.
+export const viewport: Viewport = { interactiveWidget: "resizes-content" };
 
 const themeInitScript = `
 (function () {

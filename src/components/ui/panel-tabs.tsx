@@ -77,6 +77,15 @@ export function PanelTabs<Id extends string>({
   const listRef = React.useRef<HTMLDivElement>(null);
   const [focused, setFocused] = React.useState<Id | null>(null);
 
+  React.useLayoutEffect(() => {
+    if (layout === "strip" && variant === "soft") {
+      listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [layout, value, variant]);
+
   const focusTab = React.useCallback(
     (id: Id) => {
       const el = listRef.current?.querySelector<HTMLButtonElement>(
@@ -137,8 +146,12 @@ export function PanelTabs<Id extends string>({
               ? "grid min-w-0 auto-rows-fr grid-cols-2 items-stretch gap-1 px-2 @[22.5rem]/panel:grid-cols-6 @[29rem]/panel:grid-cols-4 @[22.5rem]/panel:@max-[29rem]/panel:[&>button]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-3"
               : isSideGrid
                 ? "grid min-w-0 grid-cols-2 gap-0.5 px-1"
-                : "flex min-w-0 scrollbar-none items-end gap-1.5 overflow-x-auto overscroll-x-contain px-4 [&::-webkit-scrollbar]:hidden"
+                : "flex min-w-0 items-end gap-1.5 overflow-x-auto overscroll-x-contain px-4"
           : "border-border bg-muted/35 grid auto-cols-fr grid-flow-col rounded-md border p-1",
+        isSoft && layout === "strip" && "[scrollbar-width:thin] gap-1 px-2",
+        isUnderline &&
+          layout === "strip" &&
+          "scrollbar-none [&::-webkit-scrollbar]:hidden",
         isGrid &&
           tabs.length === 10 &&
           "@[31rem]/panel:grid-cols-5 @[29rem]/panel:@max-[31rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",

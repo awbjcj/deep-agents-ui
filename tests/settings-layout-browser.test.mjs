@@ -255,7 +255,34 @@ test(
             ),
             false
           );
-          await page.setViewportSize({ width: 320, height: 740 });
+          await page.setViewportSize({ width: 320, height: 450 });
+          const viewport = workspace
+            .locator('[data-slot="scroll-area-viewport"]')
+            .first();
+          await page.waitForFunction(() => {
+            const body = document.querySelector(
+              '#right-panel [data-slot="scroll-area-viewport"]'
+            );
+            return body?.clientHeight >= 100;
+          });
+          await viewport.evaluate((node) => {
+            node.scrollTop = node.scrollHeight;
+          });
+          assert.ok(
+            await viewport.evaluate((node) => {
+              const box = node.getBoundingClientRect();
+              return (
+                node.scrollTop > 0 &&
+                node.contains(
+                  document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.bottom - 2
+                  )
+                )
+              );
+            }),
+            "the bottom of the scrolled token form accepts pointer input"
+          );
           const save = workspace.getByRole("button", {
             name: "Save tokens",
             exact: true,
@@ -263,7 +290,7 @@ test(
           const bounds = await save.boundingBox();
           assert.ok(
             bounds.y >= 0 &&
-              bounds.y + bounds.height <= 740 &&
+              bounds.y + bounds.height <= 450 &&
               bounds.height >= 44,
             "token save stays in the viewport"
           );

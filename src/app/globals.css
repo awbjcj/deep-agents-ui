@@ -894,7 +894,7 @@
   width: 100% !important;
 }
 
-@media (max-width: 1279px) {
+@media (width < 80rem) {
   [data-panel][data-compact-overlay="true"]:not([data-expanded="true"]) {
     position: absolute;
     inset: 0;
