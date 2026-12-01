@@ -438,17 +438,31 @@ export async function apiGetProfile(
   return { ...profile, ...agentAccessFlags(profile) };
 }
 
+/** An email-change failure carrying the server's machine-readable code. */
+export class EmailChangeError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string
+  ) {
+    super(message);
+    this.name = "EmailChangeError";
+  }
+}
+
 async function emailChangeRequest(path: string, options: RequestInit) {
   const response = await apiFetch("/user/email-change" + path, options);
   if (response.ok) return response;
   const { detail } = await response.json().catch(() => ({}));
-  throw new Error(
+  throw new EmailChangeError(
     extractErrorMessage(
       detail,
       response.status === 429
         ? "Too many attempts. Wait a moment and try again."
         : "Could not update your email. Try again."
-    )
+    ),
+    response.status,
+    typeof detail?.code === "string" ? detail.code : undefined
   );
 }
 

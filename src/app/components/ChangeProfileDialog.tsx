@@ -67,6 +67,7 @@ export function ChangeProfileDialog({
       setShowConfirmPw(false);
       setUsernameSaveError("");
       setPasswordSaveError("");
+      setActiveTab("username");
     }
     lastOpenRef.current = open;
   }, [open]);

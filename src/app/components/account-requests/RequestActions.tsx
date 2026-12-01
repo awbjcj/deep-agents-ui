@@ -12,6 +12,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
+  canOpenRequest,
   getAccountRequestOptions,
   requestGroups,
   requestLabels,
@@ -93,15 +94,6 @@ const usageTypes = [
 ] as const;
 const actionClassName =
   "h-auto min-h-touch w-full min-w-0 justify-start gap-2 px-2.5 py-2 text-left leading-snug whitespace-normal";
-
-function canOpenRequest(option: AccountRequestOption) {
-  return (
-    option.available ||
-    !!option.pending_request_id ||
-    (option.pending_cap != null &&
-      (option.pending_count ?? 0) >= option.pending_cap)
-  );
-}
 
 interface RequestActionsProps {
   location: "usage" | "account" | "model" | "tool";
@@ -226,12 +218,7 @@ export function RequestActions({
 
   const options =
     data?.filter(
-      (option) =>
-        types.includes(option.type) &&
-        (option.available ||
-          option.pending_request_id ||
-          (option.pending_cap != null &&
-            option.pending_count === option.pending_cap))
+      (option) => types.includes(option.type) && canOpenRequest(option)
     ) ?? [];
   if (!isAccount && !options.length && !(isUsage && error)) return null;
 
