@@ -818,9 +818,25 @@ test(
         .filter({ hasText: "Accounts" })
         .first()
         .click();
-      await triage.getByRole("button", { name: "Manage grants" }).click();
+      assert.equal(
+        await triage.getByRole("button", { name: /Manage grants/ }).count(),
+        0
+      );
+      const otherActions = triage.getByRole("button", {
+        name: `Actions for ${username}`,
+      });
+      const accountName = triage.getByText(username, { exact: true });
+      assert.equal(await accountName.getAttribute("title"), username);
+      assert.equal(
+        await accountName.evaluate((name) => getComputedStyle(name).whiteSpace),
+        "nowrap"
+      );
+      await otherActions.click();
+      await triage.getByRole("button", { name: /Manage grants/ }).click();
       await triage.getByRole("button", { name: /Revoke / }).click();
       await triage.getByText("This account has no active grants.").waitFor();
+      await triage.keyboard.press("Escape");
+      await otherActions.and(triage.locator(":focus")).waitFor();
       assert.ok(
         !hits.some(({ path }) => path === "/api/admin/users/admin/grants")
       );

@@ -2,12 +2,13 @@
 
 import { MeterFill } from "@/components/ui/meter-fill";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   Ellipsis,
   KeyRound,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Users,
 } from "lucide-react";
@@ -67,6 +68,8 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
   const [usage, setUsage] = useState<Record<string, AdminUserUsage>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [usageView, setUsageView] = useState<UsageDimension>("tokens");
+  const [grantAccount, setGrantAccount] = useState<AdminUser>();
+  const grantMenuTrigger = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -312,8 +315,11 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                       >
                         <RoleIcon className="size-4" />
                       </span>
-                      <div className="min-w-0 flex-1 wrap-anywhere">
-                        <p className="m-0 text-sm font-semibold">
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="m-0 truncate text-sm font-semibold"
+                          title={account.username}
+                        >
                           {account.username}
                         </p>
                         <p className="text-muted-foreground m-0 text-xs capitalize">
@@ -323,6 +329,14 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                           )}
                         </p>
                       </div>
+                      {(account.active_grant_count ?? 0) > 0 && (
+                        <span className="bg-primary/10 text-primary hidden shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap @lg/panel:inline">
+                          {account.active_grant_count}{" "}
+                          {account.active_grant_count === 1
+                            ? "grant"
+                            : "grants"}
+                        </span>
+                      )}
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button
@@ -330,6 +344,7 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                             variant="ghost"
                             size="icon"
                             aria-label={`Actions for ${account.username}`}
+                            id={`account-actions-${account.user_id}`}
                             className="size-touch text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground"
                           >
                             <Ellipsis
@@ -343,6 +358,14 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                           collisionPadding={12}
                           aria-label={`Account actions for ${account.username}`}
                           motion={false}
+                          onCloseAutoFocus={(event) => {
+                            if (
+                              grantMenuTrigger.current?.id ===
+                              `account-actions-${account.user_id}`
+                            ) {
+                              event.preventDefault();
+                            }
+                          }}
                           className="w-64 max-w-(--radix-popover-content-available-width) p-1.5"
                         >
                           <p className="m-0 px-2.5 pt-1.5 pb-2 text-sm font-semibold wrap-anywhere">
@@ -384,6 +407,30 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                             </div>
                           )}
                           <div className="grid gap-0.5 pt-1">
+                            {account.active_grant_count !== undefined && (
+                              <PopoverClose asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  className="min-h-touch justify-start"
+                                  onClick={() => {
+                                    grantMenuTrigger.current =
+                                      document.getElementById(
+                                        `account-actions-${account.user_id}`
+                                      );
+                                    setGrantAccount(account);
+                                  }}
+                                >
+                                  <ShieldCheck aria-hidden="true" /> Manage
+                                  grants
+                                  {account.active_grant_count > 0 && (
+                                    <span className="text-muted-foreground ml-auto tabular-nums">
+                                      {account.active_grant_count}
+                                    </span>
+                                  )}
+                                </Button>
+                              </PopoverClose>
+                            )}
                             {/* Your own password changes through Profile. */}
                             {!isSelf && (
                               <PopoverClose asChild>
@@ -428,30 +475,6 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
                         </PopoverContent>
                       </Popover>
                     </div>
-                    {account.active_grant_count !== undefined && (
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <UserGrantsDialog
-                          account={account}
-                          onRevoked={(count) =>
-                            setUsers((current) =>
-                              current.map((entry) =>
-                                entry.user_id === account.user_id
-                                  ? { ...entry, active_grant_count: count }
-                                  : entry
-                              )
-                            )
-                          }
-                        />
-                        {account.active_grant_count > 0 && (
-                          <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-xs font-medium">
-                            {account.active_grant_count}{" "}
-                            {account.active_grant_count === 1
-                              ? "grant"
-                              : "grants"}
-                          </span>
-                        )}
-                      </div>
-                    )}
                     {accountUsage && (
                       <UsageStrip
                         usage={accountUsage}
@@ -465,6 +488,26 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
           </>
         )}
       </DisclosureSection>
+      {grantAccount && (
+        <UserGrantsDialog
+          account={grantAccount}
+          onClose={() => setGrantAccount(undefined)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            grantMenuTrigger.current?.focus();
+            grantMenuTrigger.current = null;
+          }}
+          onRevoked={(count) =>
+            setUsers((current) =>
+              current.map((account) =>
+                account.user_id === grantAccount.user_id
+                  ? { ...account, active_grant_count: count }
+                  : account
+              )
+            )
+          }
+        />
+      )}
 
       <DisclosureSection
         title="Bulk account operations"
