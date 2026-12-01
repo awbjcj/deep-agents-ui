@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTokenUsage } from "@/app/hooks/useTokenUsage";
 import { RequestActions } from "./account-requests/RequestActions";
 import { UsageDimensionToggle } from "./UsageDimensionToggle";
+import { UsageHistory } from "./UsageHistory";
 import {
   SettingsLoadError,
   SettingsLoading,
@@ -147,7 +148,7 @@ export function UsageSidebar({ threadId }: { threadId?: string | null } = {}) {
 
   return (
     <ScrollArea className="h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-      <SettingsContent className="[&>*]:max-w-2xl">
+      <SettingsContent className="@6xl/panel:max-w-5xl">
         {isLoading ? (
           <SettingsLoading />
         ) : !usage || !budget ? (
@@ -236,6 +237,7 @@ export function UsageSidebar({ threadId }: { threadId?: string | null } = {}) {
             )}
           </section>
         )}
+        <UsageHistory />
         <RequestActions
           location="usage"
           threadId={threadId}
