@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Chat, streaming and recovery",
+    "locale": "en",
+    "output": "docs/architecture/interactive/chat-stream.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "git@github.com:awbjcj/deep-agents-ui.git",
+      "revision": "2fc58b504fa8feadfdc22105603d11b0779d28c0",
+      "link_mode": "local-only"
+    }
+  },
+  "components": [
+    {
+      "id": "view",
+      "type": "frontend",
+      "label": "Conversation",
+      "sublabel": "Messages and approval prompts",
+      "pos": [
+        44,
+        140
+      ],
+      "size": [
+        178,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/app/page.tsx",
+          "line": 847,
+          "end_line": 878
+        },
+        {
+          "path": "src/app/components/ChatMessage.tsx",
+          "line": 440,
+          "end_line": 467
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "type": "frontend",
+      "label": "Chat stream",
+      "sublabel": "Thread state and reconnection",
+      "pos": [
+        332,
+        140
+      ],
+      "size": [
+        178,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/app/hooks/useChat.ts",
+          "line": 535,
+          "end_line": 569
+        },
+        {
+          "path": "src/app/hooks/useChat.ts",
+          "line": 589,
+          "end_line": 601
+        },
+        {
+          "path": "src/app/hooks/useChat.ts",
+          "line": 443,
+          "end_line": 449
+        }
+      ]
+    },
+    {
+      "id": "client",
+      "type": "security",
+      "label": "Authenticated client",
+      "sublabel": "Bearer token and deployment URL",
+      "pos": [
+        628,
+        140
+      ],
+      "size": [
+        178,
+        64
+      ],
+      "sources": [
+        {
+          "path": "src/providers/ClientProvider.tsx",
+          "line": 21,
+          "end_line": 41
+        },
+        {
+          "path": "src/lib/config.ts",
+          "line": 24,
+          "end_line": 34
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "view-to-stream",
+      "from": "view",
+      "to": "stream",
+      "label": "Send or review",
+      "variant": "emphasis"
+    },
+    {
+      "id": "stream-to-client",
+      "from": "stream",
+      "to": "client",
+      "label": "Run or reconnect",
+      "variant": "default"
+    }
+  ]
+}

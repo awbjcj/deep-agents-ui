@@ -1,5 +1,7 @@
 # Deep Agents UI — VSDA
 
+[简体中文](README.zh-CN.md)
+
 This is the chat app for [VSDA Deep Agent](../vsda-deep-agent) . Type a
 question, read the answer, and review actions when the agent asks. The app uses
 Next.js (App Router) and React.
@@ -39,10 +41,12 @@ In development the app proxies `/api/*` to the LangGraph + FastAPI runtime at
 `http://localhost:2024` (override with `LANGGRAPH_API_URL`), so start the backend
 (`make dev` in [`../vsda-deep-agent`](../vsda-deep-agent)) alongside the UI.
 
-Open <http://localhost:3000> , sign up or sign in, and start a chat. Open
-**Workspace** to choose a model, check usage, add service tokens, or link a chat
-app. Open **Account** to change your username or password. Admins can manage
-users in the **Admin console**.
+Open <http://localhost:3000>, sign in, and start a chat. Sign-up depends on the
+server's policy. Open **Workspace** to choose a model, inspect usage, manage
+tools and tokens, or link a chat app. Use **Account settings** for your profile,
+requests, verified email and data export. Administrators manage role policy,
+requests and linked Copilot accounts in the **Admin console**.
+[Workspace and account guide](docs/architecture/README.md)
 
 ## Scripts
 
@@ -172,6 +176,12 @@ static-files directory, and serves it from the FastAPI app on port 8000.
 
 ## Architecture
 
+![Chat, Workspace, Account settings and Admin console](docs/architecture/workspace-map.png)
+
+[Open the workspace map](docs/architecture/workspace-map.html) ·
+[Explore chat streaming and recovery](docs/architecture/interactive/chat-stream.html) ·
+[Read the workspace and account guide](docs/architecture/README.md)
+
 App Router layout under `src/`:
 
 ```
@@ -191,7 +201,7 @@ src/
 Key pieces:
 
 - **Auth & roles** — `providers/AuthProvider.tsx` + `lib/auth.ts`. JWTs are
-  decoded client-side for role/expiry; role gates which sidebars and tools appear.
+  decoded client-side for role and expiry. The backend enforces authorization.
 - **Chat streaming** — `hooks/useChat.ts` drives the LangGraph stream;
   `ChatInterface` / `ChatMessage` render it. `buildConfig()` injects the
   `system_username` the backend uses to resolve per-user tokens.
@@ -205,9 +215,10 @@ Key pieces:
   surface approve / edit / reject prompts for write-capable tools.
 - **Model, connectivity & budgets** — `ModelSelector` / `ModelSidebar`,
   `ConnectivitySidebar`, and `TokenManagementSidebar` / `useTokenUsage` map to
-  the backend's per-user model selection and weekly token-budget endpoints.
-- **Admin** — `AdminPanel` / `UserManagementSidebar` for user and role
-  management (admin role only).
+  the backend's per-user model selection and weekly usage endpoints. **Workspace →
+  Connections** also offers Personal Copilot when enabled.
+- **Admin** — `AdminPanel` opens user and role management, account request
+  review, runtime policy and dataset curation for administrators.
 
 ## Tech Stack
 

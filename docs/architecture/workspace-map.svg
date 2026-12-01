@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" role="img" aria-labelledby="workspace-map-title workspace-map-desc" id="workspace-map-root">
+<title id="workspace-map-title">Chat and settings in VSDA</title>
+<desc id="workspace-map-desc">Chat streams from the backend while Workspace, Account and Admin expose separate settings and workflows.</desc>
+<defs>
+      <style>#workspace-map-root { color: #22252a; font-family: system-ui,'Segoe UI','Microsoft YaHei','Noto Sans CJK SC',sans-serif; }
+      #workspace-map-root .diagram-container { width: 100%; overflow-x: auto; border: 1px solid #b9c7c5; border-radius: 8px; }
+      #workspace-map-root .diagram-container:focus-visible { outline: 2px solid #2f6868; outline-offset: 3px; }
+      #workspace-map-root .figure-title { font-size: 34px; font-weight: 650; fill: #22252a; }
+      #workspace-map-root .node-name { font-size: 16px; font-weight: 650; fill: #22252a; }
+      #workspace-map-root .node-detail, #workspace-map-root .figure-note { font-size: 12px; fill: #495656; }
+      #workspace-map-root .edge-label { font-size: 10px; font-weight: 600; fill: #495656; }
+      @media print {
+#workspace-map-root .diagram-container { border: 0; overflow: visible; }
+}</style><marker id="workspace-map-workspace-map-normal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#495656"/></marker><marker id="workspace-map-workspace-map-focus" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#b93319"/></marker></defs>
+<rect width="960" height="600" fill="#f9f9f9"/>
+<rect x="40" y="32" width="32" height="4" fill="#b93319"/>
+<text x="40" y="78" class="figure-title">Chat and settings in VSDA</text>
+<path d="M272 336 H364" fill="none" stroke="#b93319" stroke-width="1.5" marker-end="url(#workspace-map-workspace-map-focus)"/>
+<path d="M596 336 H688" fill="none" stroke="#495656" stroke-width="1.5" marker-end="url(#workspace-map-workspace-map-normal)"/>
+<path d="M460 292 V220" fill="none" stroke="#495656" stroke-width="1.5" marker-end="url(#workspace-map-workspace-map-normal)"/>
+<path d="M480 384 V456" fill="none" stroke="#495656" stroke-width="1.5" marker-end="url(#workspace-map-workspace-map-normal)"/>
+<path d="M548 292 V252 Q548 244 556 244 H752 Q760 244 760 236 V220" fill="none" stroke="#495656" stroke-width="1.5" marker-end="url(#workspace-map-workspace-map-normal)"/>
+<rect x="302" y="313" width="32" height="14" fill="#f9f9f9"/>
+<text x="318" y="323" text-anchor="middle" class="edge-label">OPEN</text>
+<rect x="614" y="313" width="56" height="14" fill="#f9f9f9"/>
+<text x="642" y="323" text-anchor="middle" class="edge-label">SETTINGS</text>
+<rect x="467" y="250" width="50" height="14" fill="#f9f9f9"/>
+<text x="470" y="260" text-anchor="start" class="edge-label">ACCOUNT</text>
+<rect x="487" y="414" width="68" height="14" fill="#f9f9f9"/>
+<text x="490" y="424" text-anchor="start" class="edge-label">HTTP / SSE</text>
+<rect x="620" y="220" width="68" height="14" fill="#f9f9f9"/>
+<text x="654" y="230" text-anchor="middle" class="edge-label">ADMIN ONLY</text>
+<g data-node="Threads">
+<rect x="40" y="292" width="232" height="92" rx="6" fill="#f9f9f9" stroke="#495656" stroke-width="1.25"/>
+<text x="56" y="331" class="node-name">Threads</text>
+<text x="56" y="355" class="node-detail">Open and manage conversations</text>
+</g>
+<g data-node="Conversation">
+<rect x="364" y="292" width="232" height="92" rx="6" fill="#fff1ec" stroke="#b93319" stroke-width="1.25"/>
+<text x="380" y="331" class="node-name">Conversation</text>
+<text x="380" y="355" class="node-detail">Stream replies and review actions</text>
+</g>
+<g data-node="Workspace">
+<rect x="688" y="292" width="232" height="92" rx="6" fill="#f9f9f9" stroke="#495656" stroke-width="1.25"/>
+<text x="704" y="331" class="node-name">Workspace</text>
+<text x="704" y="355" class="node-detail">Models, tools, tokens and connections</text>
+</g>
+<g data-node="Account">
+<rect x="364" y="128" width="232" height="92" rx="6" fill="#f9f9f9" stroke="#495656" stroke-width="1.25"/>
+<text x="380" y="167" class="node-name">Account</text>
+<text x="380" y="191" class="node-detail">Requests, privacy and profile</text>
+</g>
+<g data-node="VSDA backend">
+<rect x="364" y="456" width="232" height="92" rx="6" fill="#edf4f3" stroke="#2f6868" stroke-width="1.25"/>
+<text x="380" y="495" class="node-name">VSDA backend</text>
+<text x="380" y="519" class="node-detail">Signed-in HTTP and graph streaming</text>
+</g>
+<g data-node="Admin console">
+<rect x="688" y="128" width="232" height="92" rx="6" fill="#f9f9f9" stroke="#495656" stroke-width="1.25"/>
+<text x="704" y="167" class="node-name">Admin console</text>
+<text x="704" y="191" class="node-detail">People, runtime, tools and dataset</text>
+</g>
+<line x1="40" x2="920" y1="562" y2="562" stroke="#b9c7c5"/>
+<text x="40" y="585" class="figure-note">Workspace and Admin open as overlays on narrow screens.</text>
+</svg>

@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>VSDA 对话与设置</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px 16px;
+        background: #f9f9f9;
+        color: #22252a;
+        font-family:
+          system-ui, "Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC",
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 992px;
+        margin: auto;
+      }
+      .diagram-container {
+        width: 100%;
+        overflow-x: auto;
+        border: 1px solid #b9c7c5;
+        border-radius: 8px;
+      }
+      .diagram-container:focus-visible {
+        outline: 2px solid #2f6868;
+        outline-offset: 3px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        min-width: 960px;
+      }
+      .figure-title {
+        font-size: 34px;
+        font-weight: 650;
+        fill: #22252a;
+      }
+      .node-name {
+        font-size: 16px;
+        font-weight: 650;
+        fill: #22252a;
+      }
+      .node-detail,
+      .figure-note {
+        font-size: 12px;
+        fill: #495656;
+      }
+      .edge-label {
+        font-size: 10px;
+        font-weight: 600;
+        fill: #495656;
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        .diagram-container {
+          border: 0;
+          overflow: visible;
+        }
+        svg {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div
+        class="diagram-container"
+        role="region"
+        aria-label="VSDA 对话与设置"
+        tabindex="0"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 960 600"
+          role="img"
+          aria-labelledby="workspace-map-zh-CN-title workspace-map-zh-CN-desc"
+        >
+          <title id="workspace-map-zh-CN-title">VSDA 对话与设置</title>
+          <desc id="workspace-map-zh-CN-desc">
+            对话接收后端的流式响应，工作区、账号和管理控制台提供不同的设置和操作。
+          </desc>
+          <defs>
+            <marker
+              id="workspace-map-zh-CN-normal"
+              markerWidth="8"
+              markerHeight="8"
+              refX="7"
+              refY="4"
+              orient="auto"
+            >
+              <path
+                d="M0 0 L8 4 L0 8 Z"
+                fill="#495656"
+              />
+            </marker>
+            <marker
+              id="workspace-map-zh-CN-focus"
+              markerWidth="8"
+              markerHeight="8"
+              refX="7"
+              refY="4"
+              orient="auto"
+            >
+              <path
+                d="M0 0 L8 4 L0 8 Z"
+                fill="#b93319"
+              />
+            </marker>
+          </defs>
+          <rect
+            width="960"
+            height="600"
+            fill="#f9f9f9"
+          />
+          <rect
+            x="40"
+            y="32"
+            width="32"
+            height="4"
+            fill="#b93319"
+          />
+          <text
+            x="40"
+            y="78"
+            class="figure-title"
+          >
+            VSDA 对话与设置
+          </text>
+          <path
+            d="M272 336 H364"
+            fill="none"
+            stroke="#b93319"
+            stroke-width="1.5"
+            marker-end="url(#workspace-map-zh-CN-focus)"
+          />
+          <path
+            d="M596 336 H688"
+            fill="none"
+            stroke="#495656"
+            stroke-width="1.5"
+            marker-end="url(#workspace-map-zh-CN-normal)"
+          />
+          <path
+            d="M460 292 V220"
+            fill="none"
+            stroke="#495656"
+            stroke-width="1.5"
+            marker-end="url(#workspace-map-zh-CN-normal)"
+          />
+          <path
+            d="M480 384 V456"
+            fill="none"
+            stroke="#495656"
+            stroke-width="1.5"
+            marker-end="url(#workspace-map-zh-CN-normal)"
+          />
+          <path
+            d="M548 292 V252 Q548 244 556 244 H752 Q760 244 760 236 V220"
+            fill="none"
+            stroke="#495656"
+            stroke-width="1.5"
+            marker-end="url(#workspace-map-zh-CN-normal)"
+          />
+          <rect
+            x="292"
+            y="313"
+            width="52"
+            height="14"
+            fill="#f9f9f9"
+          />
+          <text
+            x="318"
+            y="323"
+            text-anchor="middle"
+            class="edge-label"
+          >
+            打开对话
+          </text>
+          <rect
+            x="616"
+            y="313"
+            width="52"
+            height="14"
+            fill="#f9f9f9"
+          />
+          <text
+            x="642"
+            y="323"
+            text-anchor="middle"
+            class="edge-label"
+          >
+            打开设置
+          </text>
+          <rect
+            x="467"
+            y="250"
+            width="52"
+            height="14"
+            fill="#f9f9f9"
+          />
+          <text
+            x="470"
+            y="260"
+            text-anchor="start"
+            class="edge-label"
+          >
+            账号设置
+          </text>
+          <rect
+            x="487"
+            y="414"
+            width="68"
+            height="14"
+            fill="#f9f9f9"
+          />
+          <text
+            x="490"
+            y="424"
+            text-anchor="start"
+            class="edge-label"
+          >
+            HTTP / SSE
+          </text>
+          <rect
+            x="628"
+            y="220"
+            width="52"
+            height="14"
+            fill="#f9f9f9"
+          />
+          <text
+            x="654"
+            y="230"
+            text-anchor="middle"
+            class="edge-label"
+          >
+            仅管理员
+          </text>
+          <g data-node="对话列表">
+            <rect
+              x="40"
+              y="292"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#f9f9f9"
+              stroke="#495656"
+              stroke-width="1.25"
+            />
+            <text
+              x="56"
+              y="331"
+              class="node-name"
+            >
+              对话列表
+            </text>
+            <text
+              x="56"
+              y="355"
+              class="node-detail"
+            >
+              打开和管理对话记录
+            </text>
+          </g>
+          <g data-node="对话区">
+            <rect
+              x="364"
+              y="292"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#fff1ec"
+              stroke="#b93319"
+              stroke-width="1.25"
+            />
+            <text
+              x="380"
+              y="331"
+              class="node-name"
+            >
+              对话区
+            </text>
+            <text
+              x="380"
+              y="355"
+              class="node-detail"
+            >
+              查看流式回复与审核操作
+            </text>
+          </g>
+          <g data-node="工作区">
+            <rect
+              x="688"
+              y="292"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#f9f9f9"
+              stroke="#495656"
+              stroke-width="1.25"
+            />
+            <text
+              x="704"
+              y="331"
+              class="node-name"
+            >
+              工作区
+            </text>
+            <text
+              x="704"
+              y="355"
+              class="node-detail"
+            >
+              模型、工具、令牌与连接
+            </text>
+          </g>
+          <g data-node="账号">
+            <rect
+              x="364"
+              y="128"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#f9f9f9"
+              stroke="#495656"
+              stroke-width="1.25"
+            />
+            <text
+              x="380"
+              y="167"
+              class="node-name"
+            >
+              账号
+            </text>
+            <text
+              x="380"
+              y="191"
+              class="node-detail"
+            >
+              申请、隐私与个人资料
+            </text>
+          </g>
+          <g data-node="VSDA 后端">
+            <rect
+              x="364"
+              y="456"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#edf4f3"
+              stroke="#2f6868"
+              stroke-width="1.25"
+            />
+            <text
+              x="380"
+              y="495"
+              class="node-name"
+            >
+              VSDA 后端
+            </text>
+            <text
+              x="380"
+              y="519"
+              class="node-detail"
+            >
+              已认证的 HTTP 请求与图运行数据流
+            </text>
+          </g>
+          <g data-node="管理控制台">
+            <rect
+              x="688"
+              y="128"
+              width="232"
+              height="92"
+              rx="6"
+              fill="#f9f9f9"
+              stroke="#495656"
+              stroke-width="1.25"
+            />
+            <text
+              x="704"
+              y="167"
+              class="node-name"
+            >
+              管理控制台
+            </text>
+            <text
+              x="704"
+              y="191"
+              class="node-detail"
+            >
+              用户、运行方式、工具与数据集
+            </text>
+          </g>
+          <line
+            x1="40"
+            x2="920"
+            y1="562"
+            y2="562"
+            stroke="#b9c7c5"
+          />
+          <text
+            x="40"
+            y="585"
+            class="figure-note"
+          >
+            窄屏下，工作区和管理控制台以覆盖面板打开。
+          </text>
+        </svg>
+      </div>
+    </main>
+  </body>
+</html>
