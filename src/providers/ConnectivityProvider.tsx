@@ -12,6 +12,7 @@ import {
 } from "react";
 import { apiGetUserConnectivity, type RunMode } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
+import { useNotifications } from "@/providers/NotificationsProvider";
 
 interface ConnectivityContextValue {
   /** Current effective run mode, or null until the first fetch resolves. */
@@ -106,6 +107,21 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Personal Copilot failures (auth, quota, admin revoke) arrive as
+  // notifications; refetch so the header badge and Usage callout follow them.
+  const { notifications } = useNotifications();
+  const personalCopilotAlerts = useMemo(
+    () =>
+      notifications
+        .filter((n) => n.code.startsWith("personal_copilot_"))
+        .map((n) => n.id)
+        .join(","),
+    [notifications]
+  );
+  useEffect(() => {
+    if (personalCopilotAlerts) void refresh();
+  }, [personalCopilotAlerts, refresh]);
 
   const setRunModeLocal = useCallback((mode: RunMode) => {
     setRunMode(mode);

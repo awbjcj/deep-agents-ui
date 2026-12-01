@@ -13,6 +13,17 @@ export const personalCopilotStatusSchema = z.enum([
 ]);
 export type PersonalCopilotStatus = z.infer<typeof personalCopilotStatusSchema>;
 
+/** Status wording shared by the header badge, Usage and Connections panels. */
+export const PERSONAL_COPILOT_STATUS_LABEL: Record<
+  PersonalCopilotStatus,
+  string
+> = {
+  active: "Active",
+  auth_error: "Authorization required",
+  quota_exhausted: "Quota exhausted",
+  disconnected: "Disconnected",
+};
+
 export const personalCopilotAccountSchema = z
   .object({
     available: z.boolean(),
@@ -72,8 +83,10 @@ export type DeviceAuthPoll = z.infer<typeof deviceAuthPollSchema>;
 
 export const personalCopilotQuotaSchema = z
   .object({
-    entitlement: z.number().int().min(-1).nullable(),
-    remaining: z.number().int().nonnegative().nullable(),
+    // Fractional model multipliers and permitted overage yield decimal or
+    // negative remaining counts.
+    entitlement: z.number().min(-1).nullable(),
+    remaining: z.number().nullable(),
     percent_remaining: z.number().min(0).max(100).nullable(),
     unlimited: z.boolean(),
     reset_date: nullableString,
@@ -227,7 +240,10 @@ export function personalQuotaForMeter(
     reset_date: quota.reset_date,
     unlimited: quota.unlimited,
     exhausted:
-      !quota.unlimited && quota.remaining !== null && quota.remaining <= 0,
+      !quota.unlimited &&
+      quota.overage_permitted !== true &&
+      quota.remaining !== null &&
+      quota.remaining <= 0,
     checked_at: new Date().toISOString(),
   };
 }

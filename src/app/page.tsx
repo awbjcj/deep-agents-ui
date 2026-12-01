@@ -22,6 +22,7 @@ import {
   canUseAgent,
 } from "@/lib/agent-access";
 import { DEFAULT_ASSISTANT_ID } from "@/lib/chat-links";
+import { PERSONAL_COPILOT_STATUS_LABEL } from "@/lib/copilot-proxy";
 import { useRouter } from "next/navigation";
 import {
   getConfig,
@@ -265,15 +266,14 @@ function HomePageInner({
   } = useConnectivity();
   const { data: adminRequestSummary } = useAdminRequestSummary();
   const personalCopilotBadgeLabel =
-    personalCopilotStatus === "quota_exhausted"
-      ? "Copilot quota exhausted"
-      : personalCopilotStatus === "auth_error"
-        ? "Copilot authorization required"
-        : personalCopilotActive
-          ? `Personal Copilot${personalCopilotGithubLogin ? ` (@${personalCopilotGithubLogin})` : ""}`
-          : !personalCopilotAvailable
-            ? "Personal Copilot paused"
-            : "Reconnect Copilot";
+    personalCopilotStatus === "quota_exhausted" ||
+    personalCopilotStatus === "auth_error"
+      ? `Copilot ${PERSONAL_COPILOT_STATUS_LABEL[personalCopilotStatus].toLowerCase()}`
+      : personalCopilotActive
+        ? `Personal Copilot${personalCopilotGithubLogin ? ` (@${personalCopilotGithubLogin})` : ""}`
+        : !personalCopilotAvailable
+          ? "Personal Copilot paused"
+          : "Reconnect Copilot";
   const pendingRequests = adminRequestSummary?.pending_count ?? 0;
   const consumeAccountRequestFocus = useCallback(() => {
     setAccountDialogOpen(true);
