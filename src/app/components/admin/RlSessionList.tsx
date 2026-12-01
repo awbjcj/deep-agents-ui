@@ -1,9 +1,10 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 
 import { EmptyState } from "@/app/components/admin/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { RlSessionSummary } from "@/lib/rl-dataset";
+import { cn } from "@/lib/utils";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -11,242 +12,159 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
+type SessionListProps = {
+  rows: RlSessionSummary[];
+  tagLabels: ReadonlyMap<string, string>;
+  onInspect: (id: string, trigger: HTMLButtonElement) => void;
+};
+
 export function RlSessionList({
   rows,
   tagLabels,
   onInspect,
-}: {
-  rows: RlSessionSummary[];
-  tagLabels: ReadonlyMap<string, string>;
-  onInspect: (id: string, trigger: HTMLButtonElement) => void;
-}) {
+}: SessionListProps) {
   if (!rows.length)
     return <EmptyState title="No sessions match the applied filters." />;
 
   return (
-    <>
-      <ul
-        aria-label="Anonymized sessions"
-        className="grid gap-2 @[960px]/panel:hidden"
-      >
-        {rows.map((row) => (
-          <li
-            key={row.session_id}
-            className="settings-surface min-w-0 space-y-3 p-3"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <SessionLink
-                row={row}
-                onInspect={onInspect}
-              />
-              <SessionStatus row={row} />
-            </div>
-            <SessionGraph row={row} />
-            <dl className="border-border/70 grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-3 text-xs">
-              <div>
-                <dt className="text-muted-foreground mb-1">Rating</dt>
-                <dd>
-                  <SessionScore row={row} />
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground mb-1">
-                  Messages / tools / runs
-                </dt>
-                <dd className="tabular-nums">
-                  <SessionActivity row={row} />
-                </dd>
-              </div>
-              <div className="col-span-2">
-                <dt className="text-muted-foreground mb-1">Last rated (UTC)</dt>
-                <dd>
-                  <SessionDate row={row} />
-                </dd>
-              </div>
-            </dl>
-            <SessionTags
-              row={row}
-              tagLabels={tagLabels}
-            />
-          </li>
-        ))}
-      </ul>
-      <div className="settings-surface hidden overflow-hidden @[960px]/panel:block">
-        <table className="w-full border-collapse text-start text-xs [overflow-wrap:anywhere]">
-          <caption className="sr-only">Anonymized sessions</caption>
-          <thead className="bg-muted/50 text-muted-foreground">
-            <tr>
-              {[
-                "Session",
-                "Last rated (UTC)",
-                "Messages / tools / runs",
-                "Rating",
-                "Reason tags",
-                "Curation",
-              ].map((label) => (
-                <th
-                  key={label}
-                  scope="col"
-                  className="px-3 py-2 text-start font-medium"
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-border divide-y">
-            {rows.map((row) => (
-              <tr
-                key={row.session_id}
-                className="border-border border-t align-top"
-              >
-                <th
-                  scope="row"
-                  className="px-3 pb-3 text-start font-normal"
-                >
-                  <SessionLink
-                    row={row}
-                    onInspect={onInspect}
-                  />
-                  <SessionGraph row={row} />
-                </th>
-                <td className="px-3 py-3">
-                  <SessionDate row={row} />
-                </td>
-                <td className="px-3 py-3 tabular-nums">
-                  <SessionActivity row={row} />
-                </td>
-                <td className="px-3 py-3">
-                  <SessionScore row={row} />
-                </td>
-                <td className="px-3 py-3">
-                  <SessionTags
-                    row={row}
-                    tagLabels={tagLabels}
-                  />
-                </td>
-                <td className="px-3 py-3">
-                  <SessionStatus row={row} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  );
-}
-
-function SessionLink({
-  row,
-  onInspect,
-}: {
-  row: RlSessionSummary;
-  onInspect: (id: string, trigger: HTMLButtonElement) => void;
-}) {
-  const shortId = row.session_id.slice(0, 8);
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant="ghost"
-      className="min-h-touch text-primary -ms-2 font-mono text-xs"
-      aria-label={`Inspect session ${shortId}`}
-      onClick={(event) => onInspect(row.session_id, event.currentTarget)}
+    <ul
+      role="list"
+      aria-label="Anonymized sessions"
+      className="grid list-none gap-2 ps-0"
     >
-      {shortId}{" "}
-      <ArrowUpRight
-        aria-hidden="true"
-        className="size-3.5"
-      />
-    </Button>
+      {rows.map((row) => (
+        <li
+          key={row.session_id}
+          className="m-0 min-w-0"
+        >
+          <SessionEntry
+            row={row}
+            tagLabels={tagLabels}
+            onInspect={onInspect}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function SessionGraph({ row }: { row: RlSessionSummary }) {
-  return (
-    <div className="space-y-0.5 text-xs [overflow-wrap:anywhere]">
-      <p className="font-semibold">{row.graph_id}</p>
-      {row.models.length > 0 && (
-        <p className="text-muted-foreground">{row.models.join(", ")}</p>
-      )}
-    </div>
-  );
-}
-
-function SessionDate({ row }: { row: RlSessionSummary }) {
-  return (
-    <time dateTime={row.last_rated_at}>
-      {dateFormatter.format(new Date(row.last_rated_at))}
-    </time>
-  );
-}
-
-function SessionActivity({ row }: { row: RlSessionSummary }) {
-  return (
-    <>
-      {row.message_count} / {row.tool_call_count} / {row.subagent_count}
-    </>
-  );
-}
-
-function SessionScore({ row }: { row: RlSessionSummary }) {
-  if (row.avg_score === null) return "—";
-  return (
-    <div className="tabular-nums">
-      <span className="font-semibold">{row.avg_score.toFixed(1)}/5</span>
-      <span className="text-muted-foreground mt-1 block">
-        {row.min_score}–{row.max_score} · {row.rating_count}{" "}
-        {row.rating_count === 1 ? "rating" : "ratings"}
-      </span>
-    </div>
-  );
-}
-
-function SessionTags({
+function SessionEntry({
   row,
   tagLabels,
-}: {
-  row: RlSessionSummary;
-  tagLabels: ReadonlyMap<string, string>;
-}) {
-  if (!row.tags.length)
-    return (
-      <span className="text-muted-foreground hidden @[960px]/panel:inline">
-        —
-      </span>
-    );
+  onInspect,
+}: Omit<SessionListProps, "rows"> & { row: RlSessionSummary }) {
+  const shortId = row.session_id.slice(0, 8);
+  const captureWarning =
+    row.capture_status === "ready"
+      ? null
+      : row.capture_status === "partial"
+        ? "Partial capture"
+        : "Capture failed";
   return (
-    <div className="flex flex-wrap gap-1">
-      {row.tags.map((tag) => (
-        <Badge
-          key={tag}
-          variant="outline"
-          className="max-w-full [overflow-wrap:anywhere]"
+    <details className="settings-surface group/session overflow-hidden">
+      <summary className="min-h-touch group-open/session:bg-muted/25 hover:bg-muted/40 active:bg-muted/60 focus-visible:ring-ring flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @[520px]/panel:gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="flex min-w-0 flex-1 flex-col @[520px]/panel:flex-row @[520px]/panel:items-baseline @[520px]/panel:gap-3">
+          <span className="text-foreground line-clamp-2 font-semibold wrap-anywhere @[520px]/panel:line-clamp-1">
+            {row.graph_id}
+          </span>
+          <span className="text-muted-foreground shrink-0 font-mono">
+            {shortId}
+          </span>
+        </span>
+        <span className="shrink-0 text-end font-semibold tabular-nums @[520px]/panel:min-w-16">
+          {row.avg_score === null ? (
+            "Unrated"
+          ) : (
+            <>
+              <span className="sr-only">Average rating </span>
+              {`${row.avg_score.toFixed(1)}/5`}
+            </>
+          )}
+        </span>
+        <span className="flex shrink-0 flex-col items-start gap-0.5 @[520px]/panel:grid @[520px]/panel:grid-cols-[6.5rem_7rem] @[520px]/panel:items-center @[520px]/panel:justify-items-start @[520px]/panel:gap-2">
+          <span
+            className={cn(
+              "rounded-md border px-2 py-0.5 font-semibold capitalize",
+              row.curation_status === "approved" &&
+                "bg-secondary text-secondary-foreground border-transparent"
+            )}
+          >
+            {row.curation_status}
+          </span>
+          {captureWarning && (
+            <span className="text-muted-foreground">{captureWarning}</span>
+          )}
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="text-muted-foreground size-4 shrink-0 group-open/session:rotate-90"
+        />
+      </summary>
+      <div className="border-border/70 space-y-3 border-t px-3 py-3">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs [overflow-wrap:anywhere] @[520px]/panel:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground mb-1">Graph</dt>
+            <dd>{row.graph_id}</dd>
+          </div>
+          {row.models.length > 0 && (
+            <div>
+              <dt className="text-muted-foreground mb-1">Models</dt>
+              <dd>{row.models.join(", ")}</dd>
+            </div>
+          )}
+          <div>
+            <dt className="text-muted-foreground mb-1">Last rated (UTC)</dt>
+            <dd>
+              <time dateTime={row.last_rated_at}>
+                {dateFormatter.format(new Date(row.last_rated_at))}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground mb-1">
+              Messages / tools / runs
+            </dt>
+            <dd className="tabular-nums">
+              {row.message_count} / {row.tool_call_count} / {row.subagent_count}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground mb-1">Ratings</dt>
+            <dd className="tabular-nums">
+              {row.rating_count}
+              {row.min_score !== null &&
+                row.max_score !== null &&
+                ` · ${row.min_score}–${row.max_score}/5`}
+            </dd>
+          </div>
+          {row.tags.length > 0 && (
+            <div className="col-span-full">
+              <dt className="text-muted-foreground mb-1">Reason tags</dt>
+              <dd className="flex flex-wrap gap-1">
+                {row.tags.map((tag) => (
+                  <Badge
+                    key={tag}
+                    variant="outline"
+                    className="max-w-full"
+                  >
+                    {tagLabels.get(tag) ?? tag.replaceAll("_", " ")}
+                  </Badge>
+                ))}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="min-h-touch text-primary -ms-2"
+          aria-label={`Inspect trajectory for session ${shortId}`}
+          onClick={(event) => onInspect(row.session_id, event.currentTarget)}
         >
-          {tagLabels.get(tag) ?? tag.replaceAll("_", " ")}
-        </Badge>
-      ))}
-    </div>
-  );
-}
-
-function SessionStatus({ row }: { row: RlSessionSummary }) {
-  return (
-    <div className="space-y-1">
-      <Badge
-        className="capitalize"
-        variant={row.curation_status === "approved" ? "secondary" : "outline"}
-      >
-        {row.curation_status}
-      </Badge>
-      {row.capture_status !== "ready" && (
-        <p className="text-muted-foreground text-xs">
-          {row.capture_status === "partial"
-            ? "Partial capture"
-            : "Capture failed"}
-        </p>
-      )}
-    </div>
+          Inspect trajectory <ArrowUpRight aria-hidden="true" />
+        </Button>
+      </div>
+    </details>
   );
 }

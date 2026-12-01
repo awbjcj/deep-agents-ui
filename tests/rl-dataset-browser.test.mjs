@@ -14,6 +14,7 @@ import {
 const API = "/api/admin/rl-dataset";
 const FIRST_ID = "a31c709b-74cb-46cf-88b2-e41c07835303";
 const SECOND_ID = "b184026f-a237-4f3d-b135-36cc6afb817e";
+const LONG_GRAPH = "LongGraphName".repeat(8);
 const CURSOR = "opaque+cursor//=";
 const HARN_HASH = "a".repeat(64);
 const WHEN = "2026-11-20T16:00:00Z";
@@ -140,7 +141,11 @@ function datasetFixture() {
   const calls = [];
   const sessions = [
     sessionSummary(FIRST_ID),
-    sessionSummary(SECOND_ID, "excluded"),
+    {
+      ...sessionSummary(SECOND_ID, "excluded"),
+      graph_id: LONG_GRAPH,
+      capture_status: "ready",
+    },
   ];
   let enabled = true;
   let source = "env";
@@ -295,18 +300,43 @@ test(
       await admin.getByRole("button", { name: "Expand admin panel" }).click();
       await admin.getByRole("tab", { name: "RL Dataset", exact: true }).click();
       const dataset = admin.getByRole("tabpanel");
+      const sessionList = dataset.getByRole("list", {
+        name: "Anonymized sessions",
+      });
+      const summary = (id) =>
+        sessionList.locator("summary").filter({ hasText: id.slice(0, 8) });
       const inspect = (id) =>
         dataset.getByRole("button", {
-          name: `Inspect session ${id.slice(0, 8)}`,
+          name: `Inspect trajectory for session ${id.slice(0, 8)}`,
         });
-      await inspect(FIRST_ID).waitFor();
+      const firstSummary = summary(FIRST_ID);
+      await firstSummary.waitFor();
+      assert.match(
+        await firstSummary.innerText(),
+        /VSDA Deep Agent.*4\.5\/5.*Unreviewed.*Partial capture/s
+      );
+      const listInset = await sessionList.evaluate(
+        (list) =>
+          list.firstElementChild.getBoundingClientRect().left -
+          list.getBoundingClientRect().left
+      );
+      assert.equal(listInset, 0);
+      assert.equal(await inspect(FIRST_ID).isVisible(), false);
+      const model = sessionList.getByText("sample-model", { exact: true });
+      assert.equal(await model.isVisible(), false);
       if (evidence)
         await page.screenshot({
           path: join(evidence, "dataset-desktop.png"),
           animations: "disabled",
         });
+      await firstSummary.press("Enter");
+      await model.waitFor();
+      await inspect(FIRST_ID).waitFor();
+      await firstSummary.press("Space");
+      await model.waitFor({ state: "hidden" });
+      assert.equal(await inspect(FIRST_ID).isVisible(), false);
       await dataset.getByRole("button", { name: "Next", exact: true }).click();
-      await inspect(SECOND_ID).waitFor();
+      await summary(SECOND_ID).waitFor();
       assert.ok(policy.calls.some((call) => call.query.cursor === CURSOR));
       const previous = dataset.getByRole("button", {
         name: "Previous",
@@ -314,7 +344,7 @@ test(
       });
       await previous.focus();
       await previous.press("Enter");
-      await inspect(FIRST_ID).waitFor();
+      await firstSummary.waitFor();
       assert.equal(await previous.getAttribute("aria-disabled"), "true");
       assert.equal(
         await previous.evaluate((button) => button === document.activeElement),
@@ -345,8 +375,6 @@ test(
       await form.getByLabel("Model", { exact: true }).fill("sample-model");
       await form.getByLabel("From date (UTC)").fill("2026-11-01");
       await form.getByLabel("To date (UTC)").fill("2026-11-27");
-      await form.getByRole("button", { name: "Apply filters" }).click();
-      await inspect(FIRST_ID).waitFor();
       const applied = {
         domain: "jira",
         tag: REASON.id,
@@ -358,6 +386,16 @@ test(
         date_from: "2026-11-01",
         date_to: "2026-11-27",
       };
+      await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            url.pathname === `${API}/sessions` && url.searchParams.has("domain")
+          );
+        }),
+        form.getByRole("button", { name: "Apply filters" }).click(),
+      ]);
+      await firstSummary.waitFor();
       assert.deepEqual(
         policy.calls.findLast((call) => call.pathname === `${API}/sessions`)
           .query,
@@ -365,6 +403,7 @@ test(
       );
       assert.doesNotMatch(await dataset.innerText(), OWNER_FIELDS);
 
+      await firstSummary.click();
       await inspect(FIRST_ID).focus();
       await inspect(FIRST_ID).press("Enter");
       const inspector = page.getByRole("dialog", {
@@ -473,16 +512,8 @@ test(
       );
       await page.setViewportSize({ width: 375, height: 820 });
       await inspect(FIRST_ID).waitFor();
-      const sessionList = dataset.getByRole("list", {
-        name: "Anonymized sessions",
-      });
-      await sessionList.waitFor();
-      assert.equal(
-        await dataset
-          .getByRole("table", { name: "Anonymized sessions" })
-          .count(),
-        0
-      );
+      await firstSummary.click();
+      await inspect(FIRST_ID).waitFor({ state: "hidden" });
       assert.ok(
         await sessionList.evaluate(
           (list) => list.scrollWidth <= list.clientWidth
@@ -499,6 +530,17 @@ test(
           animations: "disabled",
           style: "[data-sonner-toaster] { visibility: hidden; }",
         });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 820, height: 375 });
+      await firstSummary.waitFor();
+      assert.equal(await inspect(FIRST_ID).isVisible(), false);
+      assert.ok(
+        await sessionList.evaluate(
+          (list) => list.scrollWidth <= list.clientWidth
+        )
+      );
+      await page.setViewportSize({ width: 375, height: 820 });
+      await firstSummary.click();
       await inspect(FIRST_ID).click();
       const deleteButton = inspector.getByRole("button", {
         name: "Delete",
@@ -539,7 +581,21 @@ test(
         .getByLabel("Curation status", { exact: true })
         .selectOption("excluded");
       await form.getByRole("button", { name: "Apply filters" }).click();
-      await inspect(SECOND_ID).waitFor();
+      const secondSummary = summary(SECOND_ID);
+      await secondSummary.waitFor();
+      await page.setViewportSize({ width: 320, height: 820 });
+      assert.ok(
+        await secondSummary.evaluate(
+          (row) => row.scrollWidth <= row.clientWidth
+        )
+      );
+      await secondSummary.click();
+      await sessionList
+        .getByRole("definition")
+        .filter({ hasText: LONG_GRAPH })
+        .waitFor();
+      await secondSummary.click();
+      await page.setViewportSize({ width: 375, height: 820 });
       assert.equal(
         await dataset
           .getByRole("button", { name: "Download canonical threads" })
