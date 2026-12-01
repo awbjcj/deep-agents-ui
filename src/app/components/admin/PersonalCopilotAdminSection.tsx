@@ -125,6 +125,11 @@ export function PersonalCopilotAdminSection() {
           ? {
               ...current,
               users: current.users.filter((user) => user.user_id !== userId),
+              // The server roster shifts down by one; keep paging aligned.
+              next_offset:
+                current.next_offset === null
+                  ? null
+                  : Math.max(0, current.next_offset - 1),
             }
           : current
       );

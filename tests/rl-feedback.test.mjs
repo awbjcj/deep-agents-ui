@@ -6,6 +6,7 @@ import {
   ratingTargetKey,
   threadRatingsAPI,
 } from "../src/lib/rl-feedback.ts";
+import { createThreadRatings } from "../src/app/hooks/useThreadRatings.ts";
 
 const tag = (id, polarity, domain = "all", tool_groups = []) => ({
   id,
@@ -155,4 +156,32 @@ test("Owner API encodes raw IDs for writes and validates anonymized IDs on reads
       undefined,
     ],
   ]);
+});
+
+test("A failed ratings load retries after a backoff instead of hiding ratings", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const responses = [
+    Response.json({ detail: "Temporarily unavailable" }, { status: 503 }),
+    Response.json({ enabled: true, tag_catalog: catalog, ratings: [] }),
+  ];
+  let requests = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    requests += 1;
+    return responses.shift();
+  });
+  const settle = () => new Promise((done) => setImmediate(done));
+  const ratings = createThreadRatings("retry-thread");
+  const unsubscribe = ratings.subscribe("target", () => {});
+  await settle();
+  assert.equal(ratings.snapshot("target"), null);
+
+  ratings.subscribe("other-target", () => {});
+  await settle();
+  assert.equal(requests, 1);
+
+  t.mock.timers.tick(2_000);
+  await settle();
+  assert.equal(requests, 2);
+  assert.deepEqual(ratings.snapshot("target"), { catalog, rating: null });
+  unsubscribe();
 });

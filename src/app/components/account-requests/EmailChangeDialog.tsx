@@ -15,12 +15,18 @@ import { Label } from "@/components/ui/label";
 import {
   apiStartEmailChange,
   apiVerifyEmailChange,
+  EmailChangeError,
   type PendingEmailChange,
   type VerifiedEmailChange,
 } from "@/lib/auth";
 import { ALLOWED_EMAIL_DOMAINS_LABEL } from "@/lib/email";
 import { requestDate } from "@/lib/account-requests";
 import { RequestDialogHeader } from "./RequestDialogHeader";
+
+const closedChallengeCodes = new Set([
+  "email_change_not_found",
+  "email_change_expired",
+]);
 
 export function EmailChangeDialog({
   email,
@@ -87,6 +93,14 @@ export function EmailChangeDialog({
         cause instanceof Error ? cause.message : "Could not update your email."
       );
       requestAnimationFrame(() => errorRef.current?.focus());
+      if (
+        cause instanceof EmailChangeError &&
+        closedChallengeCodes.has(cause.code ?? "")
+      ) {
+        // The challenge is gone; return to the address step with the error.
+        setStarted(undefined);
+        setCode("");
+      }
       if (verification) void onChanged();
     } finally {
       setBusy(false);

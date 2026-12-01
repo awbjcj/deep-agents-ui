@@ -1,0 +1,3 @@
+# Keep candidates and generated pages byte-for-byte reproducible.
+*.html text eol=lf whitespace=-blank-at-eol
+*.json -text whitespace=cr-at-eol

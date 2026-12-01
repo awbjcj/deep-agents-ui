@@ -74,6 +74,18 @@ export function isReport(type: AccountRequestType): type is ReportType {
   );
 }
 
+/** Whether the server reports every pending slot for this request type as used. */
+export function pendingCapReached(option: AccountRequestOption) {
+  return !option.available && option.pending_cap != null;
+}
+
+/** Whether a request option leads anywhere: a form, a pending request, or the cap notice. */
+export function canOpenRequest(option: AccountRequestOption) {
+  return (
+    option.available || !!option.pending_request_id || pendingCapReached(option)
+  );
+}
+
 export function quotaLabel(type: QuotaRequestType) {
   return quotaLabels[type];
 }

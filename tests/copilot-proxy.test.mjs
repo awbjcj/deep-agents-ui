@@ -122,6 +122,26 @@ test("personal quota adapts to the shared account meter without org usage", () =
   assert.equal(meter.exhausted, false);
 });
 
+test("fractional and overage personal quota readings parse and stay usable", () => {
+  const reading = (remaining, overage) =>
+    copilot.personalQuotaForMeter(
+      copilot.personalCopilotQuotaSchema.parse({
+        entitlement: 300,
+        remaining,
+        percent_remaining: 0,
+        unlimited: false,
+        reset_date: null,
+        overage_permitted: overage,
+        plan: "enterprise",
+      })
+    );
+  assert.equal(reading(12.5, false).used_requests, 287.5);
+  const overage = reading(-2.5, true);
+  assert.equal(overage.used_requests, 302.5);
+  assert.equal(overage.exhausted, false);
+  assert.equal(reading(0, false).exhausted, true);
+});
+
 test("missing personal quota readings remain unknown instead of exhausted", () => {
   const sparse = copilot.personalCopilotQuotaSchema.parse({
     entitlement: null,

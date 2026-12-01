@@ -381,7 +381,7 @@ export function ToolPermissionsSection() {
             effectiveIds={activeDraft}
             savedSelectedIds={savedIds}
             selectedStatusLabel={null}
-            compactGroups
+            selectionLabel="allowed"
             idPrefix={`admin-tools-${activeTier}`}
             saving={saving}
             onToggle={toggleTool}

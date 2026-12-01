@@ -60,7 +60,10 @@ async function openAdminTools(page) {
     );
   }
   await page.getByRole("heading", { name: "Tier permissions" }).waitFor();
-  const groups = page.locator("#admin-panel details");
+  await expandToolGroups(page.locator("#admin-panel details"));
+}
+
+async function expandToolGroups(groups) {
   await groups.first().waitFor();
   for (let index = 0; index < (await groups.count()); index += 1) {
     const group = groups.nth(index);
@@ -174,6 +177,9 @@ test(
                 await (panel === "personal"
                   ? openWorkspaceTools(page)
                   : openAdminTools(page));
+                if (panel === "personal") {
+                  await expandToolGroups(page.locator("#right-panel details"));
+                }
                 const email = page.getByRole("checkbox", {
                   name: "Send email",
                   exact: true,
@@ -328,6 +334,9 @@ test(
               await (panel === "admin"
                 ? openAdminTools(page)
                 : openWorkspaceTools(page));
+              if (panel === "personal") {
+                await expandToolGroups(page.locator("#right-panel details"));
+              }
               const email = page.getByRole("checkbox", {
                 name: "Send email",
                 exact: true,
@@ -558,7 +567,22 @@ test(
       await page.getByRole("button", { name: "Close admin panel" }).click();
       await openWorkspaceTools(page);
       await page.getByText("No tools selected yet").waitFor();
+      const workspaceGroups = page.locator("#right-panel details");
+      const emailSummary = workspaceGroups
+        .locator("summary")
+        .filter({ has: page.getByText("Email", { exact: true }) });
+      const teamsSummary = workspaceGroups
+        .locator("summary")
+        .filter({ has: page.getByText("Teams", { exact: true }) });
       const email = page.getByRole("checkbox", { name: "Send email" });
+      assert.equal(
+        await workspaceGroups.and(page.locator("[open]")).count(),
+        0
+      );
+      assert.equal(await email.isVisible(), false);
+      await emailSummary.press("Enter");
+      await email.waitFor();
+      await teamsSummary.click();
       await email.focus();
       await page.keyboard.press("Space");
       assert.equal(await email.isChecked(), true);
@@ -568,8 +592,20 @@ test(
         await emailDetails.getByText("Active", { exact: true }).count(),
         0
       );
+      await emailSummary.press("Space");
+      assert.equal(await email.isVisible(), false);
+      assert.equal(
+        await workspaceGroups.and(page.locator("[open]")).count(),
+        1
+      );
+      assert.match(
+        await emailSummary.innerText(),
+        /1 of 3 selected.*Draft changed/s
+      );
       await page.getByRole("button", { name: "Save changes" }).click();
       await page.getByText("Tool choices saved.").waitFor();
+      assert.doesNotMatch(await emailSummary.innerText(), /Draft changed/);
+      await emailSummary.click();
       await emailDetails.getByText("Active", { exact: true }).waitFor();
       assert.equal(
         await emailDetails.getByText("Pending save", { exact: true }).count(),
@@ -583,6 +619,7 @@ test(
       );
       policy.tiers.admin.revision += 1;
       await openWorkspaceTools(page);
+      await expandToolGroups(workspaceGroups);
       const blockedBadge = page.getByText("Blocked by administrator");
       await blockedBadge.waitFor();
       await assertWorkspaceTabsFullyVisible(page, "desktop");
@@ -666,6 +703,7 @@ test(
       policy.tiers.admin.allowed_tool_ids = [...allToolIds];
       policy.tiers.admin.revision += 1;
       await openWorkspaceTools(page);
+      await expandToolGroups(workspaceGroups);
       await page.getByText("Active").first().waitFor();
       assert.equal(await page.getByText("Blocked by administrator").count(), 0);
 
@@ -739,8 +777,13 @@ test(
       await page.getByRole("button", { name: "Close admin panel" }).click();
       await openWorkspaceTools(page);
 
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize({ width: 375, height: 844 });
       await assertWorkspaceTabsFullyVisible(page, "375px narrow");
+      await emailSummary.click();
+      await email.waitFor();
+      await emailSummary.click();
+      await email.waitFor({ state: "hidden" });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("tab", { name: "Tools" }).focus();
       await page.keyboard.press("Home");
@@ -761,6 +804,12 @@ test(
         path: join(EVIDENCE, "personal-tools-narrow.png"),
         animations: "disabled",
       });
+      await page.setViewportSize({ width: 667, height: 375 });
+      await emailSummary.press("Enter");
+      await email.waitFor();
+      await emailSummary.press("Enter");
+      await email.waitFor({ state: "hidden" });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.setViewportSize({ width: 1440, height: 1000 });
       const previousAccountHeading = await page
         .getByRole("heading", { name: "Tools for your account" })
@@ -772,6 +821,7 @@ test(
       const createDraft = page.getByRole("checkbox", {
         name: "Create draft email",
       });
+      await emailSummary.click();
       await createDraft.click();
       const delayedSave = policy.delayPersonalSave();
       policy.conflictPersonalSave();
@@ -800,6 +850,7 @@ test(
         false,
         "changing accounts removes the previous account's settings panel"
       );
+      await emailSummary.click();
       assert.equal(await createDraft.isEnabled(), true);
       await createDraft.click();
       assert.equal(

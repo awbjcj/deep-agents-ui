@@ -24,24 +24,31 @@ const settingsSchema = z.object({
   source: z.enum(["database", "env", "default"]),
 });
 
-const statsSchema = z.object({
-  total_sessions: count,
-  total_ratings: count,
-  star_histogram: z.object({
-    "1": count,
-    "2": count,
-    "3": count,
-    "4": count,
-    "5": count,
-  }),
-  curation_counts: counts,
-  target_type_counts: counts,
-  top_tags: z.array(tagSchema.extend({ count })),
-  graphs: counts,
-  models: counts,
-  compressed_bytes: count,
-  uncompressed_bytes: count,
-});
+const statsSchema = z
+  .object({
+    total_sessions: count,
+    total_ratings: count,
+    star_histogram: z.object({
+      "1": count,
+      "2": count,
+      "3": count,
+      "4": count,
+      "5": count,
+    }),
+    curation_counts: counts,
+    target_type_counts: counts,
+    top_tags: z.array(tagSchema.extend({ count })),
+    graphs: counts,
+    models: counts,
+    compressed_bytes: count,
+    uncompressed_bytes: count,
+    tag_catalog: z.array(tagSchema).optional(),
+  })
+  // Older servers report only the most used tags, so label at least those.
+  .transform(({ tag_catalog, ...stats }) => ({
+    ...stats,
+    tag_catalog: tag_catalog ?? stats.top_tags,
+  }));
 
 const summarySchema = z.object({
   session_id: z.string(),
@@ -235,7 +242,11 @@ const PRIVATE_FIELDS = new Set([
   "vsdateammapping",
 ]);
 
-/** Render server-scrubbed dynamic payloads as text and omit private field names. */
+/**
+ * Render server-scrubbed dynamic payloads as text and omit private field names.
+ * The server already drops these keys; this is defense in depth for the admin
+ * view, enforced by the dataset browser test.
+ */
 export function rlPreviewText(value: unknown): string {
   if (typeof value === "string") return value;
   return (

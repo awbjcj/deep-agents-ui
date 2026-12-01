@@ -32,6 +32,8 @@ export interface UserToolPermissions {
   blocked_tool_ids: string[];
   connection_mode?: "remote" | "gateway" | "proxy";
   unavailable_tools?: Record<string, string>;
+  /** Unavailable tools that need a higher role rather than another route. */
+  role_restricted_tool_ids?: string[];
   granted_tool_expiries?: Record<string, string | null>;
   requestable_tool_ids?: string[];
   developer_access_tool_ids?: string[];
@@ -198,4 +200,20 @@ export function canSaveToolPermissions({
   policyReviewRequired: boolean;
 }): boolean {
   return hasSnapshot && dirty && !saving && !policyReviewRequired;
+}
+
+/** Count unavailable tools by cause: the connection route or the account role. */
+export function summarizeUnavailableTools(
+  snapshot: Pick<
+    UserToolPermissions,
+    "unavailable_tools" | "role_restricted_tool_ids"
+  >
+): { connection: number; roleRestricted: number } {
+  const roleRestricted = new Set(snapshot.role_restricted_tool_ids ?? []);
+  const unavailable = Object.keys(snapshot.unavailable_tools ?? {});
+  const restricted = unavailable.filter((id) => roleRestricted.has(id)).length;
+  return {
+    connection: unavailable.length - restricted,
+    roleRestricted: restricted,
+  };
 }

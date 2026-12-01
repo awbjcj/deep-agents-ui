@@ -33,3 +33,6 @@ next-env.d.ts
 pnpm-lock.yaml
 yarn.lock
 package-lock.json
+
+# Archify verifies the exact candidate and standalone HTML bytes.
+docs/architecture/interactive/

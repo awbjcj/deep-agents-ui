@@ -24,13 +24,19 @@ type RatingWrite = {
 };
 
 const emptyReadout = () => null;
+const LOAD_RETRY_MS = 2_000;
+const MAX_LOAD_RETRY_MS = 60_000;
 
-function createThreadRatings(threadId: string) {
+/** Load and save one thread's ratings, retrying a failed load with backoff. */
+export function createThreadRatings(threadId: string) {
   const listeners = new Map<string, Set<() => void>>();
   const readouts = new Map<string, RatingReadout>();
   const writes = new Map<string, RatingWrite>();
   let unrated: RatingReadout | null = null;
   let loaded = false;
+  let failures = 0;
+  let retryAt = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
   const publishAll = () => {
     listeners.forEach((targetListeners) =>
@@ -46,7 +52,7 @@ function createThreadRatings(threadId: string) {
   };
 
   const load = async () => {
-    if (loaded) return;
+    if (loaded || Date.now() < retryAt) return;
     loaded = true;
     try {
       const { enabled, tag_catalog, ratings } =
@@ -61,7 +67,18 @@ function createThreadRatings(threadId: string) {
       }
       publishAll();
     } catch {
-      // Rating availability must never interfere with opening a conversation.
+      // Rating availability must never interfere with opening a conversation,
+      // but a transient failure must not hide the ratings until a thread switch.
+      loaded = false;
+      const delay = Math.min(
+        LOAD_RETRY_MS * 2 ** failures++,
+        MAX_LOAD_RETRY_MS
+      );
+      retryAt = Date.now() + delay;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => {
+        if (listeners.size > 0) void load();
+      }, delay);
     }
   };
 

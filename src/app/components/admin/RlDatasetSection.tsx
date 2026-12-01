@@ -149,10 +149,16 @@ export function RlDatasetSection() {
   const exportFilters = rlExportFilters(filters, approvedOnly);
   const activeFilters = Object.values(filters).filter(Boolean).length;
 
-  function refreshDataset() {
-    setCursorTrail([null]);
+  // Curation keeps the admin on the current page; deletions can remove the
+  // cursor's anchor, so they restart from the first page.
+  function refreshPage() {
     page.refresh();
     stats.refresh();
+  }
+
+  function refreshDataset() {
+    setCursorTrail([null]);
+    refreshPage();
   }
 
   async function setCollection(enabled: boolean) {
@@ -193,7 +199,7 @@ export function RlDatasetSection() {
 
   const overview = stats.current?.data;
   const tagLabels = new Map(
-    overview?.top_tags.map((tag) => [tag.id, tag.label])
+    overview?.tag_catalog.map((tag) => [tag.id, tag.label])
   );
 
   return (
@@ -397,7 +403,8 @@ export function RlDatasetSection() {
       <RlTrajectoryInspector
         sessionId={inspecting}
         onClose={() => setInspecting(null)}
-        onChange={refreshDataset}
+        onCurated={refreshPage}
+        onDeleted={refreshDataset}
         onRestoreFocus={() => {
           if (
             inspectTrigger.current?.getClientRects().length &&
@@ -709,7 +716,7 @@ function DatasetFilters({
           />
         </label>
         <datalist id="rl-dataset-tags">
-          {stats?.top_tags.map((tag) => (
+          {stats?.tag_catalog.map((tag) => (
             <option
               key={tag.id}
               value={tag.id}

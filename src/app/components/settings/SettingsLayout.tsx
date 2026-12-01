@@ -44,7 +44,7 @@ export function SettingsFooter({
       className={cn("border-border/50 bg-card shrink-0 border-t", className)}
       {...props}
     >
-      <div className="mx-auto w-full max-w-3xl min-w-0 space-y-3 px-4 py-3 @lg/panel:px-6 @4xl/panel:max-w-5xl @6xl/panel:max-w-7xl @6xl/panel:px-8">
+      <div className="mx-auto w-full max-w-3xl min-w-0 space-y-2 px-4 py-2 @lg/panel:px-6 @4xl/panel:max-w-5xl @6xl/panel:max-w-7xl @6xl/panel:px-8">
         {children}
       </div>
     </footer>

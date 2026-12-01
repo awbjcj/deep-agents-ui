@@ -22,6 +22,7 @@ import {
   getPersonalCopilotAccount,
   getPersonalCopilotQuota,
   personalQuotaForMeter,
+  PERSONAL_COPILOT_STATUS_LABEL,
   pollPersonalCopilotAuth,
   setPersonalCopilotPreference,
   startPersonalCopilotAuth,
@@ -36,21 +37,17 @@ interface PersonalCopilotPanelProps {
   onConnectionChange: () => Promise<void>;
 }
 
-const STATUS_COPY = {
+const STATUS_CLASS = {
   active: {
-    label: "Active",
     className: "text-foreground border-success/40 bg-success-primary",
   },
   auth_error: {
-    label: "Re-authorization needed",
     className: "text-warning border-warning/40",
   },
   quota_exhausted: {
-    label: "Quota exhausted",
     className: "text-destructive border-destructive/30",
   },
   disconnected: {
-    label: "Disconnected",
     className: "text-muted-foreground border-border",
   },
 } as const;
@@ -271,7 +268,7 @@ export function PersonalCopilotPanel({
     );
   }
 
-  const visual = STATUS_COPY[account.status];
+  const statusClass = STATUS_CLASS[account.status].className;
   return (
     <section
       className="settings-surface overflow-hidden"
@@ -289,9 +286,9 @@ export function PersonalCopilotPanel({
             </span>
           )}
           <span
-            className={`rounded-md border px-2 py-1 font-medium ${visual.className}`}
+            className={`rounded-md border px-2 py-1 font-medium ${statusClass}`}
           >
-            {visual.label}
+            {PERSONAL_COPILOT_STATUS_LABEL[account.status]}
           </span>
         </div>
         <p className="text-muted-foreground text-xs">
@@ -422,6 +419,11 @@ function DeviceAuthorization({
   const [terminalError, setTerminalError] = useState(false);
   const [copied, setCopied] = useState(false);
   const stopped = useRef(false);
+  // Parent re-renders must not restart polling and abort a completing request.
+  const onCompleteRef = useRef(onComplete);
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
   const safeVerificationUrl = useMemo(() => {
     try {
       const url = new URL(flow.verification_uri);
@@ -455,7 +457,7 @@ function DeviceAuthorization({
             controller.signal
           );
           if (result.status === "completed")
-            return void onComplete(result.account);
+            return void onCompleteRef.current(result.account);
           if (result.status === "pending" || result.status === "slow_down") {
             setMessage(
               result.status === "slow_down"
@@ -464,6 +466,12 @@ function DeviceAuthorization({
             );
             void poll(result.interval);
             return;
+          }
+          if (result.status === "expired") {
+            // An aborted poll may have completed the link on the server.
+            const current = await getPersonalCopilotAccount().catch(() => null);
+            if (current?.connected && !controller.signal.aborted)
+              return void onCompleteRef.current(current);
           }
           if ("message" in result) {
             setMessage(result.message);
@@ -488,7 +496,7 @@ function DeviceAuthorization({
       controller.abort();
       if (timer) clearTimeout(timer);
     };
-  }, [flow.flow_id, flow.interval, onComplete]);
+  }, [flow.flow_id, flow.interval]);
 
   const cancel = async () => {
     stopped.current = true;

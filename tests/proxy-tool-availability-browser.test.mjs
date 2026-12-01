@@ -11,7 +11,7 @@ import {
 import { loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
-  "proxy tool availability refreshes in Workspace and Admin Tools",
+  "proxy tool availability refreshes in Workspace while Admin Tools edits tier policy",
   { skip: process.env.PROXY_TOOLS_BROWSER_TEST !== "1" },
   async () => {
     const { chromium } = await loadPlaywright(
@@ -109,16 +109,19 @@ test(
       await page
         .getByRole("heading", { name: "Tools for your account" })
         .waitFor();
+      await page
+        .locator("#right-panel summary")
+        .filter({ hasText: "Responses" })
+        .click();
       for (const id of ids) {
         const checkbox = page.getByRole("checkbox", { name: labels[id] });
         await checkbox.waitFor();
         assert.equal(await checkbox.isChecked(), true);
         assert.equal(await checkbox.isDisabled(), id !== "web_search");
       }
-      const evidence = resolve(
-        import.meta.dirname,
-        "../docs/evidence/tool-permissions"
-      );
+      const evidence =
+        process.env.TOOL_PERMISSIONS_EVIDENCE_DIR ??
+        resolve(import.meta.dirname, "../docs/evidence/tool-permissions");
       await mkdir(evidence, { recursive: true });
       await page.screenshot({
         path: resolve(evidence, "proxy-hosted-tools.png"),
@@ -156,29 +159,11 @@ test(
         .locator("details")
         .filter({ hasText: "Responses" });
       await responses.locator("summary").click();
-      assert.equal(await responses.getByRole("checkbox").count(), 0);
-      assert.equal(
-        await panel.getByRole("button", { name: "Save changes" }).count(),
-        0
-      );
-      await panel.getByText("Your connection is in Proxy mode.").waitFor();
-      const row = (id) =>
-        responses
-          .getByText(labels[id], { exact: true })
-          .first()
-          .locator("../..");
-      await row("web_search").getByText("Available", { exact: true }).waitFor();
-      for (const id of ids.filter((id) => id !== "web_search")) {
-        await row(id).getByText("Unavailable", { exact: true }).waitFor();
-      }
-
-      mode = "gateway";
-      await admin.page.evaluate(() =>
-        window.dispatchEvent(new Event("vsda-connectivity-changed"))
-      );
-      await panel.getByText("Your connection is in Gateway mode.").waitFor();
-      for (const id of ids) {
-        await row(id).getByText("Available", { exact: true }).waitFor();
+      await responses.getByText("4 of 4 allowed").waitFor();
+      for (const label of Object.values(labels)) {
+        const checkbox = responses.getByRole("checkbox", { name: label });
+        assert.equal(await checkbox.isEnabled(), true);
+        assert.equal(await checkbox.isChecked(), true);
       }
       await panel
         .getByRole("radio", { name: "developer", exact: true })

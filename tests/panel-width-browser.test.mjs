@@ -9,7 +9,7 @@ import {
 import { loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
-  "workspace and admin reopen at the header divider after resizing",
+  "workspace and admin reopen at their preferred widths after resizing",
   { skip: process.env.PANEL_WIDTH_BROWSER_TEST !== "1", timeout: 90000 },
   async () => {
     const { chromium } = await loadPlaywright(
@@ -38,13 +38,10 @@ test(
             );
             const divider =
               toggle.parentElement.previousElementSibling.getBoundingClientRect();
-            return (
-              Math.abs(
-                panel.getBoundingClientRect().left -
-                  divider.left -
-                  divider.width / 2
-              ) < 2
-            );
+            const alignedWidth = innerWidth - divider.left - divider.width / 2;
+            const expected =
+              id === "admin-panel" ? Math.max(640, alignedWidth) : alignedWidth;
+            return Math.abs(panel.getBoundingClientRect().width - expected) < 2;
           },
           await panel.getAttribute("id")
         );
@@ -63,7 +60,9 @@ test(
             .getByRole("button", { name: "Admin console", exact: true })
             .click();
           const adminBox = await alignedBox(admin);
-          assert.ok(Math.abs(workspaceBox.width - adminBox.width) < 2);
+          assert.ok(
+            Math.abs(Math.max(640, workspaceBox.width) - adminBox.width) < 2
+          );
 
           const handle = page.locator("[data-separator]").last();
           await handle.focus();

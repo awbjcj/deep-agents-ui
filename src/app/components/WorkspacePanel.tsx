@@ -70,7 +70,7 @@ const TABS: TabDef[] = [
     id: "usage",
     label: "Usage",
     icon: Gauge,
-    description: "See what you’ve used this week and how much you have left.",
+    description: "Check your weekly budget and review model usage over time.",
   },
   {
     id: "tools",

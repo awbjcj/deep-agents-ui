@@ -144,3 +144,64 @@ test("a withdrawal conflict exposes the request's current status", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+test("email-change failures keep the server's error code", async () => {
+  const { apiVerifyEmailChange, EmailChangeError } =
+    await import("../src/lib/auth.ts");
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json(
+      {
+        detail: {
+          code: "email_change_expired",
+          message: "The verification code has expired.",
+        },
+      },
+      { status: 400 }
+    );
+  try {
+    await assert.rejects(apiVerifyEmailChange("123456"), (error) => {
+      assert.ok(error instanceof EmailChangeError);
+      assert.equal(error.code, "email_change_expired");
+      assert.equal(error.status, 400);
+      assert.equal(error.message, "The verification code has expired.");
+      return true;
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("request options follow the server's cap verdict, not raw pending counts", async () => {
+  const { canOpenRequest, pendingCapReached } =
+    await import("../src/lib/account-requests.ts");
+  const option = {
+    type: "scope_access",
+    available: true,
+    disabled_reason: null,
+    pending_request_id: null,
+    current_limit: null,
+    cycle_end: null,
+    pending_cap: 2,
+  };
+  // Stale pending rows for retired targets can exceed the cap while targets remain.
+  const stale = { ...option, pending_count: 3 };
+  assert.equal(pendingCapReached(stale), false);
+  assert.equal(canOpenRequest(stale), true);
+  const full = {
+    ...option,
+    available: false,
+    disabled_reason: "A request is pending for every available target.",
+    pending_count: 3,
+  };
+  assert.equal(pendingCapReached(full), true);
+  assert.equal(canOpenRequest(full), true);
+  const quota = {
+    ...option,
+    type: "token_limit_increase",
+    available: false,
+    pending_cap: null,
+  };
+  assert.equal(pendingCapReached(quota), false);
+  assert.equal(canOpenRequest(quota), false);
+});

@@ -12,6 +12,7 @@ import {
   canSaveToolPermissions,
   canToggleTool,
   mergeRetainedSelection,
+  summarizeUnavailableTools,
 } from "../src/lib/tool-permissions.ts";
 import { ToolPermissionList } from "../src/app/components/tool-permissions/ToolPermissionList.tsx";
 
@@ -53,6 +54,25 @@ test("connection-unavailable tools are disabled without pretending a save is pen
   assert.match(html, /disabled=""/);
   assert.match(html, /Unavailable in proxy mode/);
   assert.doesNotMatch(html, /Pending save|>Active</);
+});
+
+test("role-restricted tools are not counted as unavailable in the connection mode", () => {
+  const restricted = "Requires developer access.";
+  assert.deepEqual(
+    summarizeUnavailableTools({
+      unavailable_tools: {
+        background_response: "Unavailable in proxy mode.",
+        analyze_code_workspace: restricted,
+        list_scm_servers: restricted,
+      },
+      role_restricted_tool_ids: ["analyze_code_workspace", "list_scm_servers"],
+    }),
+    { connection: 1, roleRestricted: 2 }
+  );
+  assert.deepEqual(
+    summarizeUnavailableTools({ unavailable_tools: { file_search: "Proxy." } }),
+    { connection: 1, roleRestricted: 0 }
+  );
 });
 
 test("retained blocked selections can be cleared but cannot be added again", () => {

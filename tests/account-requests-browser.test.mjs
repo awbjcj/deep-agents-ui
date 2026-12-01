@@ -26,6 +26,8 @@ test(
           import { ModelQuickPicker } from "./src/app/components/composer/ModelQuickPicker";
           import { AdminRequestInbox } from "./src/app/components/account-requests/AdminRequestInbox";
           import { UsersSection } from "./src/app/components/admin/UsersSection";
+          import { ConnectivityProvider } from "./src/providers/ConnectivityProvider";
+          import { UsageSidebar } from "./src/app/components/UsageSidebar";
           function AdminPeople() {
             const [revision, setRevision] = React.useState(0);
             return <>
@@ -57,7 +59,7 @@ test(
           }
           createRoot(document.getElementById("root")).render(
             <AuthProvider><NotificationsProvider><main className="@container/panel space-y-4 p-4">
-              {location.pathname === "/admin-view" ? <AdminPeople /> : location.search.includes("model=") ? <ModelQuickPicker accountId="user" /> : <Account />}
+              {location.pathname === "/admin-view" ? <AdminPeople /> : location.search.includes("model=") ? <ModelQuickPicker accountId="user" /> : location.search.includes("usage=") ? <ConnectivityProvider><div className="flex h-[90dvh] flex-col"><UsageSidebar /></div></ConnectivityProvider> : <Account />}
             </main></NotificationsProvider></AuthProvider>
           );
         `,
@@ -81,13 +83,15 @@ test(
     ];
     const hits = [];
     let notifications = [];
-    let email = "old@aptiv.com";
+    let email = `${"engineering".repeat(5)}@account-verification.example.com`;
+    let emailVerifiedAt = null;
     let pendingEmail = null;
     let activeGrant = true;
     let exportAttempts = 0;
     async function open(role, width, dark = false, search = "") {
       const page = await browser.newPage({
         viewport: { width, height: 800 },
+        hasTouch: search === "?usage=1" && width < 400,
         reducedMotion: width < 400 ? "reduce" : "no-preference",
       });
       page.on("pageerror", (error) => errors.push(error.message));
@@ -126,7 +130,7 @@ test(
               username: role,
               user_id: role,
               email,
-              email_verified_at: date,
+              email_verified_at: emailVerifiedAt,
               email_change_available: true,
               pending_email_change: pendingEmail,
             },
@@ -183,8 +187,11 @@ test(
         if (path === "/api/user/email-change/verify") {
           assert.deepEqual(req.postDataJSON(), { verification_code: "123456" });
           email = pendingEmail.email;
+          emailVerifiedAt = date;
           pendingEmail = null;
-          return route.fulfill({ json: { email, email_verified_at: date } });
+          return route.fulfill({
+            json: { email, email_verified_at: emailVerifiedAt },
+          });
         }
         if (path === "/api/user/data-export") {
           assert.deepEqual(req.postDataJSON(), {
@@ -207,6 +214,67 @@ test(
         }
         if (path === "/api/admin/users") {
           return route.fulfill({ json: { users: accounts } });
+        }
+        if (path === "/api/user/token-usage") {
+          return route.fulfill({
+            json: {
+              used: 30,
+              limit: 300,
+              pct: 10,
+              display_reset: "3d",
+              is_unlimited: false,
+              enforced: "tokens",
+            },
+          });
+        }
+        if (path === "/api/user/token-usage/history") {
+          const days = new URL(req.url()).searchParams.get("days");
+          if (days === "30")
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          const base = {
+            provider: "openai",
+            model: "gpt-5-mini",
+            billing_source: "org",
+            weighted_tokens: 10,
+            cost_micros: 250,
+          };
+          return route.fulfill({
+            json: {
+              start:
+                days === "90"
+                  ? "2026-08-26"
+                  : days === "30"
+                    ? "2026-10-25"
+                    : "2026-11-17",
+              end: "2026-11-23",
+              buckets: [
+                { ...base, day: "2026-11-22", thinking_level: "low", calls: 1 },
+                {
+                  ...base,
+                  day: "2026-11-23",
+                  thinking_level: "high",
+                  calls: 4,
+                },
+                {
+                  ...base,
+                  day: "2026-11-23",
+                  model: "gpt-5",
+                  thinking_level: "high",
+                  calls: 2,
+                },
+                ...(days === "30"
+                  ? [
+                      {
+                        ...base,
+                        day: "2026-11-01",
+                        thinking_level: null,
+                        calls: 8,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          });
         }
         if (path === "/api/admin/users/other/grants")
           return route.fulfill({
@@ -696,7 +764,39 @@ test(
       const reportId = rows[0].id;
       await mobile.keyboard.press("Escape");
       await mobile.getByRole("tab", { name: "Privacy" }).click();
-      await mobile.getByText("Verified", { exact: true }).waitFor();
+      const emailSection = mobile.getByRole("region", { name: "Email" });
+      const emailHeading = emailSection.getByRole("heading", { name: "Email" });
+      const unverifiedBadge = emailSection.getByText("Unverified", {
+        exact: true,
+      });
+      const address = emailSection.getByText(email, { exact: true });
+      await unverifiedBadge.waitFor();
+      for (const width of [320, 768, 1024, 1440, 375]) {
+        await mobile.setViewportSize({ width, height: 800 });
+        const heading = await emailHeading.boundingBox();
+        const badge = await unverifiedBadge.boundingBox();
+        const emailText = await address.boundingBox();
+        assert.ok(
+          badge.x >= heading.x + heading.width,
+          `badge alignment at ${width}px`
+        );
+        assert.ok(
+          Math.abs(
+            badge.y + badge.height / 2 - (heading.y + heading.height / 2)
+          ) <= 1,
+          `badge centering at ${width}px`
+        );
+        assert.ok(
+          emailText.y >= badge.y + badge.height,
+          `address below the header at ${width}px`
+        );
+        assert.ok(
+          await emailSection.evaluate(
+            (section) => section.scrollWidth === section.clientWidth
+          ),
+          `email section fits at ${width}px`
+        );
+      }
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
         await mobile.screenshot({
           animations: "disabled",
@@ -721,6 +821,7 @@ test(
       await mobile.getByRole("button", { name: "Verify email" }).click();
       await mobile.getByText("Email verified and updated.").waitFor();
       await mobile.getByText("new@aptiv.com", { exact: true }).waitFor();
+      await emailSection.getByText("Verified", { exact: true }).waitFor();
       await mobile.getByRole("button", { name: "Export my data" }).click();
       await mobile
         .getByRole("checkbox", { name: "Include conversation history" })
@@ -781,11 +882,102 @@ test(
         .filter({ hasText: "Accounts" })
         .first()
         .click();
-      await triage.getByRole("button", { name: "Manage grants" }).click();
+      assert.equal(
+        await triage.getByRole("button", { name: /Manage grants/ }).count(),
+        0
+      );
+      const otherActions = triage.getByRole("button", {
+        name: `Actions for ${username}`,
+      });
+      const accountName = triage.getByText(username, { exact: true });
+      assert.equal(await accountName.getAttribute("title"), username);
+      assert.equal(
+        await accountName.evaluate((name) => getComputedStyle(name).whiteSpace),
+        "nowrap"
+      );
+      await otherActions.click();
+      await triage.getByRole("button", { name: /Manage grants/ }).click();
       await triage.getByRole("button", { name: /Revoke / }).click();
       await triage.getByText("This account has no active grants.").waitFor();
+      await triage.keyboard.press("Escape");
+      await otherActions.and(triage.locator(":focus")).waitFor();
       assert.ok(
         !hits.some(({ path }) => path === "/api/admin/users/admin/grants")
+      );
+
+      const usage = await open("user", 375, true, "?usage=1");
+      await usage.getByRole("heading", { name: "Weekly usage" }).waitFor();
+      await usage
+        .getByRole("heading", { name: "Model calls per day" })
+        .waitFor();
+      await usage
+        .getByRole("combobox", { name: "Model", exact: true })
+        .selectOption({ label: "GPT-5 mini · OpenAI" });
+      await usage
+        .getByRole("combobox", { name: "Thinking level" })
+        .selectOption({ label: "High" });
+      const breakdown = usage
+        .getByRole("heading", { name: "By model and thinking level" })
+        .locator("..");
+      assert.equal(await breakdown.getByRole("listitem").count(), 1);
+      await breakdown.getByText("4", { exact: true }).waitFor();
+      assert.equal(
+        await usage.evaluate(() => document.documentElement.scrollWidth),
+        375
+      );
+      const costMetric = usage.getByRole("button", {
+        name: /^Estimated cost,/,
+      });
+      await costMetric.click();
+      assert.equal(await costMetric.getAttribute("aria-pressed"), "true");
+      await usage
+        .getByRole("heading", { name: "Estimated cost per day" })
+        .waitFor();
+      const trend = usage.getByRole("group", {
+        name: "Estimated cost per day",
+      });
+      await trend.getByRole("button", { name: "Nov 23, $0.00025" }).focus();
+      await usage.keyboard.press("ArrowLeft");
+      await trend
+        .getByRole("button", { name: "Nov 22, $0.00", pressed: true })
+        .and(usage.locator(":focus"))
+        .waitFor();
+      await usage.getByText("Daily totals", { exact: true }).click();
+      await usage
+        .getByRole("table")
+        .getByText("$0.00025", { exact: true })
+        .waitFor();
+      await usage
+        .getByRole("combobox", { name: "Date range" })
+        .selectOption("30");
+      assert.equal(await costMetric.getAttribute("aria-pressed"), "true");
+      await usage.getByText(/^Oct 25.*Nov 23.*\(UTC\)$/).waitFor();
+      assert.ok(await usage.getByRole("table").isVisible());
+      assert.equal(await breakdown.getByRole("listitem").count(), 1);
+      await usage
+        .getByRole("combobox", { name: "Thinking level" })
+        .selectOption({ label: "All levels" });
+      await breakdown.getByText("Not recorded", { exact: true }).waitFor();
+      await usage
+        .getByRole("combobox", { name: "Date range" })
+        .selectOption("90");
+      const weeklyTrend = usage.getByRole("group", {
+        name: "Estimated cost per week",
+      });
+      const lastWeek = weeklyTrend.getByRole("button", {
+        name: /Nov 18.*23.*\$0\.0005/,
+      });
+      await lastWeek.tap();
+      assert.equal(await lastWeek.getAttribute("aria-pressed"), "true");
+      assert.equal(await weeklyTrend.getByRole("button").count(), 13);
+      assert.equal(await usage.getByRole("table").getByRole("row").count(), 91);
+      await usage.setViewportSize({ width: 1280, height: 720 });
+      await usage.evaluate(() =>
+        document.documentElement.classList.remove("dark")
+      );
+      assert.equal(
+        await usage.evaluate(() => document.documentElement.scrollWidth),
+        1280
       );
 
       notifications = [

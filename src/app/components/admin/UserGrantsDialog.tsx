@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { KeyRound } from "lucide-react";
 import useSWR from "swr";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { RequestDialogHeader } from "@/app/components/account-requests/RequestDialogHeader";
 import { requestDate } from "@/lib/account-requests";
 import {
@@ -18,13 +18,16 @@ import { useAuth } from "@/providers/AuthProvider";
 
 export function UserGrantsDialog({
   account,
+  onClose,
+  onCloseAutoFocus,
   onRevoked,
 }: {
   account: AdminUser;
+  onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
   onRevoked: (count: number) => void;
 }) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -34,7 +37,7 @@ export function UserGrantsDialog({
     error: loadError,
     mutate,
   } = useSWR(
-    open && user?.role === "admin"
+    user?.role === "admin"
       ? ["admin-user-grants", user.user_id, account.user_id]
       : null,
     () => apiListUserGrants(account.user_id)
@@ -102,26 +105,13 @@ export function UserGrantsDialog({
 
   return (
     <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) {
-          setError("");
-          setNotice("");
-        }
-      }}
+      open
+      onOpenChange={(open) => !open && onClose()}
     >
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-touch"
-        >
-          <KeyRound aria-hidden="true" /> Manage grants
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="grid-cols-[minmax(0,1fr)]">
+      <DialogContent
+        className="grid-cols-[minmax(0,1fr)]"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <RequestDialogHeader
           icon={KeyRound}
           title="Manage grants"

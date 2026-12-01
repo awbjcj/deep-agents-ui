@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { BadgeCheck, Mail, Shield } from "lucide-react";
 import useSWR from "swr";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   apiCancelEmailChange,
@@ -30,6 +31,7 @@ export function AccountPrivacySettings() {
   const [cancelling, setCancelling] = useState(false);
   const pending = profile?.pending_email_change;
   const email = profile ? profile.email : user?.email;
+  const verifiedAt = profile?.email_verified_at;
 
   async function refreshProfile(verification?: VerifiedEmailChange) {
     if (verification) {
@@ -85,35 +87,38 @@ export function AccountPrivacySettings() {
         aria-labelledby={id + "-email"}
         className="settings-surface min-w-0 space-y-3 p-3"
       >
-        <h3
-          id={id + "-email"}
-          className="flex items-center gap-2 text-sm font-semibold"
-        >
-          <Mail
-            className="text-primary size-4 shrink-0"
-            aria-hidden="true"
-          />{" "}
-          Email
-        </h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <p className="min-w-0 text-sm wrap-anywhere">
-            {email || "No email address on file"}
-          </p>
-          {profile?.email_verified_at && (
-            <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium">
-              <BadgeCheck
-                className="size-3.5"
-                aria-hidden="true"
-              />{" "}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3
+            id={id + "-email"}
+            className="flex items-center gap-2 text-sm font-semibold"
+          >
+            <Mail
+              className="text-primary size-4 shrink-0"
+              aria-hidden="true"
+            />
+            Email
+          </h3>
+          {verifiedAt && (
+            <Badge
+              variant="outline"
+              className="border-success bg-success-secondary [&>svg]:text-success shrink-0 whitespace-nowrap"
+            >
+              <BadgeCheck aria-hidden="true" />
               Verified
-            </span>
+            </Badge>
           )}
-          {email && profile?.email_verified_at === null && (
-            <span className="bg-muted text-muted-foreground inline-flex rounded-full px-2 py-0.5 text-xs font-medium">
+          {email && verifiedAt === null && (
+            <Badge
+              variant="outline"
+              className="border-border bg-muted text-muted-foreground shrink-0 whitespace-nowrap"
+            >
               Unverified
-            </span>
+            </Badge>
           )}
         </div>
+        <p className="text-sm wrap-anywhere">
+          {email || "No email address on file"}
+        </p>
         {pending && (
           <div className="bg-muted/50 space-y-1 rounded-md px-3 py-2 text-sm wrap-anywhere">
             <p className="font-medium">Verification pending</p>

@@ -25,6 +25,7 @@ import {
   isReport,
   isTargetRequest,
   parseQuotaAmount,
+  pendingCapReached,
   quotaLabel,
   requestDate,
   sourceSystems,
@@ -92,9 +93,7 @@ export function RequestForm({
   const currentAccess =
     target && "current_access" in target ? target.current_access : undefined;
   const requestedAccess = currentAccess === "read" ? "write" : access;
-  const capReached =
-    option.pending_cap != null &&
-    (option.pending_count ?? 0) >= option.pending_cap;
+  const capReached = pendingCapReached(option);
   const unavailable = Boolean(
     targetType &&
     (!target || pendingId || lockedTool || currentAccess === "write")
