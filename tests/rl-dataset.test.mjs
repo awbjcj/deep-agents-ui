@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  apiGetRlDatasetStats,
   downloadRlDataset,
   rlExportFilters,
   rlPreviewText,
@@ -38,24 +39,37 @@ test("export intersects curation scope with every applied session filter", () =>
   );
 });
 
-test("dynamic payload previews drop private keys at every depth and keep technical IDs", () => {
-  const raw = {
-    user_id: "private-id",
-    vsda_team_mapping: { netid: "private-NetID" },
-    files: [{ path: "relative/path.cpp", email: "owner@example.test" }],
-    workItems: [
-      {
-        key: "VSDA-1234",
-        displayName: "Private Name",
-        threadId: "private-thread",
-        actor: "[PERSON_1]",
-      },
-    ],
-  };
-  assert.deepEqual(JSON.parse(rlPreviewText(raw)), {
-    files: [{ path: "relative/path.cpp" }],
-    workItems: [{ key: "VSDA-1234", actor: "[PERSON_1]" }],
+test("Dataset stats label filters from the full tag catalog with a top-tag fallback", async (t) => {
+  const tag = (id) => ({
+    id,
+    label: `${id} label`,
+    description: "Reason",
+    polarity: "positive",
+    category: "domain",
+    domains: ["jira"],
+    tool_groups: ["jira"],
   });
+  const stats = {
+    total_sessions: 1,
+    total_ratings: 1,
+    star_histogram: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 1 },
+    curation_counts: {},
+    target_type_counts: {},
+    top_tags: [{ ...tag("precise_jql"), count: 1 }],
+    graphs: {},
+    models: {},
+    compressed_bytes: 1,
+    uncompressed_bytes: 1,
+  };
+  const responses = [
+    Response.json({ ...stats, tag_catalog: [tag("precise_jql"), tag("rare")] }),
+    Response.json(stats),
+  ];
+  t.mock.method(globalThis, "fetch", async () => responses.shift());
+  const ids = async () =>
+    (await apiGetRlDatasetStats()).tag_catalog.map((item) => item.id);
+  assert.deepEqual(await ids(), ["precise_jql", "rare"]);
+  assert.deepEqual(await ids(), ["precise_jql"]);
 });
 
 test("JSONL export streams to a supported save target and preserves filename and query", async (t) => {
@@ -104,4 +118,24 @@ test("JSONL export streams to a supported save target and preserves filename and
   } finally {
     delete globalThis.window;
   }
+});
+
+test("dynamic payload previews drop private keys at every depth and keep technical IDs", () => {
+  const raw = {
+    user_id: "private-id",
+    vsda_team_mapping: { netid: "private-NetID" },
+    files: [{ path: "relative/path.cpp", email: "owner@example.test" }],
+    workItems: [
+      {
+        key: "VSDA-1234",
+        displayName: "Private Name",
+        threadId: "private-thread",
+        actor: "[PERSON_1]",
+      },
+    ],
+  };
+  assert.deepEqual(JSON.parse(rlPreviewText(raw)), {
+    files: [{ path: "relative/path.cpp" }],
+    workItems: [{ key: "VSDA-1234", actor: "[PERSON_1]" }],
+  });
 });

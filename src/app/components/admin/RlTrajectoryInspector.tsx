@@ -33,12 +33,14 @@ import {
 export function RlTrajectoryInspector({
   sessionId,
   onClose,
-  onChange,
+  onCurated,
+  onDeleted,
   onRestoreFocus,
 }: {
   sessionId: string | null;
   onClose: () => void;
-  onChange: () => void;
+  onCurated: () => void;
+  onDeleted: () => void;
   onRestoreFocus: () => void;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -77,8 +79,11 @@ export function RlTrajectoryInspector({
           <SessionDetails
             key={sessionId}
             sessionId={sessionId}
-            onChange={onChange}
-            onDelete={onClose}
+            onCurated={onCurated}
+            onDeleted={() => {
+              onDeleted();
+              onClose();
+            }}
           />
         )}
       </DialogContent>
@@ -88,12 +93,12 @@ export function RlTrajectoryInspector({
 
 function SessionDetails({
   sessionId,
-  onChange,
-  onDelete,
+  onCurated,
+  onDeleted,
 }: {
   sessionId: string;
-  onChange: () => void;
-  onDelete: () => void;
+  onCurated: () => void;
+  onDeleted: () => void;
 }) {
   const [session, setSession] = useState<RlSession>();
   const [error, setError] = useState("");
@@ -123,7 +128,7 @@ function SessionDetails({
     try {
       const result = await apiCurateRlSession(sessionId, curationStatus);
       setSession((current) => current && { ...current, ...result });
-      onChange();
+      onCurated();
       toast.success("Curation status updated");
     } catch (error) {
       setActionError(
@@ -142,8 +147,7 @@ function SessionDetails({
     try {
       await apiDeleteRlSession(sessionId);
       toast.success("Session deleted");
-      onChange();
-      onDelete();
+      onDeleted();
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Could not delete the session."
