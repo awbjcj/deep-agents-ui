@@ -26,6 +26,7 @@ import {
   canSaveToolPermissions,
   mergeRetainedSelection,
   sameToolIds,
+  summarizeUnavailableTools,
   type UserToolPermissions,
 } from "@/lib/tool-permissions";
 
@@ -136,6 +137,7 @@ export function ToolPermissionsSidebar() {
   const availableIds = (snapshot?.allowed_tool_ids ?? []).filter(
     (id) => !snapshot?.unavailable_tools?.[id]
   );
+  const unavailableSummary = summarizeUnavailableTools(snapshot ?? {});
   useSettingsDraft(dirty || saving);
   const canSave = canSaveToolPermissions({
     hasSnapshot: Boolean(snapshot && policyResolved),
@@ -306,11 +308,10 @@ export function ToolPermissionsSidebar() {
                   {snapshot.effective_tool_ids.length} active
                   {snapshot.blocked_tool_ids.length > 0 &&
                     ` · ${snapshot.blocked_tool_ids.length} blocked by your administrator`}
-                  {Object.keys(snapshot.unavailable_tools ?? {}).length > 0
-                    ? ` · ${
-                        Object.keys(snapshot.unavailable_tools ?? {}).length
-                      } unavailable in ${snapshot.connection_mode} mode`
-                    : ""}
+                  {unavailableSummary.connection > 0 &&
+                    ` · ${unavailableSummary.connection} unavailable in ${snapshot.connection_mode} mode`}
+                  {unavailableSummary.roleRestricted > 0 &&
+                    ` · ${unavailableSummary.roleRestricted} need developer access`}
                 </p>
               </div>
 
