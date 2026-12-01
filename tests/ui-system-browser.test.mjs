@@ -282,6 +282,8 @@ test(
                 `${theme}, ${width}: ${section} retains a usable scroll area`
               );
               if (section === "Tools") {
+                // Tool categories are collapsed disclosures; open the last one.
+                await panel.locator("details > summary").last().click();
                 const last = panel.getByRole("checkbox").last();
                 await last.focus();
                 const control = await last.boundingBox();
