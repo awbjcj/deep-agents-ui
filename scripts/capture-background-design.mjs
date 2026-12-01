@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { staticServer } from "../tests/tool-permissions-browser.test.mjs";
+import { staticServer } from "../tests/tool-permissions-browser-fixture.mjs";
 
 // Capture the exported app with isolated local service fixtures, never real accounts.
 const { chromium } = await import(
@@ -58,7 +58,7 @@ try {
       );
       assert.equal(
         await page
-          .getByRole("button", { name: "Sign In", exact: true })
+          .getByRole("button", { name: "Sign in", exact: true })
           .isVisible(),
         true
       );
@@ -72,7 +72,7 @@ try {
       );
       if (phase === "after") {
         const coverage = await page
-          .locator(".depth-field__canvas")
+          .locator(".hive-field svg")
           .evaluate((canvas) => {
             const field = canvas.getBoundingClientRect();
             const shell = document
@@ -172,7 +172,7 @@ try {
       await themeButton.click();
 
       await page
-        .getByRole("button", { name: "Create an Account", exact: true })
+        .getByRole("button", { name: "Create an account", exact: true })
         .click();
       await page.getByLabel("Confirm password", { exact: false }).waitFor();
       await page.evaluate(() => {
