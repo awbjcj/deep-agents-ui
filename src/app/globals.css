@@ -1793,13 +1793,12 @@
     animation-delay: 60ms;
   }
 
-  /* Re-keyed on login/register/verify switches; not applied on first paint. */
-  [data-pointer-input] .auth-swap {
+  [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
     transition: opacity 150ms var(--ease-out);
   }
 
   @starting-style {
-    [data-pointer-input] .auth-swap {
+    [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
       opacity: 0;
     }
   }

@@ -225,7 +225,7 @@ export function SkillImportDialog({
           )}
           {preview && !loading && preview !== invalidatedPreview && (
             <>
-              <div>
+              <div className="skill-preview-summary">
                 <h4 className="text-sm font-semibold break-all">
                   {preview.package.name}
                 </h4>
