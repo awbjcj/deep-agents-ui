@@ -237,6 +237,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       removeSourceImage,
       isLoading,
       approvalSubmittingIds = [],
+      approvalQueuedIds = [],
       isThreadLoading,
       historyError,
       retryHistory,
@@ -478,9 +479,11 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 )}
                 {candidateIndex === -1 && outcomeStatus}
                 <PendingToolApprovals
+                  readTools={approvals?.readTools}
                   interrupts={interrupts}
                   onSubmit={resumeInterrupts}
                   submittingIds={approvalSubmittingIds}
+                  queuedIds={approvalQueuedIds}
                 />
                 <AgentActivity
                   label={

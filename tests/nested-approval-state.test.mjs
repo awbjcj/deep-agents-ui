@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pendingApprovalInterrupts } from "../src/app/utils/interruptResume.ts";
+import {
+  pendingApprovalInterrupts,
+  readApprovalCheckpoint,
+} from "../src/app/utils/interruptResume.ts";
 
 test("finds and deduplicates approvals across nested subagent snapshots", () => {
   const first = { id: "one", value: { action_requests: [] } };
@@ -103,4 +106,17 @@ test("the SDK's camelCase aliases match the raw server review", async () => {
     ),
     { a: approval }
   );
+});
+
+test("cancelling an approval during retry backoff prevents a second checkpoint GET", async () => {
+  const controller = new AbortController();
+  let attempts = 0;
+  const pending = readApprovalCheckpoint(async () => {
+    attempts++;
+    throw Object.assign(new Error("Unavailable"), { status: 503 });
+  }, controller.signal);
+  await new Promise(setImmediate);
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(attempts, 1);
 });

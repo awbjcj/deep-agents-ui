@@ -1,24 +1,44 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type {
+  ApprovalDecisions,
+  ApprovalInterrupt,
+} from "@/app/utils/interruptResume";
 
 const EMPTY_IDS: readonly string[] = [];
 
-/** Queue thread resumes while keeping each interrupt's controls independent. */
+interface Review {
+  resume: ApprovalDecisions;
+  reviewed: readonly ApprovalInterrupt[];
+}
+
+type SubmissionResult = readonly string[] | false;
+
+interface Submission {
+  reviews: Review[];
+  promise: Promise<SubmissionResult>;
+  signal: AbortSignal;
+  controller: AbortController;
+  acceptedIds: Set<string>;
+  queued: boolean;
+}
+
+interface SubmissionControls {
+  isCurrent: () => boolean;
+  signal: AbortSignal;
+  takeReviews: () => readonly Review[];
+  onAccepted: (ids: readonly string[]) => void;
+}
+
+/** Serialize thread resumes and collect manual decisions until checkpoint validation. */
 export function useApprovalSubmission(scope: string, connection: object) {
   const session = useMemo(
     () => ({
       scope,
       connection,
-      pending: new Map<
-        string,
-        {
-          promise: Promise<void>;
-          signal: AbortSignal;
-          controller: AbortController;
-          acceptedIds: Set<string>;
-        }
-      >(),
+      pending: new Map<string, Submission>(),
+      collecting: null as Submission | null,
       tail: Promise.resolve(),
       generation: 0,
     }),
@@ -30,25 +50,22 @@ export function useApprovalSubmission(scope: string, connection: object) {
     session,
     ids: EMPTY_IDS,
     acceptedIds: EMPTY_IDS,
+    queuedIds: EMPTY_IDS,
   });
-  useEffect(
-    () => () => {
-      session.generation += 1;
-      session.pending.forEach((entry) => entry.controller.abort());
-    },
-    [session]
-  );
+  const cancelQueued = useCallback(() => {
+    session.generation += 1;
+    session.collecting = null;
+    session.pending.forEach((entry) => entry.controller.abort());
+  }, [session]);
+  useEffect(() => cancelQueued, [cancelQueued]);
 
   const submit = useCallback(
     (
-      ids: readonly string[],
-      action: (
-        isCurrent: () => boolean,
-        signal: AbortSignal,
-        onAccepted: (ids: readonly string[]) => void
-      ) => Promise<void>,
+      review: Review,
+      action: (controls: SubmissionControls) => Promise<SubmissionResult>,
       signal?: AbortSignal
-    ): Promise<void> => {
+    ): Promise<SubmissionResult> => {
+      const ids = Object.keys(review.resume);
       const existing = ids
         .map((id) => session.pending.get(id))
         .find((entry) => entry && !entry.signal.aborted);
@@ -59,84 +76,97 @@ export function useApprovalSubmission(scope: string, connection: object) {
           new Error("An approval is already being submitted.")
         );
       }
+      const publish = () => {
+        if (current.current !== session) return;
+        const pending = [...session.pending];
+        setState({
+          session,
+          ids: pending.map(([id]) => id),
+          acceptedIds: pending
+            .filter(([id, item]) => item.acceptedIds.has(id))
+            .map(([id]) => id),
+          queuedIds: pending
+            .filter(([, item]) => item.queued)
+            .map(([id]) => id),
+        });
+      };
+
+      // Automatic reviews have independent opt-out signals. Only manual
+      // decisions can share the same request and cancellation lifetime.
+      const collecting = session.collecting;
+      if (!signal && collecting && !collecting.signal.aborted) {
+        collecting.reviews.push(review);
+        ids.forEach((id) => session.pending.set(id, collecting));
+        publish();
+        return collecting.promise;
+      }
       const generation = session.generation;
       const controller = new AbortController();
       const actionSignal = signal
         ? AbortSignal.any([signal, controller.signal])
         : controller.signal;
-      const entry = {
-        promise: Promise.resolve(),
+      const entry: Submission = {
+        reviews: [review],
+        promise: Promise.resolve(false),
         signal: actionSignal,
         controller,
-        acceptedIds: new Set<string>(),
+        acceptedIds: new Set(),
+        queued: session.pending.size > 0,
       };
-      const snapshot = () => ({
-        session,
-        ids: [...session.pending.keys()],
-        acceptedIds: [...session.pending].flatMap(([id, item]) =>
-          item.acceptedIds.has(id) ? [id] : []
-        ),
-      });
-      // One SDK stream owns the thread. Serialize transport, not human review.
-      const pending = session.tail
+      session.collecting = signal ? null : entry;
+      const takeReviews = () => {
+        if (session.collecting === entry) session.collecting = null;
+        return entry.reviews;
+      };
+      const isCurrent = () =>
+        current.current === session &&
+        generation === session.generation &&
+        !actionSignal.aborted;
+      entry.promise = session.tail
         .then(async () => {
-          if (
-            current.current !== session ||
-            generation !== session.generation ||
-            actionSignal.aborted
-          )
-            return;
-          await action(
-            () =>
-              current.current === session &&
-              generation === session.generation &&
-              !actionSignal.aborted,
-            actionSignal,
-            (acceptedIds) => {
-              if (
-                current.current !== session ||
-                generation !== session.generation ||
-                actionSignal.aborted
-              )
-                return;
+          if (!isCurrent()) return false;
+          if (entry.queued) {
+            entry.queued = false;
+            publish();
+          }
+          return action({
+            isCurrent,
+            signal: actionSignal,
+            takeReviews,
+            onAccepted(acceptedIds) {
+              if (!isCurrent()) return;
               acceptedIds.forEach((id) => {
                 if (session.pending.get(id) === entry)
                   entry.acceptedIds.add(id);
               });
-              setState((previous) =>
-                previous.session === session ? snapshot() : previous
-              );
-            }
-          );
+              publish();
+            },
+          });
         })
         .finally(() => {
-          ids.forEach((id) => {
-            if (session.pending.get(id) === entry) session.pending.delete(id);
-          });
-          setState((previous) =>
-            previous.session === session ? snapshot() : previous
-          );
+          if (session.collecting === entry) session.collecting = null;
+          for (const [id, owner] of session.pending)
+            if (owner === entry) session.pending.delete(id);
+          publish();
         });
-      entry.promise = pending;
       ids.forEach((id) => session.pending.set(id, entry));
-      session.tail = pending.catch(() => {});
-      setState(snapshot());
-      return pending;
+      session.tail = entry.promise.then(
+        () => {},
+        () => {}
+      );
+      publish();
+      return entry.promise;
     },
     [session]
   );
-  const cancelQueued = useCallback(() => {
-    session.generation += 1;
-    session.pending.forEach((entry) => entry.controller.abort());
-  }, [session]);
   const submittingIds = state.session === session ? state.ids : EMPTY_IDS;
-  const acceptedIds = state.session === session ? state.acceptedIds : EMPTY_IDS;
 
   return {
     submit,
     cancelQueued,
     submittingIds,
-    acceptedIds,
+    acceptedIds: state.session === session ? state.acceptedIds : EMPTY_IDS,
+    queuedIds: state.session === session ? state.queuedIds : EMPTY_IDS,
     isSubmitting: submittingIds.length > 0,
   };
 }

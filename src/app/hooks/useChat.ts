@@ -19,9 +19,11 @@ import {
 import { v4 as uuidv4 } from "uuid";
 import type { TodoItem } from "@/app/types/types";
 import {
+  ApprovalPreflightError,
   ApprovalReviewError,
   currentApprovalDecisions,
   pendingApprovalInterrupts,
+  readApprovalCheckpoint,
   validateResumeIds,
   type ApprovalDecisions,
   type ApprovalInterrupt,
@@ -556,6 +558,7 @@ export function useChat({
     submit: trackApprovalSubmission,
     isSubmitting: isApprovalSubmitting,
     submittingIds: approvalSubmittingIds,
+    queuedIds: approvalQueuedIds,
     acceptedIds: acceptedApprovalIds,
     cancelQueued: cancelQueuedApprovals,
   } = useApprovalSubmission(approvalScope, client);
@@ -1396,18 +1399,24 @@ export function useChat({
       }
       let dispatchedIds: string[] | null = null;
       try {
-        await trackApprovalSubmission(
-          requestedIds,
-          async (isCurrent, actionSignal, onAccepted) => {
+        const result = await trackApprovalSubmission(
+          { resume, reviewed },
+          async ({
+            isCurrent,
+            signal: actionSignal,
+            onAccepted,
+            takeReviews,
+          }) => {
             if (!threadId) throw new Error("No conversation is selected.");
             const readHead = () =>
-              client.threads.getState<StateType>(threadId, undefined, {
-                subgraphs: true,
-                signal: AbortSignal.any([
-                  actionSignal,
-                  AbortSignal.timeout(15000),
-                ]),
-              });
+              readApprovalCheckpoint(
+                (signal) =>
+                  client.threads.getState<StateType>(threadId, undefined, {
+                    subgraphs: true,
+                    signal,
+                  }),
+                actionSignal
+              );
             const publishHead = async (
               state: ThreadState<StateType>,
               interrupts: ReturnType<typeof pendingApprovalInterrupts>
@@ -1428,22 +1437,37 @@ export function useChat({
             try {
               snapshot = await readHead();
             } catch (error) {
-              if (!isCurrent()) return;
-              throw error;
+              if (!isCurrent()) return false;
+              throw new ApprovalPreflightError(
+                "Could not load the current approval. Try again when the connection is available.",
+                { cause: error }
+              );
             }
-            if (!isCurrent() || threadIdRef.current !== threadId) return;
+            if (!isCurrent() || threadIdRef.current !== threadId) return false;
             const pending = pendingApprovalInterrupts(snapshot);
-            const current = currentApprovalDecisions(resume, reviewed, pending);
-            const ids = Object.keys(current);
-            if (ids.length !== requestedIds.length) {
-              await publishHead(snapshot, pending);
-              if (!isCurrent() || threadIdRef.current !== threadId) return;
-              if (!mode)
-                throw new ApprovalReviewError(
-                  "This approval is no longer pending. Review the current action."
-                );
+            const current: ApprovalDecisions = {};
+            let stale = false;
+            for (const review of takeReviews()) {
+              const matching = currentApprovalDecisions(
+                review.resume,
+                review.reviewed,
+                pending
+              );
+              const complete =
+                Object.keys(matching).length ===
+                Object.keys(review.resume).length;
+              if (!complete) stale = true;
+              // A manual "Review together" submission stays atomic. A stale
+              // submission doesn't invalidate independent clicks in this batch.
+              if (complete || mode) Object.assign(current, matching);
             }
-            if (!ids.length) return;
+            const ids = Object.keys(current);
+            if (stale) {
+              await publishHead(snapshot, pending);
+              if (!isCurrent() || threadIdRef.current !== threadId)
+                return false;
+            }
+            if (!ids.length) return [];
             let streamError: unknown;
             let failedRun: { run_id: string; thread_id: string } | undefined;
             const activeResume = {
@@ -1514,10 +1538,12 @@ export function useChat({
                 { cause: streamError }
               );
             }
-            if (!isCurrent() || threadIdRef.current !== threadId) return;
+            if (!isCurrent() || threadIdRef.current !== threadId)
+              return dispatchedIds ?? false;
             try {
               const latest = await readHead();
-              if (!isCurrent() || threadIdRef.current !== threadId) return;
+              if (!isCurrent() || threadIdRef.current !== threadId)
+                return dispatchedIds ?? false;
               const pending = pendingApprovalInterrupts(latest);
               const remaining = new Set(pending.map((item) => item.id));
               await publishHead(latest, pending);
@@ -1527,15 +1553,22 @@ export function useChat({
                 );
               }
             } catch (error) {
-              if (!isCurrent()) return;
+              if (!isCurrent()) return dispatchedIds ?? false;
               cancelQueuedApprovals();
               throw error;
             }
             onHistoryRevalidate?.();
+            return ids;
           },
           signal
         );
-        return dispatchedIds ?? false;
+        if (result === false) return false;
+        const sent = requestedIds.filter((id) => result.includes(id));
+        if (!mode && sent.length !== requestedIds.length)
+          throw new ApprovalReviewError(
+            "This approval is no longer pending. Review the current action."
+          );
+        return sent;
       } catch (error) {
         if (signal?.aborted && !dispatchedIds) return false;
         throw error;
@@ -1688,6 +1721,7 @@ export function useChat({
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,
+      approvalQueuedIds,
       isThreadLoading,
       serverQueuedCount,
       messageQueue,
@@ -1726,6 +1760,7 @@ export function useChat({
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,
+      approvalQueuedIds,
       isThreadLoading,
       serverQueuedCount,
       messageQueue,

@@ -227,7 +227,7 @@ export function ToolApprovalInterrupt({
           <div className="flex min-w-0 flex-col gap-0.5">
             {!embedded && (
               <span className="text-sm leading-5 font-semibold">
-                Approval required
+                {isLoading ? "Submitting decision" : "Approval required"}
               </span>
             )}
             <code
