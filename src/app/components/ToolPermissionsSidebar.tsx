@@ -45,8 +45,6 @@ export function ToolPermissionsSidebar() {
   const snapshotRef = useRef<UserToolPermissions | null>(null);
   const draftRef = useRef<string[]>([]);
   const draftGeneration = useRef(0);
-  const requestGeneration = useRef(0);
-  const mutationGeneration = useRef(0);
   const accountGeneration = useRef(0);
   const loadController = useRef<AbortController | null>(null);
   const saveController = useRef<AbortController | null>(null);
@@ -59,8 +57,6 @@ export function ToolPermissionsSidebar() {
   const loadPermissions = useCallback(
     async (preserveDirty: boolean) => {
       if (!accountKey) return;
-      const generation = ++requestGeneration.current;
-      const startedAfterMutation = mutationGeneration.current;
       loadController.current?.abort();
       const controller = new AbortController();
       loadController.current = controller;
@@ -69,11 +65,7 @@ export function ToolPermissionsSidebar() {
       setError(null);
       try {
         const response = await apiGetUserToolPermissions(controller.signal);
-        if (
-          generation !== requestGeneration.current ||
-          startedAfterMutation !== mutationGeneration.current
-        )
-          return;
+        if (controller.signal.aborted) return;
         const previous = snapshotRef.current;
         const keepDirty =
           preserveDirty &&
@@ -95,7 +87,7 @@ export function ToolPermissionsSidebar() {
         if (controller.signal.aborted) return;
         setError(errorMessage(cause, "Couldn’t load your tools."));
       } finally {
-        if (generation === requestGeneration.current) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
     [accountKey, applyDraft]
@@ -103,7 +95,6 @@ export function ToolPermissionsSidebar() {
 
   useEffect(() => {
     accountGeneration.current += 1;
-    requestGeneration.current += 1;
     loadController.current?.abort();
     saveController.current?.abort();
     snapshotRef.current = null;
@@ -126,7 +117,6 @@ export function ToolPermissionsSidebar() {
       window.removeEventListener(CONNECTIVITY_CHANGED_EVENT, refreshOnFocus);
       loadController.current?.abort();
       saveController.current?.abort();
-      requestGeneration.current += 1;
       accountGeneration.current += 1;
     };
   }, [accountKey, loadPermissions]);
@@ -183,7 +173,7 @@ export function ToolPermissionsSidebar() {
         controller.signal
       );
       if (!isCurrentSave()) return;
-      mutationGeneration.current += 1;
+      loadController.current?.abort();
       snapshotRef.current = response;
       setSnapshot(response);
       if (draftGeneration.current === submittedGeneration) {
@@ -202,7 +192,6 @@ export function ToolPermissionsSidebar() {
           `${cause.message} Your draft is still here. Review the refreshed restrictions before saving again.`
         );
       } else {
-        requestGeneration.current += 1;
         loadController.current?.abort();
         setPolicyResolved(false);
         setError(errorMessage(cause, "Couldn’t save your tool choices."));

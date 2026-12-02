@@ -27,9 +27,25 @@ test("login points at the first empty field", () => {
     "username"
   );
   assert.equal(
-    fieldOf(validateLogin({ username: "a", password: "   " })),
+    fieldOf(validateLogin({ username: "a", password: "" })),
     "password"
   );
+});
+
+test("password checks match registration and login boundaries", () => {
+  for (const [password, valid] of [
+    [" ".repeat(8), true],
+    ["🔑".repeat(4), false],
+    ["🔑".repeat(18), true],
+    ["🔑".repeat(18) + "a", false],
+  ]) {
+    const error = validateRegistration(
+      registration({ password, confirmPassword: password })
+    );
+    assert.equal(fieldOf(error), valid ? null : "password");
+    if (valid)
+      assert.equal(validateLogin({ username: "alice", password }), null);
+  }
 });
 
 test("registration reports the first failing field in visual order", () => {

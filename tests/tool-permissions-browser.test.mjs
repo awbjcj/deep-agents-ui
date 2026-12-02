@@ -319,6 +319,83 @@ test(
 
       for (const panel of ["admin", "personal"]) {
         await t.test(
+          `${panel} ignores a refresh superseded by a save`,
+          async () => {
+            const { page, context } = await authenticatedPage(
+              browser,
+              fixture,
+              makePolicyFixture(),
+              "admin"
+            );
+            const saveStarted = deferred();
+            const readStarted = deferred();
+            const releaseSave = deferred();
+            const releaseRead = deferred();
+            try {
+              if (panel === "admin") await openAdminTools(page);
+              else {
+                await openWorkspaceTools(page);
+                await expandToolGroups(page.locator("#right-panel details"));
+              }
+              await page
+                .getByRole("checkbox", { name: "Send email", exact: true })
+                .check();
+              await page.route(
+                panel === "admin"
+                  ? "**/api/admin/tool-permissions**"
+                  : "**/api/user/tool-permissions",
+                async (route) => {
+                  if (route.request().method() === "PUT") {
+                    saveStarted.resolve();
+                    await releaseSave.promise;
+                    return route.fallback();
+                  }
+                  readStarted.resolve();
+                  await releaseRead.promise;
+                  return json(
+                    route,
+                    { detail: "Superseded refresh failed" },
+                    503
+                  );
+                }
+              );
+              await page.getByRole("button", { name: "Save changes" }).click();
+              await saveStarted.promise;
+              await page.evaluate(() =>
+                window.dispatchEvent(new Event("focus"))
+              );
+              await readStarted.promise;
+              releaseSave.resolve();
+              await page
+                .getByText(
+                  panel === "admin"
+                    ? "User tier tools saved."
+                    : "Tool choices saved."
+                )
+                .waitFor();
+              releaseRead.resolve();
+              await page
+                .getByRole("checkbox", { name: "Send email", exact: true })
+                .uncheck();
+              assert.equal(
+                await page.getByText("Superseded refresh failed").count(),
+                0
+              );
+              assert.equal(
+                await page
+                  .getByRole("button", { name: "Save changes" })
+                  .isEnabled(),
+                true
+              );
+            } finally {
+              releaseSave.resolve();
+              releaseRead.resolve();
+              await context.close();
+            }
+          }
+        );
+
+        await t.test(
           `${panel} dirty focus refresh requires review of concurrent changes`,
           async () => {
             const policy = makePolicyFixture();

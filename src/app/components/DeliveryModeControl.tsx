@@ -13,10 +13,10 @@ import type { MessageDelivery } from "@/lib/message-delivery";
 import {
   COMPOSER_OPTION_ROW,
   COMPOSER_TRIGGER,
-  ComposerMenuOption,
   OPTION_TILE_TONE,
   TRIGGER_TONE,
-} from "./ComposerMenuOption";
+} from "./composerMenuStyles";
+import { ComposerMenuOption } from "./ComposerMenuOption";
 
 const OPTIONS: Record<
   MessageDelivery,

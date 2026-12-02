@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link2, Paperclip, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ComposerMenuOption, PRESS_FEEDBACK } from "./ComposerMenuOption";
+import { ComposerMenuOption } from "./ComposerMenuOption";
+import { PRESS_FEEDBACK } from "./composerMenuStyles";
 
 const ITEM =
   "group flex w-full rounded-lg px-2 py-2 text-left outline-none transition-colors duration-150 hover:bg-primary/5 focus-visible:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent motion-reduce:transition-none";

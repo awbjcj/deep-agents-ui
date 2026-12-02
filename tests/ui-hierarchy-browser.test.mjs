@@ -5,6 +5,7 @@ import test from "node:test";
 import { DEFAULT_SKILL_LIMITS } from "../src/lib/skill-drafts.ts";
 import {
   authenticatedPage,
+  deferred,
   makePolicyFixture,
   staticServer,
 } from "./tool-permissions-browser-fixture.mjs";
@@ -48,9 +49,17 @@ test(
         });
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
+        const recoveryReloads = [];
+        page.on("request", (request) => {
+          const url = new URL(request.url());
+          if (request.isNavigationRequest() && url.searchParams.has("_cb"))
+            recoveryReloads.push(url.pathname);
+        });
         const email = "browser-test@aptiv.com";
-        await page.route(`${server.origin}/api/auth/**`, (route) => {
+        const registration = deferred();
+        await page.route(`${server.origin}/api/auth/**`, async (route) => {
           const path = new URL(route.request().url()).pathname;
+          if (path === "/api/auth/register/init") await registration.promise;
           const body = {
             "/api/auth/registration-policy": { require_invitation_code: true },
             "/api/auth/register/init": {
@@ -59,6 +68,7 @@ test(
               expires_in_minutes: 15,
             },
             "/api/auth/forgot-password": { sent: true },
+            "/api/auth/password-reset-confirmations": {},
           }[path];
           return body ? route.fulfill({ json: body }) : route.abort();
         });
@@ -104,6 +114,10 @@ test(
           await page
             .getByRole("button", { name: "Send verification code" })
             .click();
+          assert.ok(
+            await page.getByRole("button", { name: "Sign in" }).isDisabled()
+          );
+          registration.resolve();
           await page
             .getByRole("heading", { name: "Verify your email" })
             .waitFor();
@@ -129,11 +143,30 @@ test(
             /is verified and email recovery is available/
           );
           await capture(page, "reset-375-dark");
+          await page.goto(
+            `${server.baseUrl}reset-password#token=${"a".repeat(43)}`
+          );
+          await page
+            .getByLabel("New password", { exact: true })
+            .fill("reset-password1!");
+          await page
+            .getByLabel("Confirm new password")
+            .fill("reset-password1!");
+          assert.equal(new URL(page.url()).hash, "");
+          await page.getByRole("button", { name: "Update password" }).click();
+          await page
+            .getByRole("heading", { name: "Password updated", level: 1 })
+            .waitFor();
           await page.getByRole("link", { name: "Back to sign in" }).click();
           await page
             .getByRole("heading", { name: "Sign in", exact: true })
             .waitFor();
           assert.deepEqual(errors, []);
+          assert.deepEqual(
+            recoveryReloads,
+            [],
+            "fresh auth pages must keep form state"
+          );
         } finally {
           await page.context().close();
         }

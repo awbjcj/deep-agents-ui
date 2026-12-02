@@ -22,7 +22,7 @@ import {
   ReasoningEffortControl,
   TaskBudgetControl,
 } from "@/app/components/ModelInferenceControls";
-import { COMPOSER_TRIGGER, TRIGGER_TONE } from "../ComposerMenuOption";
+import { COMPOSER_TRIGGER, TRIGGER_TONE } from "../composerMenuStyles";
 import { ModelList, OutputStepper, ThinkingRow } from "./ModelPickerSections";
 import { RequestActions } from "@/app/components/account-requests/RequestActions";
 

@@ -8,7 +8,7 @@ import { AuthField, AuthStatus } from "@/app/components/auth/AuthField";
 import { AuthHeading } from "@/app/components/auth/AuthHeading";
 import { AuthShell } from "@/app/components/auth/AuthShell";
 import { apiConfirmPasswordReset, clearAuthUser } from "@/lib/auth";
-import { MIN_PASSWORD_LENGTH } from "@/lib/auth-validation";
+import { newPasswordError } from "@/lib/auth-validation";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -33,11 +33,9 @@ export default function ResetPasswordPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
-    if (
-      Array.from(password).length < MIN_PASSWORD_LENGTH ||
-      new TextEncoder().encode(password).length > 72
-    ) {
-      setError("Use at least 8 characters and no more than 72 bytes.");
+    const passwordError = newPasswordError(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (password !== confirmation) {
