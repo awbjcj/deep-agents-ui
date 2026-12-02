@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Clock3 } from "lucide-react";
 import { actionApprovalPermissions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
@@ -75,12 +75,39 @@ function QueuedReview({
   actions: ToolApprovalInterruptData["action_requests"];
   children: ReactNode;
 }) {
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
+  const wasQueued = useRef(queued);
+  // Hiding the panel would drop keyboard focus to <body>; hand it to the
+  // queued status, and back to the panel if the queued decision is cancelled.
+  useLayoutEffect(() => {
+    if (wasQueued.current === queued) return;
+    wasQueued.current = queued;
+    const active = document.activeElement;
+    const lost = !active || active === document.body;
+    if (queued) {
+      if (lost || panelRef.current?.contains(active)) {
+        statusRef.current?.focus();
+        restoreFocus.current = true;
+      }
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      if (lost) {
+        panelRef.current
+          ?.querySelector<HTMLElement>("button:not(:disabled), textarea, input")
+          ?.focus();
+      }
+    }
+  }, [queued]);
   return (
     <>
       {queued && (
         <p
+          ref={statusRef}
+          tabIndex={-1}
           role="status"
-          className="text-muted-foreground mt-4 flex items-start gap-2 text-sm"
+          className="text-muted-foreground mt-4 flex items-start gap-2 text-sm outline-none"
         >
           <Clock3
             size={16}
@@ -96,7 +123,12 @@ function QueuedReview({
           </span>
         </p>
       )}
-      <div hidden={queued}>{children}</div>
+      <div
+        ref={panelRef}
+        hidden={queued}
+      >
+        {children}
+      </div>
     </>
   );
 }

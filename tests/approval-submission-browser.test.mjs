@@ -174,6 +174,11 @@ test(
         .getByRole("status")
         .filter({ hasText: "Decision queued for create_jira_ticket" });
       await queued.waitFor();
+      // Hiding the focused review hands keyboard focus to the queued status.
+      assert.equal(
+        await queued.evaluate((status) => status === document.activeElement),
+        true
+      );
       assert.equal(await otherApprove.count(), 0);
       assert.equal(await page.evaluate(() => window.calls), callsBeforeQueue);
       await page.evaluate(() =>
@@ -203,6 +208,13 @@ test(
       assert.equal(
         await page.evaluate(() => window.calls),
         callsBeforeStop + 1
+      );
+      // Cancelling the queued decision returns focus to its review.
+      assert.equal(
+        await second.evaluate((review) =>
+          review.contains(document.activeElement)
+        ),
+        true
       );
 
       // A partially accepted batch must leave the other review visible.
