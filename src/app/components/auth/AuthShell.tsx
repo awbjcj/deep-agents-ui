@@ -2,7 +2,7 @@
 
 import { AuthBrandPanel } from "@/app/components/auth/AuthBrandPanel";
 import { AuthThemeToggle } from "@/app/components/auth/AuthThemeToggle";
-import { HiveField } from "@/app/components/auth/AgentHive";
+import { AgentLoop } from "@/app/components/auth/AgentLoop";
 import { DepthField } from "@/app/components/auth/DepthField";
 import { cn } from "@/lib/utils";
 import { useEffect, useState, type ReactNode } from "react";
@@ -10,17 +10,11 @@ import { useEffect, useState, type ReactNode } from "react";
 interface AuthShellProps {
   /** Document title prefix; React hoists the `<title>` into `<head>`. */
   title: string;
-  className?: string;
-  hive?: boolean;
+  login?: boolean;
   children: ReactNode;
 }
 
-export function AuthShell({
-  title,
-  className,
-  hive,
-  children,
-}: AuthShellProps) {
+export function AuthShell({ title, login, children }: AuthShellProps) {
   const [currentYear, setCurrentYear] = useState<number | null>(null);
 
   useEffect(() => {
@@ -28,9 +22,9 @@ export function AuthShell({
   }, []);
 
   return (
-    <div className={cn("auth-shell", className)}>
+    <div className={cn("auth-shell", login && "auth-shell--login")}>
       <title>{`${title} · VSDA Deep Agent`}</title>
-      {hive ? <HiveField /> : <DepthField />}
+      {login ? <AgentLoop /> : <DepthField />}
       <AuthBrandPanel />
 
       <div className="auth-panel">

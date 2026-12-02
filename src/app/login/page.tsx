@@ -202,8 +202,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title={headline}
-      className="auth-shell--login"
-      hive
+      login
     >
       <div
         key={mode}
