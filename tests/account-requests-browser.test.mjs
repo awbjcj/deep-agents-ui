@@ -986,11 +986,18 @@ test(
         name: "Estimated cost per week",
       });
       const lastWeek = weeklyTrend.getByRole("button", {
-        name: /Nov 18.*23.*\$0\.0005/,
+        name: /Nov 17.*23.*\$0\.0005/,
       });
       await lastWeek.tap();
       assert.equal(await lastWeek.getAttribute("aria-pressed"), "true");
       assert.equal(await weeklyTrend.getByRole("button").count(), 13);
+      assert.match(
+        await weeklyTrend
+          .getByRole("button")
+          .first()
+          .getAttribute("aria-label"),
+        /^Aug 26.*31,/
+      );
       assert.equal(await usage.getByRole("table").getByRole("row").count(), 91);
       await usage.setViewportSize({ width: 1280, height: 720 });
       await usage.evaluate(() =>

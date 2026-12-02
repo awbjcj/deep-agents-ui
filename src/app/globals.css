@@ -1849,15 +1849,16 @@
   .auth-card {
     animation-delay: 60ms;
   }
+}
 
+/* Opacity-only fades carry no movement, so reduced motion keeps them. */
+[data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
+  transition: opacity 150ms var(--ease-out);
+}
+
+@starting-style {
   [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
-    transition: opacity 150ms var(--ease-out);
-  }
-
-  @starting-style {
-    [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
-      opacity: 0;
-    }
+    opacity: 0;
   }
 }
 

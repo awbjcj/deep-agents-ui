@@ -132,8 +132,13 @@ function UsageTrend({
   const { field, label } = METRICS[metric];
   const periods: TrendPeriod[] = [];
   const step = weekly ? 7 : 1;
-  for (let index = 0; index < days.length; index += step) {
-    const group = days.slice(index, index + step);
+  // Any partial week is the oldest one, so the newest bar always covers a full week.
+  for (
+    let index = 0, size = days.length % step || step;
+    index < days.length;
+    index += size, size = step
+  ) {
+    const group = days.slice(index, index + size);
     const period = {
       ...EMPTY_TOTALS,
       day: group[0].day,
