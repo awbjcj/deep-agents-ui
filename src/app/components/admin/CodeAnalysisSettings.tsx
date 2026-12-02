@@ -946,7 +946,7 @@ export function CodeAnalysisSettings() {
                   key: "native-tokens",
                   label: "Token budget",
                   description:
-                    "Maximum model tokens available to one native analysis.",
+                    "Model tokens per distinct repository, pooled across the analysis.",
                   unit: "tokens",
                 }}
                 value={draft.native_max_tokens ?? ""}
@@ -963,7 +963,7 @@ export function CodeAnalysisSettings() {
                   key: "native-tools",
                   label: "Tool-call budget",
                   description:
-                    "Maximum tool calls available to one native analysis.",
+                    "Calls per distinct repository, pooled across the analysis.",
                   unit: "calls",
                 }}
                 value={draft.native_max_tool_calls ?? ""}
@@ -1158,7 +1158,7 @@ export function CodeAnalysisSettings() {
                     key: "copilot-tokens",
                     label: "Reported token threshold",
                     description:
-                      "Stops after observed usage reaches this threshold.",
+                      "Observed tokens per distinct repository, pooled across the analysis.",
                     unit: "tokens",
                   }}
                   value={draft.copilot_max_tokens ?? ""}
@@ -1174,7 +1174,7 @@ export function CodeAnalysisSettings() {
                     key: "copilot-tools",
                     label: "Source tool limit",
                     description:
-                      "Maximum source reads and searches per analysis.",
+                      "Source calls per distinct repository, pooled across the analysis.",
                     unit: "calls",
                   }}
                   value={draft.copilot_max_tool_calls ?? ""}
