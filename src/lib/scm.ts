@@ -44,9 +44,21 @@ export const scmServerSchema = z.object({
   credential_generation: z.number().int().positive().nullish(),
 });
 
-/** Operator-only server details excluded from the personal token endpoint. */
+/** Example endpoint per provider; Plastic uses native cm server addresses. */
+export const scmEndpointPlaceholders: Record<ScmProvider, string> = {
+  gerrit: "https://gerrit.example",
+  gitlab: "https://gitlab.example",
+  github: "https://github.example",
+  plastic: "ssl://plastic.example:8088 or org@cloud",
+};
+
+/**
+ * Operator-only server details excluded from the personal token endpoint.
+ * Plastic endpoints are native cm addresses (`host:8087`, `ssl://host:8088`,
+ * `org@cloud`), not URLs, so the backend owns per-provider endpoint rules.
+ */
 export const adminScmServerSchema = scmServerSchema.extend({
-  endpoint: z.string().url(),
+  endpoint: z.string().min(1),
   auth_profile: z.string().min(1),
   validation: operatorServerValidationSchema,
 });
@@ -61,7 +73,12 @@ export const scmServerInputSchema = adminScmServerSchema
     enabled: true,
     validation: true,
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      input.provider === "plastic" || z.url().safeParse(input.endpoint).success,
+    { path: ["endpoint"], message: "Enter an absolute HTTPS URL" }
+  );
 
 export const credentialViewSchema = z.object({
   server_id: z.string().min(1),

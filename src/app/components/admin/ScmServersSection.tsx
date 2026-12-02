@@ -20,6 +20,7 @@ import {
   listAdminScmServers,
   partitionScmServers,
   saveScmServer,
+  scmEndpointPlaceholders,
   scmProviderLabels,
   scmProviderSchema,
   type AdminScmServerView,
@@ -232,7 +233,7 @@ export function ScmServersSection() {
                     }
                     placeholder={
                       field === "endpoint"
-                        ? "https://scm.example"
+                        ? scmEndpointPlaceholders[draft.provider]
                         : field === "auth_profile"
                           ? "http_token"
                           : undefined

@@ -5,7 +5,9 @@ import {
   credentialStateText,
   credentialUpdate,
   partitionScmServers,
+  adminScmServerSchema,
   scmFieldKey,
+  scmServerInputSchema,
   scmServerSchema,
 } from "../src/lib/scm.ts";
 import { readFile } from "node:fs/promises";
@@ -220,4 +222,25 @@ test("GitHub servers require a login name and select pull requests by head", asy
     { label: "Fix braking", selector: "a".repeat(40), detail: "main" }
   );
   assert.equal(sourceResourceLabel("reviews", "github"), "Pull requests");
+});
+
+test("Plastic servers keep native cm endpoints while Git servers need URLs", () => {
+  const input = {
+    id: "plastic-cloud",
+    provider: "plastic",
+    display_name: "Plastic Cloud",
+    endpoint: "team@cloud",
+    auth_profile: "plastic",
+    enabled: true,
+    validation: {},
+  };
+  assert.equal(scmServerInputSchema.parse(input).endpoint, "team@cloud");
+  assert.equal(
+    adminScmServerSchema.parse({ ...input, generation: 1 }).endpoint,
+    "team@cloud"
+  );
+  assert.throws(
+    () => scmServerInputSchema.parse({ ...input, provider: "gerrit" }),
+    /HTTPS URL/
+  );
 });
