@@ -30,6 +30,8 @@ import { Button } from "@/components/ui/button";
 import { WelcomeState } from "./WelcomeState";
 import { TaskOutcomeStatus } from "./TaskOutcomeStatus";
 import { CodeAnalysisJobs } from "./CodeAnalysisJobs";
+import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
+import { groupAnalysisJobs } from "@/lib/code-analysis-timeline";
 import { RepositoryWorkspace } from "./RepositoryWorkspace";
 import {
   isLatestTaskOutcome,
@@ -162,15 +164,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       []
     );
     const [analysisRefresh, setAnalysisRefresh] = useState(0);
-    const [analysisVisibility, setAnalysisVisibility] = useState<{
-      threadId: string;
-      hasJobs: boolean;
-    } | null>(null);
-    const updateAnalysisVisibility = useCallback(
-      (threadId: string, hasJobs: boolean) =>
-        setAnalysisVisibility({ threadId, hasJobs }),
-      []
-    );
     const refreshAnalysis = useCallback(
       () => setAnalysisRefresh((revision) => revision + 1),
       []
@@ -307,6 +300,40 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     // createdThreadId also records past creations for draft migration. Only
     // the active route may own background jobs and repository resources.
     const analysisThreadId = threadId;
+    const {
+      jobs,
+      anchors,
+      error: analysisError,
+    } = useCodeAnalysisJobs(
+      canUseCodeAnalyzer(user) && !isThreadLoading && !historyError
+        ? threadId
+        : null,
+      isLoading,
+      analysisRefresh,
+      processedMessages.at(-1)?.stableKey
+    );
+    const jobsByRow = useMemo(
+      () => groupAnalysisJobs(processedMessages, jobs, anchors),
+      [processedMessages, jobs, anchors]
+    );
+    function renderJobs(key: string) {
+      const group = jobsByRow.get(key);
+      if (!group) return null;
+      return (
+        <CodeAnalysisJobs
+          jobs={jobs}
+          visibleJobs={group}
+          allowRelease={
+            !showRepositoryWorkspace ||
+            workspaceRelease?.threadId !== threadId ||
+            !workspaceRelease?.available
+          }
+          onManageWorkspace={
+            showRepositoryWorkspace ? () => setWorkspaceOpen(true) : undefined
+          }
+        />
+      );
+    }
     const showWelcome =
       assistant !== null &&
       !isThreadLoading &&
@@ -314,11 +341,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       !isLoading &&
       !hasPendingApproval &&
       processedMessages.length === 0 &&
-      !(
-        analysisThreadId &&
-        analysisVisibility?.threadId === analysisThreadId &&
-        analysisVisibility.hasJobs
-      );
+      jobs.length === 0;
 
     // Single-pass bucket instead of three .filter() calls per render.
     // ChatInterface re-renders on every stream token; the old form
@@ -426,16 +449,24 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 sourceImageAttachments={sourceImageAttachments}
                 sourceAttachmentRecords={sourceAttachmentRecords}
               >
+                {renderJobs("")}
                 {processedMessages.length > 0 && (
                   <ConversationHistory
                     key={threadId}
                     count={processedMessages.length}
                     stopFollowing={stopScroll}
                     renderRows={(start) =>
-                      processedMessages.slice(start).map((data, offset) => {
-                        const index = start + offset;
-                        if (isTaskOutcomeNotice(data.message, taskVerification))
-                          return null;
+                      processedMessages.map((data, index) => {
+                        if (
+                          index < start ||
+                          isTaskOutcomeNotice(data.message, taskVerification)
+                        ) {
+                          return jobsByRow.has(data.stableKey) ? (
+                            <Fragment key={data.stableKey}>
+                              {renderJobs(data.stableKey)}
+                            </Fragment>
+                          ) : null;
+                        }
                         const messageUi = data.message.id
                           ? uiByMessageId.get(data.message.id)
                           : undefined;
@@ -471,6 +502,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                               )}
                             />
                             {index === candidateIndex && outcomeStatus}
+                            {renderJobs(data.stableKey)}
                           </Fragment>
                         );
                       })
@@ -495,25 +527,14 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 />
               </FileOpenerProvider>
             )}
-            {canUseCodeAnalyzer(user) && (
-              <CodeAnalysisJobs
-                threadId={
-                  isThreadLoading || historyError ? null : analysisThreadId
-                }
-                isLoading={isLoading}
-                refreshRevision={analysisRefresh}
-                allowRelease={
-                  !showRepositoryWorkspace ||
-                  workspaceRelease?.threadId !== analysisThreadId ||
-                  !workspaceRelease?.available
-                }
-                onManageWorkspace={
-                  showRepositoryWorkspace
-                    ? () => setWorkspaceOpen(true)
-                    : undefined
-                }
-                onJobsChange={updateAnalysisVisibility}
-              />
+            {analysisError && (
+              <p
+                role="status"
+                className="text-muted-foreground text-sm"
+              >
+                Analysis progress is temporarily unavailable. Retrying
+                automatically.
+              </p>
             )}
           </div>
         </div>

@@ -7,6 +7,7 @@ import {
   analysisTargets,
   shouldPoll,
 } from "../src/lib/code-analysis.ts";
+import { groupAnalysisJobs } from "../src/lib/code-analysis-timeline.ts";
 import {
   analysisActivity,
   analysisElapsed,
@@ -100,4 +101,48 @@ test("durable job output preserves bounded progress and immutable target identit
       revision: "a".repeat(40),
     },
   ]);
+});
+
+test("later replies and status checks preserve each job's conversation position", () => {
+  const jobs = [
+    { job_id: "analysis" },
+    { job_id: "workspace" },
+    { job_id: "before-chat" },
+  ];
+  const rows = [
+    { stableKey: "request", toolCalls: [] },
+    {
+      stableKey: "launch",
+      toolCalls: [
+        {
+          name: "analyze_code_workspace",
+          args: {},
+          result: '{"job_id":"analysis"}',
+        },
+      ],
+    },
+    {
+      stableKey: "later",
+      toolCalls: [
+        {
+          name: "get_code_analysis_job",
+          args: {},
+          result: { job_id: "analysis" },
+        },
+      ],
+    },
+  ];
+  const groups = groupAnalysisJobs(
+    rows,
+    jobs,
+    new Map([
+      ["analysis", "later"],
+      ["workspace", "request"],
+      ["before-chat", ""],
+    ])
+  );
+  assert.deepEqual(groups.get("launch"), [jobs[0]]);
+  assert.deepEqual(groups.get("request"), [jobs[1]]);
+  assert.deepEqual(groups.get(""), [jobs[2]]);
+  assert.equal(groups.has("later"), false);
 });

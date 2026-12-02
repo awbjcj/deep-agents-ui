@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
   analysisPollDelay,
   getRecentAnalysisJobs,
@@ -12,19 +12,22 @@ import {
 export function useCodeAnalysisJobs(
   threadId: string | null,
   isLoading: boolean,
-  refreshRevision = 0
+  refreshRevision = 0,
+  latestMessageKey = ""
 ) {
+  const currentMessageKey = useEffectEvent(() => latestMessageKey);
   const [state, setState] = useState<{
     threadId: string | null;
     jobs: AnalysisJobView[];
     error: string | null;
-  }>({ threadId: null, jobs: [], error: null });
+    anchors: Map<string, string>;
+  }>({ threadId: null, jobs: [], error: null, anchors: new Map() });
 
   useEffect(() => {
     setState((previous) =>
       previous.threadId === threadId
         ? previous
-        : { threadId, jobs: [], error: null }
+        : { threadId, jobs: [], error: null, anchors: new Map() }
     );
     if (!threadId) return;
     let disposed = false;
@@ -42,11 +45,41 @@ export function useCodeAnalysisJobs(
         if (disposed) return;
         if (jobs === null) {
           threadUnavailable = true;
-          setState({ threadId, jobs: [], error: null });
+          setState({ threadId, jobs: [], error: null, anchors: new Map() });
           return;
         }
         failures = 0;
-        setState({ threadId, jobs, error: null });
+        const fallback = currentMessageKey();
+        const positions = new Map<string, string>();
+        for (const { job_id } of jobs) {
+          const storageKey = JSON.stringify([
+            "analysis-position",
+            threadId,
+            job_id,
+          ]);
+          try {
+            const saved = sessionStorage.getItem(storageKey);
+            positions.set(job_id, saved ?? fallback);
+            if (saved === null) sessionStorage.setItem(storageKey, fallback);
+          } catch {
+            // Private browsing can disable storage. Keep the position in memory.
+          }
+        }
+        setState((previous) => ({
+          threadId,
+          jobs,
+          error: null,
+          anchors: new Map(
+            jobs.map(({ job_id }) => [
+              job_id,
+              (previous.threadId === threadId
+                ? previous.anchors.get(job_id)
+                : undefined) ??
+                positions.get(job_id) ??
+                fallback,
+            ])
+          ),
+        }));
         // Delegated jobs can appear after chat hands back, and completed jobs
         // can be removed elsewhere. Keep discovering at a lower idle cadence.
         timer = setTimeout(
@@ -60,6 +93,8 @@ export function useCodeAnalysisJobs(
         setState((previous) => ({
           threadId,
           jobs: previous.threadId === threadId ? previous.jobs : [],
+          anchors:
+            previous.threadId === threadId ? previous.anchors : new Map(),
           error:
             caught instanceof Error ? caught.message : "Progress unavailable",
         }));
@@ -87,5 +122,7 @@ export function useCodeAnalysisJobs(
     };
   }, [threadId, isLoading, refreshRevision]);
 
-  return state.threadId === threadId ? state : { jobs: [], error: null };
+  return state.threadId === threadId
+    ? state
+    : { jobs: [], error: null, anchors: new Map() };
 }

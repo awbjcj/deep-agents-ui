@@ -8,7 +8,7 @@ import { shouldPoll, type AnalysisJobView } from "@/lib/code-analysis";
 import {
   analysisPercentage,
   analysisPhase,
-  preparationProgress,
+  analysisProgressSummary,
 } from "@/lib/code-analysis-progress";
 
 /** Compact status stays beside the action that started the job. */
@@ -33,8 +33,7 @@ export function WorkspaceStatus({
       : job.status === "cancelled"
         ? CirclePause
         : CheckCircle2;
-  const progress =
-    job.operation === "prepare" ? preparationProgress(job) : null;
+  const measurement = analysisProgressSummary(job);
   const percent = job.operation === "prepare" ? analysisPercentage(job) : null;
   return (
     <div className="border-border bg-muted/30 space-y-2 border-b px-4 py-3 text-sm sm:px-6">
@@ -55,9 +54,9 @@ export function WorkspaceStatus({
             role="status"
           >
             <p className="font-medium">{phase}</p>
-            {progress && active && progress.target_count > 0 && (
+            {measurement && (
               <p className="text-muted-foreground mt-1 text-xs">
-                Target {progress.target_index} of {progress.target_count}
+                {measurement}
               </p>
             )}
             {error && (

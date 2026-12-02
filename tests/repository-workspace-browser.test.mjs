@@ -28,10 +28,12 @@ test(
       import React, { useCallback, useState } from 'react';
       import { createRoot } from 'react-dom/client';
       import { RepositoryWorkspace } from './src/app/components/RepositoryWorkspace';
+      import { useCodeAnalysisJobs } from './src/app/hooks/useCodeAnalysisJobs';
       import { CodeAnalysisJobs } from './src/app/components/CodeAnalysisJobs';
       function App() {
         const [thread, setThread] = useState(new URL(location.href).searchParams.get('threadId'));
         const [revision, setRevision] = useState(0);
+        const {jobs} = useCodeAnalysisJobs(thread, false, revision);
         const [open, setOpen] = useState(false);
         const [release, setRelease] = useState(null);
         const updateRelease = useCallback((threadId, available) => {
@@ -46,7 +48,7 @@ test(
         return <main className="mx-auto max-w-3xl p-4">
           <h1>Code Analyzer</h1>
           <RepositoryWorkspace accountId="user-1" threadId={thread} ensureThreadId={ensure} chatBusy={false} open={open} onOpenChange={setOpen} onJobSubmitted={() => setRevision(value => value + 1)} onReleaseAvailabilityChange={updateRelease} />
-          <CodeAnalysisJobs threadId={thread} isLoading={false} refreshRevision={revision} allowRelease={release?.threadId !== thread || !release?.available} onManageWorkspace={() => setOpen(true)} />
+          <CodeAnalysisJobs jobs={jobs} allowRelease={release?.threadId !== thread || !release?.available} onManageWorkspace={() => setOpen(true)} />
         </main>;
       }
       createRoot(document.getElementById('root')).render(<App />);
@@ -450,7 +452,7 @@ test(
       await dialog.getByRole("button", { name: "Resolve and add" }).click();
       await dialog.getByText("3 / 20 targets").waitFor();
       await dialog.getByRole("button", { name: "Prepare 3 revisions" }).click();
-      await dialog.getByText("Target 2 of 3").waitFor();
+      await dialog.getByText("Target 2 of 3 · 40 of 100 entries").waitFor();
       assert.equal(
         await dialog
           .getByRole("button", { name: "Run analysis", exact: true })
@@ -476,8 +478,9 @@ test(
       await page
         .getByRole("region", { name: "Background code analysis" })
         .waitFor();
+      await page.locator("details.group\\/job > summary").click();
       await page.getByRole("button", { name: "Manage workspace" }).click();
-      await dialog.getByText("Target 2 of 3").waitFor();
+      await dialog.getByText("Target 2 of 3 · 40 of 100 entries").waitFor();
       await page.keyboard.press("Escape");
       assert.doesNotMatch(
         await page.evaluate(() => JSON.stringify(sessionStorage)),
@@ -504,6 +507,7 @@ test(
       const freshTab = await browser.newPage();
       try {
         await freshTab.goto(page.url());
+        await freshTab.locator("details.group\\/job > summary").click();
         await releaseInChat(freshTab).waitFor();
       } finally {
         await freshTab.close();

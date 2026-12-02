@@ -156,6 +156,7 @@ export function analysisPhase(job: AnalysisJobView): [string, string] {
         ? "This run finished preparing the selected revisions."
         : "The run has completed.",
     ];
+  if (job.status === "queued") return phases.queued;
   return (
     phases[job.phase] ??
     (job.operation === "prepare"
@@ -178,6 +179,49 @@ export function analysisPercentage(job: AnalysisJobView): number | null {
     !["queued", "running", "fetching_source"].includes(job.phase)
     ? job.progress
     : null;
+}
+
+/** A short measurement to accompany the current phase on compact surfaces. */
+export function analysisProgressSummary(job: AnalysisJobView): string {
+  if (job.status !== "running") return "";
+  if (job.operation === "prepare") {
+    const progress = preparationProgress(job);
+    if (
+      job.phase === "materializing_source" &&
+      progress &&
+      progress.target_index > 0
+    ) {
+      const { target_index, target_count, completed_entries, total_entries } =
+        progress;
+      return `Target ${target_index} of ${target_count} · ${completed_entries.toLocaleString("en-US")} of ${total_entries.toLocaleString("en-US")} entries`;
+    }
+    const percentage = analysisPercentage(job);
+    return percentage === null ? "" : `${percentage}% of preparation stages`;
+  }
+  const activity = analysisActivity(job);
+  if (!activity) return "";
+  const counts: [number | undefined, string, string][] = [
+    [activity.model_calls, "model call", "model calls"],
+    [activity.tool_calls, "tool call", "tool calls"],
+  ];
+  if (job.phase === "reading_source")
+    counts.unshift([activity.read_range_count, "range read", "ranges read"]);
+  if (job.phase === "searching_source")
+    counts.unshift([
+      activity.searched_path_count,
+      "path searched",
+      "paths searched",
+    ]);
+  return counts
+    .flatMap(([value, singular, plural]) =>
+      value === undefined
+        ? []
+        : [
+            `${value.toLocaleString("en-US")} ${value === 1 ? singular : plural}`,
+          ]
+    )
+    .slice(0, 2)
+    .join(" · ");
 }
 
 export function analysisElapsed(

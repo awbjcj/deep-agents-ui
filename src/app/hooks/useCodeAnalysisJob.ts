@@ -9,6 +9,8 @@ import {
   type AnalysisJobView,
 } from "@/lib/code-analysis";
 
+import { analysisPhase } from "@/lib/code-analysis-progress";
+
 /** Serialize polling and actions so stale requests cannot undo cancellation. */
 export function useCodeAnalysisJob(jobId: string | null) {
   const [state, setState] = useState<{
@@ -16,11 +18,12 @@ export function useCodeAnalysisJob(jobId: string | null) {
     job: AnalysisJobView | null;
     error: string | null;
     checkedAt: number | null;
-  }>({ jobId: null, job: null, error: null, checkedAt: null });
+    stages: { label: string; observedAt: number }[];
+  }>({ jobId: null, job: null, error: null, checkedAt: null, stages: [] });
   const actions = useRef({ refresh: async () => {}, cancel: async () => {} });
 
   useEffect(() => {
-    setState({ jobId, job: null, error: null, checkedAt: null });
+    setState({ jobId, job: null, error: null, checkedAt: null, stages: [] });
     if (!jobId) return;
     let disposed = false;
     let sequence = 0;
@@ -39,7 +42,21 @@ export function useCodeAnalysisJob(jobId: string | null) {
           : await getAnalysisJob(jobId, controller.signal);
         if (disposed || current !== sequence) return;
         failures = 0;
-        setState({ jobId, job: next, error: null, checkedAt: Date.now() });
+        const checkedAt = Date.now();
+        const [label] = analysisPhase(next);
+        setState((previous) => {
+          const stages = previous.jobId === jobId ? previous.stages : [];
+          return {
+            jobId,
+            job: next,
+            error: null,
+            checkedAt,
+            stages:
+              stages.at(-1)?.label === label
+                ? stages
+                : [...stages.slice(-4), { label, observedAt: checkedAt }],
+          };
+        });
         if (shouldPoll(next.status))
           timer = setTimeout(() => void request(), analysisPollDelay(0));
       } catch (caught) {
@@ -68,6 +85,7 @@ export function useCodeAnalysisJob(jobId: string | null) {
   const job = state.job?.job_id === jobId ? state.job : null;
   return {
     error: state.jobId === jobId ? state.error : null,
+    stages: state.jobId === jobId ? state.stages : [],
     checkedAt: state.jobId === jobId ? state.checkedAt : null,
     job,
     refresh: () => actions.current.refresh(),

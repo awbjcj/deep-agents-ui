@@ -1,71 +1,46 @@
 "use client";
 
-import { useEffect } from "react";
-import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
 import { Button } from "@/components/ui/button";
 import { shouldPoll, type AnalysisJobView } from "@/lib/code-analysis";
 import { CodeAnalysisJob } from "./CodeAnalysisJob";
 import { CodeAnalysisJobDetails } from "./CodeAnalysisJobDetails";
 
 type CodeAnalysisJobsProps = {
-  threadId: string | null;
-  isLoading: boolean;
-  refreshRevision?: number;
+  jobs: AnalysisJobView[];
+  visibleJobs?: AnalysisJobView[];
   allowRelease?: boolean;
   onManageWorkspace?: () => void;
-  onJobsChange?: (threadId: string, hasJobs: boolean) => void;
 };
 
-/** Keep preparation and analysis visible after a delegated task hands back. */
-export function CodeAnalysisJobs(props: CodeAnalysisJobsProps) {
-  return props.threadId ? (
-    <ConversationAnalysisJobs
-      key={props.threadId}
-      {...props}
-    />
-  ) : null;
-}
-
-function ConversationAnalysisJobs({
-  threadId,
-  isLoading,
-  refreshRevision = 0,
+export function CodeAnalysisJobs({
+  jobs,
+  visibleJobs = jobs,
   allowRelease = true,
   onManageWorkspace,
-  onJobsChange,
 }: CodeAnalysisJobsProps) {
-  const { jobs, error } = useCodeAnalysisJobs(
-    threadId,
-    isLoading,
-    refreshRevision
-  );
-  const hasJobs = jobs.length > 0;
   const canRelease =
     allowRelease && !jobs.some((job) => shouldPoll(job.status));
   // Recent jobs arrive with active work first, then newest first.
   const currentPreparation = jobs.find((job) => job.operation === "prepare");
-  const earlierPreparations = jobs.filter(
+  const earlierPreparations = visibleJobs.filter(
     (job) =>
       job.operation === "prepare" &&
       job !== currentPreparation &&
       !shouldPoll(job.status)
   );
-  useEffect(() => {
-    if (threadId) onJobsChange?.(threadId, hasJobs);
-  }, [threadId, hasJobs, onJobsChange]);
-  if (!jobs.length && !error) return null;
+  if (!visibleJobs.length) return null;
   return (
     <section
       aria-label="Background code analysis"
-      className="mt-4 flex min-w-0 flex-col gap-3"
+      className="my-2 flex min-w-0 flex-col gap-2"
     >
-      {jobs
+      {visibleJobs
         .filter((job) => !earlierPreparations.includes(job))
-        .map((job, index) => (
+        .map((job) => (
           <CodeAnalysisJob
             key={job.job_id}
             jobId={job.job_id}
-            allowRelease={canRelease && index === 0}
+            allowRelease={canRelease && job === jobs[0]}
             workspaceAction={
               job === currentPreparation && onManageWorkspace ? (
                 <Button
@@ -93,14 +68,6 @@ function ConversationAnalysisJobs({
             ))}
           </ul>
         </details>
-      )}
-      {error && (
-        <p
-          role="status"
-          className="text-muted-foreground text-sm"
-        >
-          Analysis progress is temporarily unavailable. Retrying automatically.
-        </p>
       )}
     </section>
   );
