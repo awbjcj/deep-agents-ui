@@ -16,6 +16,7 @@ import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
 import { isActiveJobStatus } from "@/lib/code-analysis";
 import type { ResolvedTarget } from "@/lib/code-workspace";
+import { PreparedDependencies } from "./PreparedDependencies";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { WorkspaceFooter } from "./WorkspaceFooter";
 import { WorkspaceStatus } from "./WorkspaceStatus";
@@ -188,49 +189,21 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
             )}
           </div>
         )}
-        <div
-          aria-live="polite"
-          aria-atomic="true"
+        <span
+          role="status"
+          className="sr-only"
         >
-          {showPlasticLicenseReminder && (
-            <div className="px-4 pt-4 sm:px-6 sm:pt-6">
-              <Alert
-                role="note"
-                className="border-warning bg-warning-primary"
-              >
-                <KeyRound aria-hidden="true" />
-                <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <AlertTitle className="text-sm leading-snug">
-                      Plastic SCM license required
-                    </AlertTitle>
-                    <AlertDescription>
-                      <p>
-                        Code Analyzer requires an active license for Plastic SCM
-                        repositories. Your license expires 12 hours after each
-                        renewal.
-                      </p>
-                    </AlertDescription>
-                  </div>
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="min-h-touch h-auto max-w-full py-2 whitespace-normal"
-                  >
-                    <a
-                      href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Renew license in PEP
-                      <ArrowUpRight aria-hidden="true" />
-                      <span className="sr-only">(opens in a new tab)</span>
-                    </a>
-                  </Button>
-                </div>
-              </Alert>
-            </div>
+          {showPlasticLicenseReminder && "Plastic SCM license required"}
+        </span>
+        <div className="space-y-2 px-4 pt-4 empty:hidden sm:px-6">
+          {showPlasticLicenseReminder && <PlasticLicenseNotice />}
+          {state.workspaceReady && state.prepareJob && (
+            <PreparedDependencies
+              job={state.prepareJob}
+              repositories={state.targets.map(
+                ({ target }) => target.ref.repository
+              )}
+            />
           )}
         </div>
         {tab === "repositories" ? (
@@ -364,3 +337,40 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
     </WorkspaceDialog>
   );
 });
+
+function PlasticLicenseNotice() {
+  return (
+    <Alert
+      role="note"
+      className="border-warning bg-warning-primary p-3 [&>svg]:top-3.5 [&>svg]:left-3"
+    >
+      <KeyRound aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <AlertTitle className="text-sm leading-snug">
+            Plastic SCM license required
+          </AlertTitle>
+          <AlertDescription className="text-xs">
+            Licenses expire 12 hours after renewal.
+          </AlertDescription>
+        </div>
+        <Button
+          asChild
+          variant="link"
+          size="sm"
+          className="min-h-touch text-foreground h-auto max-w-full px-0 text-left whitespace-normal underline has-[>svg]:px-0"
+        >
+          <a
+            href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Renew license in PEP
+            <ArrowUpRight aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </Button>
+      </div>
+    </Alert>
+  );
+}

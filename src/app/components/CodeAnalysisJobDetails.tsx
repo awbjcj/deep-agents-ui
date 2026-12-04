@@ -14,6 +14,7 @@ import {
   analysisElapsed,
   preparationProgress,
 } from "@/lib/code-analysis-progress";
+import { PreparedDependencies } from "./code-workspace/PreparedDependencies";
 
 /** Subscribe to a 1-second wall clock while active, pausing in hidden tabs. */
 function useLiveSecond(ticking: boolean): number {
@@ -162,6 +163,7 @@ export const CodeAnalysisJobDetails = memo(function CodeAnalysisJobDetails({
           {matlab.evidenceCount} evidence items
         </p>
       )}
+      <PreparedDependencies job={job} />
       <details className="min-w-0 text-xs">
         <summary className="text-muted-foreground focus-visible:ring-ring w-fit cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:outline-none">
           Run details

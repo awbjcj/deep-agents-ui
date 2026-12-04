@@ -97,7 +97,7 @@ const phases: Record<string, [string, string]> = {
   ],
   source_cache_hit: [
     "Source snapshot ready",
-    "Reusing a verified snapshot of the selected revision.",
+    "Reusing a verified snapshot for this workspace.",
   ],
   queued: [
     "Waiting for an available worker",

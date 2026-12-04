@@ -115,6 +115,33 @@ test(
     const calls = [];
     const issues = [];
     let finishPrepare = false;
+    let omissionPageAttempts = 0;
+    const autos = [
+      {
+        parent: 0,
+        path: "vendor/platform-sdk",
+        kind: "gitlink",
+        provider: "gerrit",
+        server_id: "gerrit",
+        repository: "team/platform-sdk",
+        revision: "d".repeat(40),
+        target_handle: "opaque-dependency",
+      },
+    ];
+    const skipped = [
+      {
+        parent: 0,
+        path: `vendor/${"long-".repeat(35)}restricted`,
+        kind: "gitlink",
+        reason: "unauthorized",
+      },
+      ...Array.from({ length: 20 }, (_, index) => ({
+        parent: 0,
+        path: `vendor/library-${index + 1}`,
+        kind: "gitlink",
+        reason: "over_cap",
+      })),
+    ];
     let released = false;
     let serverFailure = false;
     let noServers = false;
@@ -279,6 +306,23 @@ test(
                 )
               : []
           );
+        if (path === "/api/code-analysis/jobs/prepare-1/dependency-omissions") {
+          assert.equal(url.searchParams.get("page"), "1");
+          omissionPageAttempts++;
+          if (released)
+            return json({ detail: { code: "workspace_expired" } }, 409);
+          if (omissionPageAttempts === 1) return json({}, 503);
+          return json({
+            dependency_omissions: [
+              {
+                parent: 3,
+                path: "nested/codec",
+                kind: "gitlink",
+                reason: "nested",
+              },
+            ],
+          });
+        }
         const [, id, action] =
           path.match(/^\/api\/code-analysis\/jobs\/([^/]+)(?:\/(cancel))?$/) ??
           [];
@@ -288,7 +332,19 @@ test(
           if (id === "prepare-1" && finishPrepare)
             Object.assign(job, {
               status: "succeeded",
-              result: { workspace_handle: "opaque-workspace", target_count: 3 },
+              result: {
+                workspace_handle: "opaque-workspace",
+                target_count: 4,
+                repository_count: 4,
+                target_handles: [
+                  ...job.payload.target_handles,
+                  ...autos.map(({ target_handle }) => target_handle),
+                ],
+                auto_dependencies: autos,
+                dependency_omissions: skipped,
+                dependency_omission_count: skipped.length + 1,
+                dependency_omission_pages: 2,
+              },
             });
           return json(job);
         }
@@ -451,9 +507,7 @@ test(
         .click();
       await dialog.getByText("2 / 20 targets").waitFor();
       await dialog.getByLabel("Source server").selectOption("plastic");
-      await licenseNotice
-        .getByText(/expires 12 hours after each renewal/)
-        .waitFor();
+      await licenseNotice.getByText(/expire 12 hours after renewal/).waitFor();
       const renewalLink = licenseNotice.getByRole("link", {
         name: /Renew license in PEP/,
       });
@@ -510,6 +564,42 @@ test(
       await dialog.getByText("Ready to analyze").waitFor();
       await dialog.getByText("3 / 20 targets").waitFor();
       await licenseNotice.waitFor();
+      await dialog
+        .getByText("Repository dependencies", { exact: true })
+        .click();
+      await dialog.getByText("team/platform-sdk", { exact: true }).waitFor();
+      await dialog.getByText("Access could not be verified").waitFor();
+      const skippedPages = dialog.getByRole("group", {
+        name: "Skipped dependency pages",
+      });
+      const nextSkipped = skippedPages.getByRole("button", {
+        name: "Next",
+        exact: true,
+      });
+      await dialog.getByText("1–20 of 22 skipped dependencies").waitFor();
+      await nextSkipped.press("Enter");
+      await dialog.getByText("21 of 22 skipped dependencies").waitFor();
+      assert.equal(omissionPageAttempts, 0);
+      await nextSkipped.press("Enter");
+      await dialog.getByText(/Couldn’t load the next page/).waitFor();
+      await skippedPages
+        .getByRole("button", { name: "Retry next page" })
+        .press("Enter");
+      await dialog.getByText("nested/codec", { exact: true }).waitFor();
+      await dialog.getByText("22 of 22 skipped dependencies").waitFor();
+      assert.equal(
+        await nextSkipped.evaluate(
+          (button) => document.activeElement === button
+        ),
+        true
+      );
+      await skippedPages.getByRole("button", { name: "Previous" }).click();
+      await dialog.getByText("21 of 22 skipped dependencies").waitFor();
+      await nextSkipped.click();
+      assert.equal(omissionPageAttempts, 2);
+      await analysisTab.click();
+      await dialog.getByText("22 of 22 skipped dependencies").waitFor();
+      await repositoriesTab.click();
       await page.keyboard.press("Escape");
       const releaseInChat = (tab) =>
         tab
@@ -528,6 +618,12 @@ test(
         await freshTab.goto(page.url());
         await freshTab.locator("details.group\\/job > summary").click();
         await releaseInChat(freshTab).waitFor();
+        await freshTab
+          .getByText("Repository dependencies", { exact: true })
+          .click();
+        await freshTab
+          .getByText("team/platform-sdk", { exact: true })
+          .waitFor();
       } finally {
         await freshTab.close();
       }
@@ -536,6 +632,9 @@ test(
         .getByRole("button", { name: "Continue to analysis" })
         .click();
       await licenseNotice.waitFor();
+      await dialog
+        .getByText("Repository dependencies", { exact: true })
+        .waitFor();
       await dialog
         .getByLabel("Analysis question")
         .fill("How do these projects fit together?");
@@ -615,7 +714,7 @@ test(
             document.documentElement.classList.toggle("dark", theme === "dark"),
           theme
         );
-        for (const width of [320, 768, 1024, 1440]) {
+        for (const width of [320, 375, 768, 1024, 1440]) {
           await page.setViewportSize({ width, height: 900 });
           await repositoriesTab.click();
           await dialog.getByLabel("Source server").selectOption("plastic");
@@ -636,6 +735,23 @@ test(
             path: `${EVIDENCE}/repositories-${width}-${theme}.png`,
           });
           await analysisTab.click();
+          if (width === 375) {
+            await page.emulateMedia({ reducedMotion: "reduce" });
+            await dialog
+              .locator("summary")
+              .filter({ hasText: "Repository dependencies" })
+              .press("Enter");
+            await dialog.getByText("Access could not be verified").waitFor();
+            assert.deepEqual(await audit(), []);
+            await page.screenshot({
+              path: `${EVIDENCE}/dependencies-${theme}.png`,
+            });
+            await dialog
+              .locator("summary")
+              .filter({ hasText: "Repository dependencies" })
+              .press("Enter");
+            await page.emulateMedia({ reducedMotion: "no-preference" });
+          }
           await dialog.getByRole("tabpanel").evaluate((element) => {
             element.scrollTop = element.scrollHeight;
           });
@@ -708,6 +824,32 @@ test(
           .count(),
         0
       );
+      const historyTab = await browser.newPage();
+      try {
+        await historyTab.goto(page.url());
+        const preparation = historyTab
+          .getByRole("region", { name: "Code analysis progress" })
+          .filter({ hasText: "Workspace preparation" });
+        await preparation
+          .getByText("Workspace preparation", { exact: true })
+          .click();
+        await preparation
+          .getByText("Repository dependencies", { exact: true })
+          .click();
+        const nextInHistory = preparation.getByRole("button", {
+          name: "Next",
+          exact: true,
+        });
+        await nextInHistory.click();
+        await nextInHistory.click();
+        await preparation
+          .getByText(/Additional details are unavailable for this workspace/)
+          .waitFor();
+        await preparation.getByRole("button", { name: "Previous" }).click();
+        await preparation.getByText("Access could not be verified").waitFor();
+      } finally {
+        await historyTab.close();
+      }
       await page.evaluate(() => window.switchThread());
       await dialog.getByText("0 / 20 targets").waitFor();
       assert.equal(

@@ -5,6 +5,7 @@ import {
   analysisPollDelay,
   analysisJobSchema,
   analysisTargets,
+  preparedDependencies,
   shouldPoll,
 } from "../src/lib/code-analysis.ts";
 import { groupAnalysisJobs } from "../src/lib/code-analysis-timeline.ts";
@@ -102,6 +103,18 @@ test("durable job output preserves bounded progress and immutable target identit
       revision: "a".repeat(40),
     },
   ]);
+});
+
+test("older preparation receipts still parse without automatic dependency metadata", () => {
+  const job = analysisJobSchema.parse({
+    job_id: "prepare-1",
+    operation: "prepare",
+    status: "succeeded",
+    result: { workspace_handle: "workspace-1", target_count: 1 },
+  });
+
+  assert.equal(job.result.workspace_handle, "workspace-1");
+  assert.equal(preparedDependencies(job), null);
 });
 
 test("later replies and status checks preserve each job's conversation position", () => {

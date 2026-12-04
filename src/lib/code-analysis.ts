@@ -705,6 +705,66 @@ export async function getAnalysisJob(
   );
 }
 
+const dependencyLocationSchema = z.object({
+  parent: z.number().int().nonnegative(),
+  path: z.string().min(1),
+});
+
+const preparedDependencySchema = dependencyLocationSchema.extend({
+  server_id: z.string().min(1),
+  repository: z.string().min(1),
+  revision: z.string().min(1),
+});
+
+const dependencyOmissionSchema = dependencyLocationSchema.extend({
+  repository: z.string().optional(),
+  reason: z.string().min(1),
+});
+
+const omissionPageSchema = z.object({
+  dependency_omissions: z.array(dependencyOmissionSchema),
+});
+
+const preparedDependenciesSchema = omissionPageSchema.extend({
+  auto_dependencies: z.array(preparedDependencySchema).max(100),
+  dependency_omission_count: z.number().int().nonnegative(),
+  dependency_omission_pages: z.number().int().positive(),
+});
+
+/** Dependency metadata is only present on preparations with discovery enabled. */
+export function preparedDependencies(job: AnalysisJobView) {
+  if (job.operation !== "prepare" || job.status !== "succeeded") return null;
+  const parsed = preparedDependenciesSchema.safeParse(job.result);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The first page lives in the job receipt. Later pages expire with the workspace. */
+export async function getDependencyOmissions(
+  jobId: string,
+  page: number,
+  signal: AbortSignal
+) {
+  try {
+    const data = await apiJson(
+      `/code-analysis/jobs/${encodeURIComponent(jobId)}/dependency-omissions?page=${page}`,
+      omissionPageSchema,
+      {
+        cache: "no-store",
+        signal,
+        fallbackError: "Couldn’t load skipped dependencies",
+      }
+    );
+    return data.dependency_omissions;
+  } catch (error) {
+    if (
+      error instanceof AnalysisApiError &&
+      (error.status === 404 || error.code === "workspace_expired")
+    )
+      return null;
+    throw error;
+  }
+}
+
 export async function cancelAnalysisJob(
   jobId: string,
   signal?: AbortSignal
