@@ -154,8 +154,9 @@ export function SourcePicker({
               server.credential_state ?? ""
             ) && (
               <p className="text-muted-foreground text-sm">
-                To look up code on this server, connect it in Workspace →
-                Tokens.
+                {server.provider === "plastic"
+                  ? "Ask your administrator to set up access to this Plastic SCM server on the Code Analyzer worker."
+                  : "To look up code on this server, connect it in Workspace → Tokens."}
               </p>
             )}
         </div>

@@ -93,6 +93,7 @@ test(
         id: "plastic",
         provider: "plastic",
         display_name: "Plastic",
+        credential_state: "missing",
         enabled: true,
         generation: 1,
       },
@@ -507,6 +508,14 @@ test(
         .click();
       await dialog.getByText("2 / 20 targets").waitFor();
       await dialog.getByLabel("Source server").selectOption("plastic");
+      assert.equal(
+        await dialog.getByText(/connect it in Workspace/).count(),
+        0,
+        "Plastic SCM access requires administrator setup"
+      );
+      await dialog
+        .getByText(/Ask your administrator to set up access/)
+        .waitFor();
       await licenseNotice.getByText(/expire 12 hours after renewal/).waitFor();
       const renewalLink = licenseNotice.getByRole("link", {
         name: /Renew license in PEP/,

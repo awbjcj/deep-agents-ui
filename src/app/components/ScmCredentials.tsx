@@ -247,7 +247,6 @@ export function ScmCredentials() {
         </p>
       ) : (
         servers.map((server) => {
-          const value = values[server.id] ?? { token: "", username: "" };
           const busy = pending !== null;
           const saving =
             pending?.serverId === server.id && pending.action === "save";
@@ -255,17 +254,10 @@ export function ScmCredentials() {
             pending?.serverId === server.id && pending.action === "remove";
           const fieldKey = scmFieldKey(server.id);
           const providerName = scmProviderLabels[server.provider];
-          const needsUsername = scmRequiresUsername(server.provider);
           const reconnect = server.credential_state === "reconnect_required";
           const configured =
             !!server.credential_state && server.credential_state !== "missing";
-          const draft = Boolean(value.token.trim() || value.username.trim());
-          const canSave =
-            Boolean(value.token.trim()) &&
-            (!needsUsername || Boolean(value.username.trim()));
-          const testSaved = configured && !reconnect && !draft;
           const result = connection.results[fieldKey];
-          const canTest = canSave || testSaved;
           const savedStatus = configured
             ? savedCredentialStatus(
                 fieldKey,
@@ -273,30 +265,84 @@ export function ScmCredentials() {
                 server.credential_state === "validated"
               )
             : undefined;
+          const removeButton = configured && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="size-touch"
+              onClick={() => void remove(server.id)}
+              disabled={busy || result?.status === "testing"}
+              aria-label={
+                removing
+                  ? `Removing ${server.display_name} credential`
+                  : `Remove ${server.display_name} credential`
+              }
+            >
+              {removing ? (
+                <Loader2
+                  className="motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Trash2
+                  className="text-destructive"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+          );
+          const setting = {
+            revision: revisions[server.id],
+            title: server.display_name,
+            status: reconnect ? credentialStatusLabels.reconnect : savedStatus,
+            updatedAt: server.credential_updated_at,
+            expiresAt: server.credential_expires_at,
+            icon: (
+              <GitBranch
+                aria-hidden="true"
+                className="text-primary size-4 shrink-0"
+              />
+            ),
+            metadata: server.display_name !== providerName && (
+              <span className="text-muted-foreground block text-xs font-normal">
+                {providerName}
+              </span>
+            ),
+          };
+          if (server.provider === "plastic") {
+            return (
+              <SavedSetting
+                key={server.id}
+                {...setting}
+                missingStatus="Admin setup required"
+              >
+                <div
+                  role="group"
+                  aria-label={server.display_name}
+                  className="space-y-2"
+                >
+                  <p className="text-muted-foreground text-sm">
+                    Ask your administrator to set up access on the Code Analyzer
+                    worker.
+                  </p>
+                  {removeButton}
+                </div>
+              </SavedSetting>
+            );
+          }
+          const value = values[server.id] ?? { token: "", username: "" };
+          const needsUsername = scmRequiresUsername(server.provider);
+          const draft = Boolean(value.token.trim() || value.username.trim());
+          const canSave =
+            Boolean(value.token.trim()) &&
+            (!needsUsername || Boolean(value.username.trim()));
+          const testSaved = configured && !reconnect && !draft;
+          const canTest = canSave || testSaved;
           return (
             <SavedSetting
               key={server.id}
-              revision={revisions[server.id]}
-              title={server.display_name}
-              status={
-                reconnect ? credentialStatusLabels.reconnect : savedStatus
-              }
+              {...setting}
               missingStatus={credentialStatusLabels.missing}
-              updatedAt={server.credential_updated_at}
-              expiresAt={server.credential_expires_at}
-              icon={
-                <GitBranch
-                  aria-hidden="true"
-                  className="text-primary size-4 shrink-0"
-                />
-              }
-              metadata={
-                server.display_name !== providerName && (
-                  <span className="text-muted-foreground block text-xs font-normal">
-                    {providerName}
-                  </span>
-                )
-              }
             >
               <form
                 autoComplete="off"
@@ -411,28 +457,7 @@ export function ScmCredentials() {
                     )}
                     {saving ? "Saving…" : "Save credential"}
                   </Button>
-                  {configured && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="size-touch"
-                      onClick={() => void remove(server.id)}
-                      disabled={busy || result?.status === "testing"}
-                      aria-label={`Remove ${server.display_name} credential`}
-                    >
-                      {removing ? (
-                        <Loader2
-                          className="motion-safe:animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Trash2
-                          className="text-destructive"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </Button>
-                  )}
+                  {removeButton}
                 </div>
                 <span
                   role="status"
