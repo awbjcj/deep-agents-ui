@@ -327,6 +327,9 @@ test(
       await trigger.focus();
       await page.keyboard.press("Enter");
       const dialog = page.getByRole("dialog", { name: "Repository workspace" });
+      const licenseNotice = dialog.getByRole("note").filter({
+        hasText: "Plastic SCM license required",
+      });
       assert.equal(
         await dialog
           .getByRole("button", { name: "Prepare workspace", exact: true })
@@ -337,6 +340,7 @@ test(
       await dialog
         .getByText("Branch, tag, commit SHA, or HEAD for the default branch.")
         .waitFor();
+      assert.equal(await licenseNotice.count(), 0);
       await dialog
         .getByLabel("Repository", { exact: true })
         .fill("vtv-data-analysis/vst-data-ops");
@@ -447,6 +451,20 @@ test(
         .click();
       await dialog.getByText("2 / 20 targets").waitFor();
       await dialog.getByLabel("Source server").selectOption("plastic");
+      await licenseNotice
+        .getByText(/expires 12 hours after each renewal/)
+        .waitFor();
+      const renewalLink = licenseNotice.getByRole("link", {
+        name: /Renew license in PEP/,
+      });
+      assert.equal(
+        await renewalLink.getAttribute("href"),
+        "https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+      );
+      assert.equal(await renewalLink.getAttribute("target"), "_blank");
+      await dialog.getByLabel("Source server").selectOption("gerrit");
+      await licenseNotice.waitFor({ state: "hidden" });
+      await dialog.getByLabel("Source server").selectOption("plastic");
       await dialog.getByLabel("Repository", { exact: true }).fill("simulation");
       await dialog.getByLabel("Revision selector").fill("cs:123");
       await dialog.getByRole("button", { name: "Resolve and add" }).click();
@@ -491,6 +509,7 @@ test(
       await trigger.click();
       await dialog.getByText("Ready to analyze").waitFor();
       await dialog.getByText("3 / 20 targets").waitFor();
+      await licenseNotice.waitFor();
       await page.keyboard.press("Escape");
       const releaseInChat = (tab) =>
         tab
@@ -516,6 +535,7 @@ test(
       await dialog
         .getByRole("button", { name: "Continue to analysis" })
         .click();
+      await licenseNotice.waitFor();
       await dialog
         .getByLabel("Analysis question")
         .fill("How do these projects fit together?");

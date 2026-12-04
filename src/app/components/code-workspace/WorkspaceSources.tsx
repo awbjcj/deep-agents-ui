@@ -3,12 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
 import type { ResolvedTarget } from "@/lib/code-workspace";
+import type { ScmServerView } from "@/lib/scm";
 import { SourcePicker } from "./SourcePicker";
 import { SelectedRevisions } from "./SelectedRevisions";
 import type { DraftSetter, SourceDraft } from "./types";
 
 export function WorkspaceSources({
   state,
+  server,
   locked,
   draft,
   onDraftChange,
@@ -16,6 +18,7 @@ export function WorkspaceSources({
   onDependencies,
 }: {
   state: ReturnType<typeof useRepositoryWorkspace>;
+  server: ScmServerView | undefined;
   locked: boolean;
   draft: SourceDraft;
   onDraftChange: DraftSetter<SourceDraft>;
@@ -94,6 +97,7 @@ export function WorkspaceSources({
           ) : (
             <SourcePicker
               servers={state.servers}
+              server={server}
               browse={state.browse}
               loading={
                 state.busy === "browse" || state.busy === "resolve"

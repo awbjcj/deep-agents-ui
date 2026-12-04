@@ -3,11 +3,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   FolderGit2,
   FolderMinus,
+  KeyRound,
   Loader2,
   Play,
 } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
@@ -62,6 +65,15 @@ export function WorkspaceFlow({
     selector: "",
     resource: "branches",
   });
+  const sourceServer =
+    state.servers.find(({ id }) => id === sourceDraft.serverId) ??
+    state.servers[0];
+  const showPlasticLicenseReminder =
+    state.targets.some(({ target }) => target.provider === "plastic") ||
+    (tab === "repositories" &&
+      !state.serverLoading &&
+      !state.serverError &&
+      sourceServer?.provider === "plastic");
   const [analysisDraft, setAnalysisDraft] = useState<AnalysisFormDraft>({
     question: "",
     engine: "",
@@ -174,9 +186,55 @@ export function WorkspaceFlow({
             )}
           </div>
         )}
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {showPlasticLicenseReminder && (
+            <div className="px-4 pt-4 sm:px-6 sm:pt-6">
+              <Alert
+                role="note"
+                className="border-warning bg-warning-primary"
+              >
+                <KeyRound aria-hidden="true" />
+                <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
+                    <AlertTitle className="text-sm leading-snug">
+                      Plastic SCM license required
+                    </AlertTitle>
+                    <AlertDescription>
+                      <p>
+                        Code Analyzer requires an active license for Plastic SCM
+                        repositories. Your license expires 12 hours after each
+                        renewal.
+                      </p>
+                    </AlertDescription>
+                  </div>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-touch h-auto max-w-full py-2 whitespace-normal"
+                  >
+                    <a
+                      href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Renew license in PEP
+                      <ArrowUpRight aria-hidden="true" />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </Button>
+                </div>
+              </Alert>
+            </div>
+          )}
+        </div>
         {tab === "repositories" ? (
           <WorkspaceSources
             state={state}
+            server={sourceServer}
             locked={locked}
             draft={sourceDraft}
             onDraftChange={setSourceDraft}

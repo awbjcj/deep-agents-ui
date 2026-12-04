@@ -196,7 +196,7 @@ const AGENT_INFO: Record<string, AgentInfo> = {
       "Compare two revisions and describe what changed in behavior.",
       "Run a longer analysis as a background job and download the Markdown report.",
     ],
-    note: "Only for developers and administrators. Plastic SCM is not supported yet. The Copilot engine and MATLAB/Simulink inspection appear only where an administrator has enabled them.",
+    note: "Only for developers and administrators. Plastic SCM repositories require an active license. The Copilot engine and MATLAB/Simulink inspection appear only where an administrator has enabled them.",
   },
 };
 
