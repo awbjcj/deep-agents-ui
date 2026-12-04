@@ -23,7 +23,8 @@ export async function readApprovalCheckpoint<T>(
     const transient =
       error.name === "ConnectionError" ||
       error.name === "TimeoutError" ||
-      (typeof status === "number" && [408, 500, 502, 503, 504].includes(status));
+      (typeof status === "number" &&
+        [408, 500, 502, 503, 504].includes(status));
     if (signal.aborted || !transient) throw error;
     await new Promise<void>((resolve) => {
       const finish = () => {
