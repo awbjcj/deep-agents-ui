@@ -16,13 +16,13 @@ function record(value: unknown): value is Record<string, unknown> {
 const MANUAL_REVIEW =
   "This intervention needs manual review. Autopilot is off.";
 
-/**
- * Validate one review request and return its action names in order.
- *
- * Throws when the payload is not a well-formed tool review, or when any action
- * does not allow an `approve` decision. Arguments are never inspected or edited.
- */
-export function approvableActionNames(item: AutopilotInterrupt): string[] {
+const CANNOT_APPROVE =
+  "This intervention cannot be approved automatically. Autopilot is off.";
+
+/** Validate the review and preserve each action's approval permission and position. */
+export function actionApprovalPermissions(
+  item: AutopilotInterrupt
+): { name: string; canApprove: boolean }[] {
   const { id, value } = item;
   if (
     typeof id !== "string" ||
@@ -43,8 +43,7 @@ export function approvableActionNames(item: AutopilotInterrupt): string[] {
       throw new Error(MANUAL_REVIEW);
     reviews.set(name, [...(reviews.get(name) ?? []), config]);
   }
-  const names: string[] = [];
-  for (const action of value.action_requests) {
+  return value.action_requests.map((action) => {
     if (
       !record(action) ||
       typeof action.name !== "string" ||
@@ -57,23 +56,24 @@ export function approvableActionNames(item: AutopilotInterrupt): string[] {
     if (value.review_configs !== undefined && !actionReviews) {
       throw new Error(MANUAL_REVIEW);
     }
-    for (const config of actionReviews ?? []) {
+    const canApprove = (actionReviews ?? []).every((config) => {
       const allowed =
         "allowed_decisions" in config
           ? config.allowed_decisions
           : config.allowedDecisions;
-      if (
-        allowed !== undefined &&
-        (!Array.isArray(allowed) || !allowed.includes("approve"))
-      ) {
-        throw new Error(
-          "This intervention cannot be approved automatically. Autopilot is off."
-        );
-      }
-    }
-    names.push(action.name);
-  }
-  return names;
+      if (allowed !== undefined && !Array.isArray(allowed))
+        throw new Error(CANNOT_APPROVE);
+      return allowed === undefined || allowed.includes("approve");
+    });
+    return { name: action.name, canApprove };
+  });
+}
+
+export function approvableActionNames(item: AutopilotInterrupt): string[] {
+  return actionApprovalPermissions(item).map(({ name, canApprove }) => {
+    if (!canApprove) throw new Error(CANNOT_APPROVE);
+    return name;
+  });
 }
 
 function approveAll(names: readonly string[]): ResumeInterruptValue {

@@ -127,8 +127,25 @@ test(
         name: "Code analysis progress",
       });
       await panel.waitFor({ timeout: 5000 });
-      await page.getByText("4,727 of 10,616 entries").waitFor();
-      assert.match(await panel.innerText(), /Preparing source/);
+      const summary = panel.locator("summary").first();
+      await summary.getByText("Running").waitFor();
+      assert.equal(
+        await panel.getByRole("button", { name: "Refresh" }).count(),
+        0
+      );
+      await summary
+        .getByText(
+          "Preparing source files · Target 1 of 1 · 4,727 of 10,616 entries"
+        )
+        .waitFor();
+      job.result.preparation.completed_entries = 4900;
+      await summary.getByText(/4,900 of 10,616 entries/).waitFor();
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      await page
+        .getByText("4,900 of 10,616 entries", { exact: true })
+        .waitFor();
+      assert.match(await panel.innerText(), /Workspace preparation/);
       assert.match(await panel.innerText(), /2m/);
       assert.equal(
         await page
@@ -181,7 +198,7 @@ test(
       offline = true;
       await panel.getByRole("button", { name: "Refresh", exact: true }).click();
       await page.getByText("Reconnecting").waitFor();
-      assert.match(await panel.innerText(), /4,727 of 10,616 entries/);
+      assert.match(await panel.innerText(), /4,900 of 10,616 entries/);
       offline = false;
       await panel.getByRole("button", { name: "Refresh", exact: true }).click();
       await page.getByText("Connected", { exact: true }).waitFor();
@@ -193,6 +210,10 @@ test(
         true
       );
       assert.equal(cancelCalls, 1);
+      await panel
+        .getByRole("listitem")
+        .filter({ hasText: "Stopping preparation" })
+        .waitFor();
       job = {
         ...job,
         status: "cancelled",
@@ -212,6 +233,7 @@ test(
         error_message: "Git blob exceeds artifact byte limit",
       };
       await page.evaluate(() => window.showJob("job-2"));
+      await summary.filter({ hasText: "Failed" }).click();
       await page.getByText("Preparation failed", { exact: true }).waitFor();
       assert.match(await panel.innerText(), /Analysis has not started/);
       await page.screenshot({
@@ -237,6 +259,10 @@ test(
         },
       };
       await page.evaluate(() => window.showJob("job-3"));
+      await summary
+        .getByText("Waiting for model response · 3 model calls · 8 tool calls")
+        .waitFor();
+      await summary.click();
       await page
         .getByText("Waiting for model response", { exact: true })
         .waitFor();

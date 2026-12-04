@@ -25,10 +25,12 @@ test(
           import React, { useState } from 'react';
           import { createRoot } from 'react-dom/client';
           import { ChatMessage } from './src/app/components/ChatMessage';
-          import { CodeAnalysisJobs } from './src/app/components/CodeAnalysisJobs';
+          import { useCodeAnalysisJobs } from './src/app/hooks/useCodeAnalysisJobs';
+      import { CodeAnalysisJobs } from './src/app/components/CodeAnalysisJobs';
           function App() {
             const [thread, setThread] = useState('thread-1');
             const [loading, setLoading] = useState(true);
+            const {jobs} = useCodeAnalysisJobs(thread, loading);
             window.handoff = () => setLoading(false);
             window.startAnalysis = () => setLoading(true);
             window.switchThread = setThread;
@@ -37,7 +39,7 @@ test(
               <ChatMessage message={{type:'ai',content: loading ? 'Preparing the code workspace.' : 'Code Analyzer has handed control back.'}}
                 toolCalls={loading ? [{id:'prepare-tool',name:'prepare_code_workspace',args:{},status:'completed',result:JSON.stringify({job_id:'prepare-1'})}] : []}
                 files={{}} sourceImageAttachments={{}} />
-              <CodeAnalysisJobs threadId={thread} isLoading={loading} />
+              <CodeAnalysisJobs jobs={jobs} />
             </main>;
           }
           createRoot(document.getElementById('root')).render(<App />);
@@ -158,7 +160,8 @@ test(
       const cards = region.getByRole("region", {
         name: "Code analysis progress",
       });
-      await page.getByText("100 of 1,000 entries").waitFor();
+      await cards.first().locator("summary").first().click();
+      await page.getByText("100 of 1,000 entries", { exact: true }).waitFor();
       assert.equal(
         await page
           .getByRole("region", { name: "Code analysis progress" })
@@ -201,7 +204,7 @@ test(
       const beforeHandoffPolls = polls.get("prepare-1");
       preparation.result.preparation.completed_entries = 550;
       preparation.progress = 60;
-      await page.getByText("550 of 1,000 entries").waitFor();
+      await page.getByText("550 of 1,000 entries", { exact: true }).waitFor();
       assert.ok(polls.get("prepare-1") > beforeHandoffPolls);
       await page.screenshot({ path: `${EVIDENCE}/after-handoff.png` });
       preparation.status = "succeeded";
@@ -233,6 +236,12 @@ test(
         earlierPreparation,
       ];
       await page.evaluate(() => window.startAnalysis());
+      await cards
+        .first()
+        .locator("summary")
+        .filter({ hasText: "Code analysis" })
+        .first()
+        .click();
       await page
         .getByText("Waiting for model response", { exact: true })
         .waitFor();
@@ -285,10 +294,12 @@ test(
         0
       );
       await page.evaluate(() => window.switchThread("thread-1"));
+      await cards.first().locator("summary").first().click();
       await page
         .getByText("Waiting for model response", { exact: true })
         .waitFor();
       await page.reload();
+      await cards.first().locator("summary").first().click();
       await page.evaluate(() => window.handoff());
       await page
         .getByText("Waiting for model response", { exact: true })

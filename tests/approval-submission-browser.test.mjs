@@ -35,15 +35,21 @@ test(
           const [streamPending, setStreamPending] = React.useState(true);
           window.setStreamPending = setStreamPending;
           const submission = useApprovalSubmission(scope, connection);
-          const resume = (_value, id = scope) => submission.submit([id], () => {
+          const request = (...ids) => ({
+            resume: Object.fromEntries(ids.map(id => [id, { decisions: [{ type: 'approve' }] }])),
+            reviewed: ids.map(id => ({ id })),
+          });
+          const resume = (_value, id = scope) => submission.submit(request(id), ({ takeReviews }) => {
+            takeReviews();
             window.calls++;
             if (window.throwSync) throw new Error('Synchronous failure');
             return new Promise((resolve, reject) => window.requests.push({ resolve, reject }));
           }).catch(() => { window.errors++; });
           window.resume = resume;
-          window.resumeBatch = () => void submission.submit([scope, scope + '-other'], (_isCurrent, _signal, onAccepted) =>
-            new Promise((resolve) => { window.acceptBatch = onAccepted; window.resolveBatch = resolve; })
-          ).catch(() => { window.errors++; });
+          window.resumeBatch = () => void submission.submit(request(scope, scope + '-other'), ({ takeReviews, onAccepted }) => {
+            takeReviews();
+            return new Promise((resolve) => { window.acceptBatch = onAccepted; window.resolveBatch = resolve; });
+          }).catch(() => { window.errors++; });
           window.cancelQueued = submission.cancelQueued;
           window.submission = submission;
           const interrupts = usePendingApprovals(streamPending ? [
@@ -52,7 +58,7 @@ test(
           ] : [], submission.submittingIds, scope, connection, false, submission.acceptedIds);
           return <main>
             <output>Queued messages: 1</output>
-            <PendingToolApprovals interrupts={interrupts} onSubmit={(decisions) => resume(undefined, Object.keys(decisions)[0])} submittingIds={submission.submittingIds} />
+            <PendingToolApprovals interrupts={interrupts} onSubmit={(decisions) => resume(undefined, Object.keys(decisions)[0])} submittingIds={submission.submittingIds} queuedIds={submission.queuedIds} />
           </main>;
         }
         createRoot(document.getElementById('root')).render(<Fixture />);
@@ -164,8 +170,16 @@ test(
         name: "Approving...",
         exact: true,
       });
-      await otherWaiting.waitFor();
-      assert.equal(await otherWaiting.isDisabled(), true);
+      const queued = page
+        .getByRole("status")
+        .filter({ hasText: "Decision queued for create_jira_ticket" });
+      await queued.waitFor();
+      // Hiding the focused review hands keyboard focus to the queued status.
+      assert.equal(
+        await queued.evaluate((status) => status === document.activeElement),
+        true
+      );
+      assert.equal(await otherApprove.count(), 0);
       assert.equal(await page.evaluate(() => window.calls), callsBeforeQueue);
       await page.evaluate(() =>
         window.requests[4].reject(new Error("First agent resume failed"))
@@ -185,7 +199,7 @@ test(
       await approve().click();
       await waiting().waitFor();
       await otherApprove.click();
-      await otherWaiting.waitFor();
+      await queued.waitFor();
       await page.evaluate(() => {
         window.cancelQueued();
         window.requests[6].resolve();
@@ -194,6 +208,13 @@ test(
       assert.equal(
         await page.evaluate(() => window.calls),
         callsBeforeStop + 1
+      );
+      // Cancelling the queued decision returns focus to its review.
+      assert.equal(
+        await second.evaluate((review) =>
+          review.contains(document.activeElement)
+        ),
+        true
       );
 
       // A partially accepted batch must leave the other review visible.

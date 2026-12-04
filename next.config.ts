@@ -20,9 +20,11 @@ const DEFAULT_DEV_API_BASE = "http://localhost:2024";
 // Every exported document carries this marker. A timestamp is intentional:
 // production builds may include uncommitted UI changes, so a Git SHA alone is
 // not sufficient to distinguish two deployments from the same checkout.
+// Next loads this config in its build process and again in rendering workers.
+// Store the first value in the environment inherited by every compiler/worker.
+process.env.NEXT_PUBLIC_VSDA_BUILD_ID ||= String(Date.now());
 const publicBuildEnv = {
-  NEXT_PUBLIC_VSDA_BUILD_ID:
-    process.env.NEXT_PUBLIC_VSDA_BUILD_ID || String(Date.now()),
+  NEXT_PUBLIC_VSDA_BUILD_ID: process.env.NEXT_PUBLIC_VSDA_BUILD_ID,
 };
 
 // The rewrite destination is a server-side fetch target, so a typo or a stray

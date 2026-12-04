@@ -30,6 +30,11 @@ import { Button } from "@/components/ui/button";
 import { WelcomeState } from "./WelcomeState";
 import { TaskOutcomeStatus } from "./TaskOutcomeStatus";
 import { CodeAnalysisJobs } from "./CodeAnalysisJobs";
+import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
+import {
+  EMPTY_JOB_GROUPS,
+  groupAnalysisJobs,
+} from "@/lib/code-analysis-timeline";
 import { RepositoryWorkspace } from "./RepositoryWorkspace";
 import {
   isLatestTaskOutcome,
@@ -152,6 +157,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       canUseCodeAnalyzer(user) &&
       assistant?.graph_id === CODE_ANALYZER_AGENT_ID;
     const [workspaceOpen, setWorkspaceOpen] = useState(false);
+    const openWorkspace = useCallback(() => setWorkspaceOpen(true), []);
     const [workspaceRelease, setWorkspaceRelease] = useState<{
       threadId: string;
       available: boolean;
@@ -162,15 +168,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       []
     );
     const [analysisRefresh, setAnalysisRefresh] = useState(0);
-    const [analysisVisibility, setAnalysisVisibility] = useState<{
-      threadId: string;
-      hasJobs: boolean;
-    } | null>(null);
-    const updateAnalysisVisibility = useCallback(
-      (threadId: string, hasJobs: boolean) =>
-        setAnalysisVisibility({ threadId, hasJobs }),
-      []
-    );
     const refreshAnalysis = useCallback(
       () => setAnalysisRefresh((revision) => revision + 1),
       []
@@ -237,6 +234,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       removeSourceImage,
       isLoading,
       approvalSubmittingIds = [],
+      approvalQueuedIds = [],
       isThreadLoading,
       historyError,
       retryHistory,
@@ -306,6 +304,66 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     // createdThreadId also records past creations for draft migration. Only
     // the active route may own background jobs and repository resources.
     const analysisThreadId = threadId;
+    const {
+      jobs,
+      anchors,
+      error: analysisError,
+    } = useCodeAnalysisJobs(
+      canUseCodeAnalyzer(user) && !isThreadLoading && !historyError
+        ? threadId
+        : null,
+      isLoading,
+      analysisRefresh,
+      processedMessages.at(-1)?.stableKey
+    );
+    const jobsByRowRef =
+      useRef<ReadonlyMap<string, typeof jobs>>(EMPTY_JOB_GROUPS);
+    const jobsByRow = useMemo(() => {
+      const next = groupAnalysisJobs(processedMessages, jobs, anchors);
+      if (next.size === 0) {
+        jobsByRowRef.current = EMPTY_JOB_GROUPS;
+        return EMPTY_JOB_GROUPS;
+      }
+      const prev = jobsByRowRef.current;
+      const stabilized = new Map<string, typeof jobs>();
+      let allSame = next.size === prev.size;
+      for (const [rowKey, group] of next) {
+        const prevGroup = prev.get(rowKey);
+        if (
+          prevGroup &&
+          prevGroup.length === group.length &&
+          prevGroup.every((job, index) => job === group[index])
+        ) {
+          stabilized.set(rowKey, prevGroup);
+        } else {
+          stabilized.set(rowKey, group);
+          allSame = false;
+        }
+      }
+      if (allSame) return prev;
+      jobsByRowRef.current = stabilized;
+      return stabilized;
+    }, [processedMessages, jobs, anchors]);
+    function renderJobs(key: string) {
+      const group = jobsByRow.get(key);
+      if (!group) return null;
+      return (
+        <CodeAnalysisJobs
+          key={`jobs:${key}`}
+          jobs={jobs}
+          visibleJobs={group}
+          existingFiles={files}
+          allowRelease={
+            !showRepositoryWorkspace ||
+            workspaceRelease?.threadId !== threadId ||
+            !workspaceRelease?.available
+          }
+          onManageWorkspace={
+            showRepositoryWorkspace ? openWorkspace : undefined
+          }
+        />
+      );
+    }
     const showWelcome =
       assistant !== null &&
       !isThreadLoading &&
@@ -313,11 +371,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       !isLoading &&
       !hasPendingApproval &&
       processedMessages.length === 0 &&
-      !(
-        analysisThreadId &&
-        analysisVisibility?.threadId === analysisThreadId &&
-        analysisVisibility.hasJobs
-      );
+      jobs.length === 0;
 
     // Single-pass bucket instead of three .filter() calls per render.
     // ChatInterface re-renders on every stream token; the old form
@@ -425,51 +479,61 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 sourceImageAttachments={sourceImageAttachments}
                 sourceAttachmentRecords={sourceAttachmentRecords}
               >
+                {renderJobs("")}
                 {processedMessages.length > 0 && (
                   <ConversationHistory
                     key={threadId}
                     count={processedMessages.length}
                     stopFollowing={stopScroll}
                     renderRows={(start) =>
-                      processedMessages.slice(start).map((data, offset) => {
-                        const index = start + offset;
-                        if (isTaskOutcomeNotice(data.message, taskVerification))
+                      processedMessages.map((data, index) => {
+                        const hidden =
+                          index < start ||
+                          isTaskOutcomeNotice(data.message, taskVerification);
+                        if (hidden && !jobsByRow.has(data.stableKey)) {
                           return null;
-                        const messageUi = data.message.id
-                          ? uiByMessageId.get(data.message.id)
-                          : undefined;
+                        }
+                        const messageUi =
+                          !hidden && data.message.id
+                            ? uiByMessageId.get(data.message.id)
+                            : undefined;
                         return (
                           <Fragment key={data.stableKey}>
-                            <ChatMessage
-                              onUseEvidence={addEvidence}
-                              message={data.message}
-                              toolCalls={data.toolCalls}
-                              subagentStreams={
-                                data.toolCalls.some(
-                                  (call) => call.name === "task"
-                                )
-                                  ? subagents
-                                  : undefined
-                              }
-                              isLoading={isLoading}
-                              isStreaming={
-                                isLoading &&
-                                index === processedMessages.length - 1
-                              }
-                              ui={messageUi}
-                              stream={messageUi?.length ? stream : undefined}
-                              graphId={assistant?.graph_id}
-                              threadRatings={threadRatings}
-                              ratingToolContext={ratingToolsByMessage.get(
-                                data.stableKey
-                              )}
-                              files={files}
-                              sourceImageAttachments={sourceImageAttachments}
-                              rubricCheckNumber={checkNumbers.get(
-                                data.stableKey
-                              )}
-                            />
-                            {index === candidateIndex && outcomeStatus}
+                            {!hidden && (
+                              <ChatMessage
+                                onUseEvidence={addEvidence}
+                                message={data.message}
+                                toolCalls={data.toolCalls}
+                                subagentStreams={
+                                  data.toolCalls.some(
+                                    (call) => call.name === "task"
+                                  )
+                                    ? subagents
+                                    : undefined
+                                }
+                                isLoading={isLoading}
+                                isStreaming={
+                                  isLoading &&
+                                  index === processedMessages.length - 1
+                                }
+                                ui={messageUi}
+                                stream={messageUi?.length ? stream : undefined}
+                                graphId={assistant?.graph_id}
+                                threadRatings={threadRatings}
+                                ratingToolContext={ratingToolsByMessage.get(
+                                  data.stableKey
+                                )}
+                                files={files}
+                                sourceImageAttachments={sourceImageAttachments}
+                                rubricCheckNumber={checkNumbers.get(
+                                  data.stableKey
+                                )}
+                              />
+                            )}
+                            {!hidden &&
+                              index === candidateIndex &&
+                              outcomeStatus}
+                            {renderJobs(data.stableKey)}
                           </Fragment>
                         );
                       })
@@ -478,9 +542,11 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 )}
                 {candidateIndex === -1 && outcomeStatus}
                 <PendingToolApprovals
+                  readTools={approvals?.readTools}
                   interrupts={interrupts}
                   onSubmit={resumeInterrupts}
                   submittingIds={approvalSubmittingIds}
+                  queuedIds={approvalQueuedIds}
                 />
                 <AgentActivity
                   label={
@@ -492,25 +558,14 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 />
               </FileOpenerProvider>
             )}
-            {canUseCodeAnalyzer(user) && (
-              <CodeAnalysisJobs
-                threadId={
-                  isThreadLoading || historyError ? null : analysisThreadId
-                }
-                isLoading={isLoading}
-                refreshRevision={analysisRefresh}
-                allowRelease={
-                  !showRepositoryWorkspace ||
-                  workspaceRelease?.threadId !== analysisThreadId ||
-                  !workspaceRelease?.available
-                }
-                onManageWorkspace={
-                  showRepositoryWorkspace
-                    ? () => setWorkspaceOpen(true)
-                    : undefined
-                }
-                onJobsChange={updateAnalysisVisibility}
-              />
+            {analysisError && (
+              <p
+                role="status"
+                className="text-muted-foreground text-sm"
+              >
+                Analysis progress is temporarily unavailable. Retrying
+                automatically.
+              </p>
             )}
           </div>
         </div>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Clock3 } from "lucide-react";
+import { actionApprovalPermissions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
@@ -13,7 +15,10 @@ import type {
   ToolApprovalInterruptData,
 } from "@/app/types/types";
 
-function reviewGroup(interrupt: ApprovalInterrupt) {
+function reviewGroup(
+  interrupt: ApprovalInterrupt,
+  readTools?: ReadonlySet<string>
+) {
   const value = interrupt.value as
     Partial<ToolApprovalInterruptData> | undefined;
   if (
@@ -35,7 +40,18 @@ function reviewGroup(interrupt: ApprovalInterrupt) {
       }
     }
   }
+  let coveredReads = value.action_requests.map(() => false);
+  if (readTools) {
+    try {
+      coveredReads = actionApprovalPermissions(interrupt).map(
+        ({ name, canApprove }) => canApprove && readTools.has(name)
+      );
+    } catch {
+      // A review outside the automatic approval contract stays manual.
+    }
+  }
   return {
+    coveredReads,
     id: interrupt.id,
     interrupt,
     actions: value.action_requests,
@@ -48,6 +64,76 @@ type SubmitReview = (
   resume: ApprovalDecisions,
   reviewed: readonly ApprovalInterrupt[]
 ) => void;
+
+/** Keep a batch's reviewed choices mounted while its request waits in the queue. */
+function QueuedReview({
+  queued,
+  submitting,
+  actions,
+  children,
+}: {
+  queued: boolean;
+  submitting: boolean;
+  actions: ToolApprovalInterruptData["action_requests"];
+  children: ReactNode;
+}) {
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef(false);
+  const wasQueued = useRef(queued);
+  // Hiding the panel would drop keyboard focus to <body>; hand it to the
+  // queued status, and back to the panel once neither queued nor submitting.
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    const lost = !active || active === document.body;
+    if (wasQueued.current !== queued) {
+      wasQueued.current = queued;
+      if (queued && (lost || panelRef.current?.contains(active))) {
+        statusRef.current?.focus();
+        restoreFocus.current = true;
+      }
+    }
+    if (!queued && !submitting && restoreFocus.current) {
+      restoreFocus.current = false;
+      if (lost) {
+        panelRef.current
+          ?.querySelector<HTMLElement>("button:not(:disabled), textarea, input")
+          ?.focus();
+      }
+    }
+  }, [queued, submitting]);
+  return (
+    <>
+      {queued && (
+        <p
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          className="text-muted-foreground mt-4 flex items-start gap-2 text-sm outline-none"
+        >
+          <Clock3
+            size={16}
+            className="mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          <span>
+            Decision queued for{" "}
+            <code className="wrap-anywhere">
+              {actions.map((action) => action.name).join(", ")}
+            </code>
+            . Waiting for the current run.
+          </span>
+        </p>
+      )}
+      <div
+        ref={panelRef}
+        hidden={queued}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
 
 function ReviewPanel({
   group,
@@ -65,6 +151,7 @@ function ReviewPanel({
     return (
       <BatchToolApprovalInterrupt
         actionRequests={actions}
+        coveredReads={group.coveredReads}
         reviewConfigs={configs}
         onResume={onResume}
         isLoading={isLoading}
@@ -87,27 +174,46 @@ function ReviewPanel({
 /** Render concurrent reviews with controls bound to their own interrupt IDs. */
 export function PendingToolApprovals({
   interrupts,
+  readTools,
   submittingIds,
+  queuedIds = [],
   onSubmit,
 }: {
   interrupts: readonly ApprovalInterrupt[];
+  readTools?: ReadonlySet<string>;
   submittingIds: readonly string[];
+  queuedIds?: readonly string[];
   onSubmit: SubmitReview;
 }) {
   const [reviewTogether, setReviewTogether] = useState(false);
-  const groups = interrupts.map(reviewGroup).filter((group) => group !== null);
+  const groups = interrupts
+    .map((item) => reviewGroup(item, readTools))
+    .filter((group) => group !== null);
   const canReviewTogether =
     groups.length > 1 &&
     new Set(groups.map((group) => group.id)).size === groups.length;
-  const separate = groups.map((group) => (
-    <ReviewPanel
-      key={JSON.stringify([group.id, group.interrupt.value])}
-      group={group}
-      isLoading={submittingIds.includes(group.id)}
-      onSubmit={onSubmit}
-    />
-  ));
+  const separate = groups.map((group) => {
+    const submitting = submittingIds.includes(group.id);
+    return (
+      <QueuedReview
+        key={JSON.stringify([group.id, group.interrupt.value])}
+        actions={group.actions}
+        queued={queuedIds.includes(group.id)}
+        submitting={submitting}
+      >
+        <ReviewPanel
+          group={group}
+          isLoading={submitting}
+          onSubmit={onSubmit}
+        />
+      </QueuedReview>
+    );
+  });
   if (!canReviewTogether) return separate;
+  const actions = groups.flatMap((group) => group.actions);
+  const reviewTogetherSubmitting = groups.some((group) =>
+    submittingIds.includes(group.id)
+  );
   return (
     <>
       <div className="mt-4 flex justify-end">
@@ -120,31 +226,38 @@ export function PendingToolApprovals({
         </Button>
       </div>
       {reviewTogether ? (
-        <BatchToolApprovalInterrupt
-          key={JSON.stringify(
-            groups.map(({ id, interrupt }) => [id, interrupt.value])
-          )}
-          actionRequests={groups.flatMap((group) => group.actions)}
-          reviewConfigs={groups.flatMap((group) => group.configs)}
-          isLoading={groups.some((group) => submittingIds.includes(group.id))}
-          onResume={({ decisions }) => {
-            let offset = 0;
-            const resume: ApprovalDecisions = {};
-            for (const group of groups) {
-              resume[group.id] = {
-                decisions: decisions.slice(
-                  offset,
-                  offset + group.actions.length
-                ),
-              };
-              offset += group.actions.length;
-            }
-            onSubmit(
-              resume,
-              groups.map((group) => group.interrupt)
-            );
-          }}
-        />
+        <QueuedReview
+          queued={groups.every((group) => queuedIds.includes(group.id))}
+          submitting={reviewTogetherSubmitting}
+          actions={actions}
+        >
+          <BatchToolApprovalInterrupt
+            key={JSON.stringify(
+              groups.map(({ id, interrupt }) => [id, interrupt.value])
+            )}
+            coveredReads={groups.flatMap((group) => group.coveredReads)}
+            actionRequests={actions}
+            reviewConfigs={groups.flatMap((group) => group.configs)}
+            isLoading={reviewTogetherSubmitting}
+            onResume={({ decisions }) => {
+              let offset = 0;
+              const resume: ApprovalDecisions = {};
+              for (const group of groups) {
+                resume[group.id] = {
+                  decisions: decisions.slice(
+                    offset,
+                    offset + group.actions.length
+                  ),
+                };
+                offset += group.actions.length;
+              }
+              onSubmit(
+                resume,
+                groups.map((group) => group.interrupt)
+              );
+            }}
+          />
+        </QueuedReview>
       ) : (
         separate
       )}

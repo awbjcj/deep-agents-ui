@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApprovalPreflightError } from "@/app/utils/interruptResume";
 import { apiGetProfile } from "@/lib/auth";
 import {
   buildAutopilotResume,
@@ -36,6 +37,7 @@ interface ModeState {
   scope: string;
   connection?: object;
   mode: ApprovalMode;
+  readTools?: ReadonlySet<string>;
   checking: AutomaticApprovalMode | null;
 }
 
@@ -70,7 +72,8 @@ async function checkAutopilotAccess(signal: AbortSignal, accountId?: string) {
  * resets to Interactive when any of them change. Allow reads approves only
  * reviews whose actions are all server-classified read tools; everything else
  * stays pending for the user. Autopilot re-verifies the account's role before
- * each batch. Any failure returns to Interactive, and no request is retried.
+ * each batch. A submission failure returns the mode to Interactive. A resume
+ * with an uncertain outcome is never replayed automatically.
  *
  * An automatic approval whose outcome was not confirmed stays claimed: while
  * it is still pending, neither automatic mode can be turned on again until
@@ -93,10 +96,12 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     []
   );
   const generation = useRef(0);
-  const request = useRef<AbortController | null>(null);
+  const request = useRef<{
+    controller: AbortController;
+    ids: string[];
+  } | null>(null);
   const selection = useRef<AbortController | null>(null);
   const submitted = useRef(new Set<string>());
-  const readTools = useRef<ReadonlySet<string> | null>(null);
   const canAutopilot = canUseAutopilot(options.role);
   const current =
     state.scope === options.scope && state.connection === options.connection;
@@ -104,6 +109,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     current && (state.mode !== "autopilot" || canAutopilot)
       ? state.mode
       : "interactive";
+  const readTools = mode === "allow_read" ? state.readTools : undefined;
   const checking = current ? state.checking : null;
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -111,7 +117,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
   /** Cancel queued or in-flight automatic approvals without changing mode. */
   const abortAutomation = useCallback(() => {
     generation.current += 1;
-    request.current?.abort();
+    request.current?.controller.abort();
     request.current = null;
   }, []);
 
@@ -123,12 +129,13 @@ export function useApprovalMode(options: ApprovalModeOptions) {
   }, []);
 
   const apply = useCallback(
-    (next: ApprovalMode) => {
+    (next: ApprovalMode, tools?: ReadonlySet<string>) => {
       abortAutomation();
       setState({
         scope: latest.current.scope,
         connection: latest.current.connection,
         mode: next,
+        readTools: tools,
         checking: null,
       });
     },
@@ -145,7 +152,6 @@ export function useApprovalMode(options: ApprovalModeOptions) {
   useEffect(() => {
     reset();
     submitted.current.clear();
-    readTools.current = null;
     setError(null);
     return () => {
       selection.current?.abort();
@@ -208,6 +214,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       const controller = new AbortController();
       selection.current = controller;
       setState((prev) => ({
+        ...prev,
         scope: start.scope,
         connection: start.connection,
         mode:
@@ -217,7 +224,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
         checking: next,
       }));
       try {
-        let tools: ReadonlySet<string> | null = null;
+        let tools: ReadonlySet<string> | undefined;
         if (next === "autopilot") {
           await checkAutopilotAccess(controller.signal, start.accountId);
         } else {
@@ -234,8 +241,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
         )
           return false;
         selection.current = null;
-        if (tools) readTools.current = tools;
-        apply(next);
+        apply(next, tools);
         return true;
       } catch (cause) {
         if (selection.current === controller && !controller.signal.aborted) {
@@ -271,7 +277,13 @@ export function useApprovalMode(options: ApprovalModeOptions) {
         reset();
         return "interactive";
       }
-      abortAutomation();
+      // Let an unrelated automatic read receive its acknowledgement and verify
+      // its outcome while the manual decision waits for the same thread.
+      if (
+        !request.current ||
+        ids.some((id) => request.current?.ids.includes(id))
+      )
+        abortAutomation();
       return modeRef.current;
     },
     [abortAutomation, reset, setError]
@@ -314,8 +326,9 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     const connection = options.connection;
     const controller = new AbortController();
     let didSubmit = false;
+    const activeRequest = { controller, ids: [] as string[] };
     const timer = setTimeout(async () => {
-      request.current = controller;
+      request.current = activeRequest;
       try {
         const candidates = latest.current.pending.filter(
           (item) => !item.id || !submitted.current.has(item.id)
@@ -329,8 +342,8 @@ export function useApprovalMode(options: ApprovalModeOptions) {
             latest.current.accountId
           );
         } else {
-          if (!readTools.current) return;
-          resume = buildReadOnlyResume(candidates, readTools.current);
+          if (!readTools) return;
+          resume = buildReadOnlyResume(candidates, readTools);
           if (Object.keys(resume).length === 0) return;
         }
         if (
@@ -346,7 +359,8 @@ export function useApprovalMode(options: ApprovalModeOptions) {
           JSON.stringify(latest.current.pending) !== pendingKey
         )
           return;
-        Object.keys(resume).forEach((id) => submitted.current.add(id));
+        activeRequest.ids = Object.keys(resume);
+        activeRequest.ids.forEach((id) => submitted.current.add(id));
         didSubmit = true;
         const dispatched = await latest.current.submit(resume, candidates, {
           mode: automatic,
@@ -365,6 +379,9 @@ export function useApprovalMode(options: ApprovalModeOptions) {
           connection === latest.current.connection &&
           (didSubmit || !controller.signal.aborted)
         ) {
+          const lookupFailed = cause instanceof ApprovalPreflightError;
+          if (lookupFailed)
+            activeRequest.ids.forEach((id) => submitted.current.delete(id));
           reset();
           // A dispatched approval keeps its claim, so its notice lasts until
           // that review is resolved; a refusal before dispatch stays visible.
@@ -372,11 +389,11 @@ export function useApprovalMode(options: ApprovalModeOptions) {
             cause instanceof Error
               ? cause.message
               : `Automatic approval failed. ${label(automatic)} is off.`,
-            didSubmit
+            didSubmit && !lookupFailed
           );
         }
       } finally {
-        if (request.current === controller) request.current = null;
+        if (request.current === activeRequest) request.current = null;
       }
     }, 600);
     return () => {
@@ -385,6 +402,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     };
   }, [
     automatic,
+    readTools,
     options.scope,
     options.connection,
     options.ready,
@@ -400,6 +418,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     () => ({
       mode,
       checking,
+      readTools,
       error,
       canAutopilot,
       select,
@@ -407,7 +426,17 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       reset,
       onManualResume,
     }),
-    [mode, checking, error, canAutopilot, select, cancel, reset, onManualResume]
+    [
+      mode,
+      checking,
+      readTools,
+      error,
+      canAutopilot,
+      select,
+      cancel,
+      reset,
+      onManualResume,
+    ]
   );
 }
 

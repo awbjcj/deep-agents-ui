@@ -14,6 +14,7 @@ import type {
 
 interface BatchToolApprovalInterruptProps {
   actionRequests: ActionRequest[];
+  coveredReads?: readonly boolean[];
   reviewConfigs?: Array<ReviewConfig | undefined>;
   onResume: (value: ResumeInterruptValue) => void;
   isLoading?: boolean;
@@ -25,12 +26,18 @@ const isHumanDecision = (
 
 export function BatchToolApprovalInterrupt({
   actionRequests,
+  coveredReads,
   reviewConfigs,
   onResume,
   isLoading,
 }: BatchToolApprovalInterruptProps) {
-  const [decisions, setDecisions] = useState<Array<HumanDecision | null>>(() =>
-    actionRequests.map(() => null)
+  const [manualDecisions, setDecisions] = useState<Array<HumanDecision | null>>(
+    () => actionRequests.map(() => null)
+  );
+  // Derive defaults so switching back to Interactive withdraws only automatic decisions.
+  const decisions = manualDecisions.map(
+    (decision, index) =>
+      decision ?? (coveredReads?.[index] ? { type: "approve" as const } : null)
   );
   const reviewedDecisions = decisions.filter(isHumanDecision);
   const reviewedCount = reviewedDecisions.length;

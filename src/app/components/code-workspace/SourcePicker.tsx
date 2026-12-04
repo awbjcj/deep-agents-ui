@@ -61,6 +61,7 @@ const sourceFields: Record<
 
 export function SourcePicker({
   servers,
+  server,
   browse,
   loading,
   disabled,
@@ -72,6 +73,7 @@ export function SourcePicker({
   onResolve,
 }: {
   servers: ScmServerView[];
+  server: ScmServerView | undefined;
   browse: BrowseState | null;
   loading: "browse" | "resolve" | null;
   disabled: boolean;
@@ -88,8 +90,6 @@ export function SourcePicker({
   const repositoryBrowse = useRef<HTMLButtonElement>(null);
   const revisionBrowse = useRef<HTMLButtonElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  const server =
-    servers.find((item) => item.id === draft.serverId) ?? servers[0];
   const ref = {
     server_id: server?.id ?? "",
     repository: draft.repository.trim(),
@@ -154,8 +154,9 @@ export function SourcePicker({
               server.credential_state ?? ""
             ) && (
               <p className="text-muted-foreground text-sm">
-                To look up code on this server, connect it in Workspace →
-                Tokens.
+                {server.provider === "plastic"
+                  ? "Ask your administrator to set up access to this Plastic SCM server on the Code Analyzer worker."
+                  : "To look up code on this server, connect it in Workspace → Tokens."}
               </p>
             )}
         </div>

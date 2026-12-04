@@ -16,7 +16,7 @@ import { LlmWikiPagePreview } from "./LlmWikiPagePreview";
 import { parsePresentation } from "@/lib/ui-presentation";
 import { StructuredToolResult } from "./StructuredToolResult";
 import { RunStatus } from "./RunStatus";
-import { scmToolMarkdown } from "@/lib/scm-tool-result";
+import { codeAnalysisJobId } from "@/lib/code-analysis-timeline";
 import { readableToolResult } from "@/lib/tool-result";
 import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
 
@@ -41,41 +41,6 @@ interface ToolCallBoxProps {
   files?: Record<string, unknown>;
   /** The conversation panel owns job cards when this tool is shown in chat. */
   showAnalysisJob?: boolean;
-}
-
-function codeAnalysisJobId(
-  name: string,
-  result: unknown,
-  args: Record<string, unknown>
-): string | null {
-  if (
-    !name.includes("code_analysis") &&
-    name !== "analyze_code_workspace" &&
-    name !== "prepare_code_workspace"
-  )
-    return null;
-  if (
-    name === "get_code_analysis_job" &&
-    scmToolMarkdown(name, result) &&
-    typeof args.job_id === "string" &&
-    args.job_id.trim()
-  )
-    return args.job_id;
-  const value =
-    typeof result === "string"
-      ? (() => {
-          try {
-            return JSON.parse(result);
-          } catch {
-            return null;
-          }
-        })()
-      : result;
-  const jobId =
-    value && typeof value === "object"
-      ? (value as { job_id?: unknown }).job_id
-      : null;
-  return typeof jobId === "string" && jobId.trim() ? jobId : null;
 }
 
 export const ToolCallBox = React.memo<ToolCallBoxProps>(

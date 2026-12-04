@@ -185,6 +185,15 @@ test(
           return route.fulfill({ json: pendingEmail });
         }
         if (path === "/api/user/email-change/verify") {
+          if (req.postDataJSON().verification_code === "000000") {
+            pendingEmail = null;
+            return route.fulfill({
+              status: 400,
+              json: {
+                detail: { message: "The verification code has expired." },
+              },
+            });
+          }
           assert.deepEqual(req.postDataJSON(), { verification_code: "123456" });
           email = pendingEmail.email;
           emailVerifiedAt = date;
@@ -815,6 +824,18 @@ test(
         .getByLabel("Verification code")
         .and(mobile.locator(":focus"))
         .waitFor();
+      await mobile.getByLabel("Verification code").fill("000000");
+      await mobile.getByRole("button", { name: "Verify email" }).click();
+      await mobile
+        .getByRole("alert")
+        .filter({ hasText: "The verification code has expired." })
+        .waitFor();
+      await mobile.getByLabel("New email address").waitFor({ timeout: 5000 });
+      await mobile.getByLabel("New email address").fill("new@aptiv.com");
+      await mobile.getByLabel("Current password").fill("correct password");
+      await mobile
+        .getByRole("button", { name: "Send verification code" })
+        .click();
       await mobile.getByRole("button", { name: "Finish later" }).click();
       await mobile.getByRole("button", { name: "Resume verification" }).click();
       await mobile.getByLabel("Verification code").fill("123456");
@@ -965,11 +986,18 @@ test(
         name: "Estimated cost per week",
       });
       const lastWeek = weeklyTrend.getByRole("button", {
-        name: /Nov 18.*23.*\$0\.0005/,
+        name: /Nov 17.*23.*\$0\.0005/,
       });
       await lastWeek.tap();
       assert.equal(await lastWeek.getAttribute("aria-pressed"), "true");
       assert.equal(await weeklyTrend.getByRole("button").count(), 13);
+      assert.match(
+        await weeklyTrend
+          .getByRole("button")
+          .first()
+          .getAttribute("aria-label"),
+        /^Aug 26.*31,/
+      );
       assert.equal(await usage.getByRole("table").getByRole("row").count(), 91);
       await usage.setViewportSize({ width: 1280, height: 720 });
       await usage.evaluate(() =>

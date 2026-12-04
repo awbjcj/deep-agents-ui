@@ -5,6 +5,17 @@ import {
 
 export const MIN_PASSWORD_LENGTH = 8;
 
+/** Match the server's Unicode character count and bcrypt's UTF-8 byte limit. */
+export function newPasswordError(password: string): string | null {
+  if (Array.from(password).length < MIN_PASSWORD_LENGTH) {
+    return `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (new TextEncoder().encode(password).length > 72) {
+    return "Use no more than 72 bytes for your password.";
+  }
+  return null;
+}
+
 export type AuthFieldName =
   | "username"
   | "email"
@@ -26,7 +37,7 @@ export function validateLogin(input: {
   if (!input.username.trim()) {
     return { field: "username", message: "Enter your username." };
   }
-  if (!input.password.trim()) {
+  if (!input.password) {
     return { field: "password", message: "Enter your password." };
   }
   return null;
@@ -49,12 +60,8 @@ export function validateRegistration(input: {
   if (!isAllowedRegistrationEmail(input.normalizedEmail)) {
     return { field: "email", message: ALLOWED_EMAIL_ERROR_MESSAGE };
   }
-  if (input.password.length < MIN_PASSWORD_LENGTH) {
-    return {
-      field: "password",
-      message: `Use at least ${MIN_PASSWORD_LENGTH} characters.`,
-    };
-  }
+  const passwordError = newPasswordError(input.password);
+  if (passwordError) return { field: "password", message: passwordError };
   if (input.password !== input.confirmPassword) {
     return {
       field: "confirmPassword",

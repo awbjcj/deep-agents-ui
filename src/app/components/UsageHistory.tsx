@@ -53,6 +53,12 @@ const compactNumber = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+const compactUsd = new Intl.NumberFormat(undefined, {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumSignificantDigits: 3,
+});
 const usageNumber = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
 });
@@ -65,7 +71,7 @@ function formatMetric(value: number, metric: UsageDimension) {
 
 function formatAxis(value: number, metric: UsageDimension) {
   return metric === "cost"
-    ? formatMetric(value, metric)
+    ? compactUsd.format(value / 1_000_000)
     : compactNumber.format(value);
 }
 
@@ -132,8 +138,13 @@ function UsageTrend({
   const { field, label } = METRICS[metric];
   const periods: TrendPeriod[] = [];
   const step = weekly ? 7 : 1;
-  for (let index = 0; index < days.length; index += step) {
-    const group = days.slice(index, index + step);
+  // Any partial week is the oldest one, so the newest bar always covers a full week.
+  for (
+    let index = 0, size = days.length % step || step;
+    index < days.length;
+    index += size, size = step
+  ) {
+    const group = days.slice(index, index + size);
     const period = {
       ...EMPTY_TOTALS,
       day: group[0].day,
@@ -225,7 +236,13 @@ function UsageTrend({
               <span
                 aria-hidden="true"
                 className="bg-primary w-[72%] max-w-11 rounded-t-sm"
-                style={{ height: max ? `${(period[field] / max) * 100}%` : 0 }}
+                style={{
+                  // Keep small nonzero periods visible next to a large peak.
+                  height:
+                    period[field] > 0
+                      ? `max(2px, ${(period[field] / max) * 100}%)`
+                      : 0,
+                }}
               />
             </button>
           ))}
@@ -552,7 +569,12 @@ export function UsageHistory() {
                         >
                           <div
                             className="bg-primary h-full rounded-full"
-                            style={{ width: `${(row[field] / peak) * 100}%` }}
+                            style={{
+                              width:
+                                row[field] > 0
+                                  ? `max(2px, ${(row[field] / peak) * 100}%)`
+                                  : 0,
+                            }}
                           />
                         </div>
                       </li>

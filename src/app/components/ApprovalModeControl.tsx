@@ -36,11 +36,11 @@ import type { ApprovalModeState } from "@/app/hooks/useApprovalMode";
 import {
   COMPOSER_OPTION_ROW,
   COMPOSER_TRIGGER,
-  ComposerMenuOption,
   OPTION_TILE_TONE,
   PRESS_FEEDBACK,
   TRIGGER_TONE,
-} from "./ComposerMenuOption";
+} from "./composerMenuStyles";
+import { ComposerMenuOption } from "./ComposerMenuOption";
 
 interface ApprovalModeControlProps {
   approvals: ApprovalModeState;

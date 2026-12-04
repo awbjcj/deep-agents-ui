@@ -69,8 +69,10 @@ test(
     t.after(() => browser.close());
 
     for (const [width, height, theme] of [
-      [375, 812, "light"],
-      [1280, 800, "dark"],
+      [320, 812, "light"],
+      [768, 800, "dark"],
+      [1024, 800, "light"],
+      [1440, 900, "dark"],
     ]) {
       await t.test(`${width}px ${theme}`, async () => {
         const page = await browser.newPage({
@@ -128,12 +130,19 @@ test(
         const scmServers = [
           { id: "review", provider: "gerrit", display_name: "Gerrit" },
           { id: "git", provider: "gitlab", display_name: "GitLab" },
+          {
+            id: "plastic-main",
+            provider: "plastic",
+            display_name: "Plastic SCM",
+            credential_state: "unvalidated",
+            credential_revision: updatedAt,
+          },
         ].map((item) => ({
-          ...item,
           enabled: true,
           generation: 1,
           validation: {},
           credential_state: "missing",
+          ...item,
         }));
         await page.route("**/api/**", async (route) => {
           const request = route.request();
@@ -175,6 +184,10 @@ test(
                 credential_generation: 1,
               },
             });
+          }
+          if (path === "/api/user/scm/credentials/plastic-main") {
+            assert.equal(request.method(), "DELETE");
+            return route.fulfill({ status: 204 });
           }
           if (path === "/api/user/credential-tests") {
             const body = request.postDataJSON();
@@ -427,6 +440,48 @@ test(
         assert.deepEqual(scmWrites, [
           { username: "reviewer", token: "fixture-pat" },
         ]);
+
+        await source
+          .getByRole("button", { name: "Plastic SCM Unverified" })
+          .press("Enter");
+        assert.equal(
+          await source.getByRole("form", { name: "Plastic SCM" }).count(),
+          0,
+          "Plastic SCM must not offer self-service credentials"
+        );
+        const plastic = source.getByRole("group", { name: "Plastic SCM" });
+        await plastic
+          .getByText(/Ask your administrator to set up access/)
+          .waitFor();
+        assert.equal(await plastic.getByRole("textbox").count(), 0);
+        assert.equal(
+          await plastic.getByLabel("Personal access token").count(),
+          0
+        );
+        for (const name of [
+          "Test connection",
+          "Test saved connection",
+          "Save credential",
+        ]) {
+          assert.equal(await plastic.getByRole("button", { name }).count(), 0);
+        }
+        await plastic
+          .getByRole("button", { name: "Remove Plastic SCM credential" })
+          .press("Enter");
+        await source
+          .getByText("Admin setup required", { exact: true })
+          .waitFor();
+        assert.equal(await plastic.getByRole("button").count(), 0);
+        assert.equal(
+          checks.some(({ server_id }) => server_id === "plastic-main"),
+          false
+        );
+        assert.equal(
+          await plastic.evaluate(
+            (panel) => panel.scrollWidth <= panel.clientWidth
+          ),
+          true
+        );
 
         assert.deepEqual(errors, []);
         if (process.env.TOKEN_MANAGEMENT_EVIDENCE_DIR) {

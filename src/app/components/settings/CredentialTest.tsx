@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId } from "react";
 import {
   CircleAlert,
   CircleCheck,
@@ -31,16 +31,12 @@ export function CredentialTest({
   onTest,
   saved = false,
   savedStatus,
-  actions,
-  showTest = true,
 }: {
   result?: CredentialTestResult;
   disabled: boolean;
   onTest: () => void;
   saved?: boolean;
   savedStatus?: "verified" | "unverified";
-  actions?: ReactNode;
-  showTest?: boolean;
 }) {
   const messageId = useId();
   const status = result?.status ?? savedStatus ?? "unverified";
@@ -48,51 +44,46 @@ export function CredentialTest({
   const { Icon, className } = statusAppearance[status];
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {showTest && (
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-touch"
-              disabled={disabled}
-              aria-disabled={disabled || testing}
-              aria-describedby={result?.message ? messageId : undefined}
-              onClick={() => {
-                if (!testing) onTest();
-              }}
-            >
-              <Plug aria-hidden="true" />
-              {saved ? "Test saved connection" : "Test connection"}
-            </Button>
-            <span
-              role="status"
-              aria-atomic="true"
-              className={cn(
-                "inline-flex min-w-24 items-center gap-1.5 text-xs font-medium",
-                className
-              )}
-            >
-              <Icon
-                aria-hidden="true"
-                className={cn(
-                  "size-3.5 shrink-0",
-                  testing && "motion-safe:animate-spin"
-                )}
-              />
-              {credentialStatusLabels[status]}
-            </span>
-          </>
-        )}
-        {actions && (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        )}
+    <div className="border-border bg-muted/35 min-w-0 rounded-lg border">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-touch h-auto max-w-full min-w-0 justify-start justify-self-start text-left leading-tight whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-70"
+          disabled={disabled}
+          aria-disabled={testing || undefined}
+          aria-describedby={result?.message ? messageId : undefined}
+          onClick={() => {
+            if (!testing) onTest();
+          }}
+        >
+          <Plug aria-hidden="true" />
+          <span className="min-w-0 wrap-anywhere">
+            {saved ? "Test saved connection" : "Test connection"}
+          </span>
+        </Button>
+        <span
+          role="status"
+          aria-atomic="true"
+          className={cn(
+            "inline-flex min-w-24 items-center justify-end gap-1.5 pr-1 text-right text-xs font-medium",
+            className
+          )}
+        >
+          <Icon
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0",
+              testing && "motion-safe:animate-spin"
+            )}
+          />
+          {credentialStatusLabels[status]}
+        </span>
       </div>
       {result?.message && (
         <p
           id={messageId}
-          className="text-destructive text-xs leading-relaxed"
+          className="border-border text-destructive border-t px-3 py-2 text-xs leading-relaxed wrap-anywhere"
         >
           {result.message}
         </p>

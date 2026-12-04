@@ -1,17 +1,22 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   FolderGit2,
   FolderMinus,
+  KeyRound,
   Loader2,
   Play,
 } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
+import { isActiveJobStatus } from "@/lib/code-analysis";
 import type { ResolvedTarget } from "@/lib/code-workspace";
+import { PreparedDependencies } from "./PreparedDependencies";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { WorkspaceFooter } from "./WorkspaceFooter";
 import { WorkspaceStatus } from "./WorkspaceStatus";
@@ -21,7 +26,7 @@ import { WorkspaceAnalysisForm } from "./WorkspaceAnalysisForm";
 import type { AnalysisFormDraft, SourceDraft, WorkspaceTab } from "./types";
 
 /** Keep drafts outside the dialog portal so closing it never discards input. */
-export function WorkspaceFlow({
+export const WorkspaceFlow = memo(function WorkspaceFlow({
   threadId,
   accountId,
   open,
@@ -62,6 +67,15 @@ export function WorkspaceFlow({
     selector: "",
     resource: "branches",
   });
+  const sourceServer =
+    state.servers.find(({ id }) => id === sourceDraft.serverId) ??
+    state.servers[0];
+  const showPlasticLicenseReminder =
+    state.targets.some(({ target }) => target.provider === "plastic") ||
+    (tab === "repositories" &&
+      !state.serverLoading &&
+      !state.serverError &&
+      sourceServer?.provider === "plastic");
   const [analysisDraft, setAnalysisDraft] = useState<AnalysisFormDraft>({
     question: "",
     engine: "",
@@ -102,6 +116,7 @@ export function WorkspaceFlow({
       filters: { revision: item.target.revision },
     });
   };
+  if (!open) return null;
   let summary = state.targets.length
     ? `${state.targets.length} pinned ${
         state.targets.length === 1 ? "revision" : "revisions"
@@ -174,9 +189,27 @@ export function WorkspaceFlow({
             )}
           </div>
         )}
+        <span
+          role="status"
+          className="sr-only"
+        >
+          {showPlasticLicenseReminder && "Plastic SCM license required"}
+        </span>
+        <div className="space-y-2 px-4 pt-4 empty:hidden sm:px-6">
+          {showPlasticLicenseReminder && <PlasticLicenseNotice />}
+          {state.workspaceReady && state.prepareJob && (
+            <PreparedDependencies
+              job={state.prepareJob}
+              repositories={state.targets.map(
+                ({ target }) => target.ref.repository
+              )}
+            />
+          )}
+        </div>
         {tab === "repositories" ? (
           <WorkspaceSources
             state={state}
+            server={sourceServer}
             locked={locked}
             draft={sourceDraft}
             onDraftChange={setSourceDraft}
@@ -291,10 +324,7 @@ export function WorkspaceFlow({
             )}
             {state.busy === "prepare"
               ? "Starting checkout…"
-              : state.prepareJob &&
-                  ["queued", "running", "cancel_requested"].includes(
-                    state.prepareJob.status
-                  )
+              : state.prepareJob && isActiveJobStatus(state.prepareJob.status)
                 ? "Preparing code…"
                 : state.targets.length
                   ? `Prepare ${state.targets.length} ${
@@ -305,5 +335,42 @@ export function WorkspaceFlow({
         )}
       </WorkspaceFooter>
     </WorkspaceDialog>
+  );
+});
+
+function PlasticLicenseNotice() {
+  return (
+    <Alert
+      role="note"
+      className="border-warning bg-warning-primary p-3 [&>svg]:top-3.5 [&>svg]:left-3"
+    >
+      <KeyRound aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <AlertTitle className="text-sm leading-snug">
+            Plastic SCM license required
+          </AlertTitle>
+          <AlertDescription className="text-xs">
+            Licenses expire 12 hours after renewal.
+          </AlertDescription>
+        </div>
+        <Button
+          asChild
+          variant="link"
+          size="sm"
+          className="min-h-touch text-foreground h-auto max-w-full px-0 text-left whitespace-normal underline has-[>svg]:px-0"
+        >
+          <a
+            href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Renew license in PEP
+            <ArrowUpRight aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        </Button>
+      </div>
+    </Alert>
   );
 }

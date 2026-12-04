@@ -71,16 +71,57 @@ try {
         "No horizontal page overflow"
       );
       if (phase === "after") {
-        const coverage = await page
-          .locator(".hive-field svg")
-          .evaluate((canvas) => {
-            const field = canvas.getBoundingClientRect();
-            const shell = document
-              .querySelector(".auth-shell")
-              .getBoundingClientRect();
-            return field.width >= shell.width && field.height >= shell.height;
-          });
-        assert(coverage, "The pattern spans the entire page at every viewport");
+        const artwork = page.getByRole("img", {
+          name: /supervisor delegates/i,
+        });
+        assert.equal(await artwork.count(), 1);
+        await artwork.locator("image").evaluate(async (element) => {
+          const image = new Image();
+          image.src = element.href.baseVal;
+          await image.decode();
+        });
+        assert.deepEqual(
+          await artwork.boundingBox(),
+          await page.locator(".auth-shell").boundingBox(),
+          "The routing field covers the complete login page"
+        );
+        const hub = artwork.locator(".agent-loop__hub:visible");
+        assert.equal(
+          await hub.count(),
+          1,
+          "One visible supervisor starts the routes"
+        );
+        const root = await hub.boundingBox();
+        assert(
+          root.x >= 0 && root.y >= 0,
+          "The entire supervisor node is on screen"
+        );
+        const form = await page.locator(".auth-card").boundingBox();
+        assert(
+          root.x + root.width <= form.x || root.y + root.height <= form.y,
+          "The root stays visible beside or above the form"
+        );
+        const routes = artwork.locator(".agent-loop__branches:visible");
+        const bounds = await routes
+          .locator("path:visible")
+          .evaluateAll((paths) =>
+            paths.map((path) => {
+              const { left, top, right, bottom } = path.getBoundingClientRect();
+              return { left, top, right, bottom };
+            })
+          );
+        const field = await artwork.boundingBox();
+        assert(bounds.some((b) => b.left <= field.x + 1));
+        assert(bounds.some((b) => b.top <= field.y + 1));
+        assert(bounds.some((b) => b.right >= field.x + field.width - 1));
+        assert(bounds.some((b) => b.bottom >= field.y + field.height - 1));
+        assert.notEqual(
+          await page
+            .locator(".auth-card")
+            .evaluate((card) => getComputedStyle(card).boxShadow),
+          "none",
+          "The form is elevated at rest"
+        );
       }
       await page.screenshot({
         path: join(evidence, `login-${theme}-${width}x${height}.png`),
@@ -131,16 +172,14 @@ try {
         waitUntil: "networkidle",
       });
       const decoration = await page
-        .locator(".depth-field")
+        .getByRole("img", { name: /supervisor delegates/i })
         .evaluate((element) => ({
-          hidden: element.getAttribute("aria-hidden"),
           pointerEvents: getComputedStyle(element).pointerEvents,
           animations: element.getAnimations({ subtree: true }).length,
           focusable: element.querySelectorAll("a, button, input, [tabindex]")
             .length,
           markupBytes: element.innerHTML.length,
         }));
-      assert.equal(decoration.hidden, "true");
       assert.equal(decoration.pointerEvents, "none");
       assert.equal(decoration.animations, 0);
       assert.equal(decoration.focusable, 0);
@@ -178,6 +217,11 @@ try {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "30px";
       });
+      assert.deepEqual(
+        await page.locator(".agent-loop").boundingBox(),
+        await page.locator(".auth-shell").boundingBox(),
+        "The routing field follows the expanded registration form"
+      );
       const enlarged = await page.evaluate(() => ({
         viewport: innerWidth,
         scrollWidth: document.documentElement.scrollWidth,

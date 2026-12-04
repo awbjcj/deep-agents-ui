@@ -156,6 +156,14 @@ export function AccountPrivacySettings() {
             <EmailChangeDialog
               email={email}
               pending={pending}
+              onPendingChange={(challenge) => {
+                setNotice("");
+                void mutate(
+                  (current) =>
+                    current && { ...current, pending_email_change: challenge },
+                  false
+                );
+              }}
               onChanged={refreshProfile}
             />
             {pending && (

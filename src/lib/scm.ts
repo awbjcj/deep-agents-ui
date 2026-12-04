@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import { apiFetch } from "@/lib/auth";
+import { apiJson, parseApiError } from "@/lib/code-analysis/http";
 
 const publicServerValidationSchema = z
   .object({ ready: z.boolean().optional() })
@@ -44,9 +45,21 @@ export const scmServerSchema = z.object({
   credential_generation: z.number().int().positive().nullish(),
 });
 
-/** Operator-only server details excluded from the personal token endpoint. */
+/** Example endpoint per provider; Plastic uses native cm server addresses. */
+export const scmEndpointPlaceholders: Record<ScmProvider, string> = {
+  gerrit: "https://gerrit.example",
+  gitlab: "https://gitlab.example",
+  github: "https://github.example",
+  plastic: "ssl://plastic.example:8088 or org@cloud",
+};
+
+/**
+ * Operator-only server details excluded from the personal token endpoint.
+ * Plastic endpoints are native cm addresses (`host:8087`, `ssl://host:8088`,
+ * `org@cloud`), not URLs, so the backend owns per-provider endpoint rules.
+ */
 export const adminScmServerSchema = scmServerSchema.extend({
-  endpoint: z.string().url(),
+  endpoint: z.string().min(1),
   auth_profile: z.string().min(1),
   validation: operatorServerValidationSchema,
 });
@@ -61,7 +74,12 @@ export const scmServerInputSchema = adminScmServerSchema
     enabled: true,
     validation: true,
   })
-  .strict();
+  .strict()
+  .refine(
+    (input) =>
+      input.provider === "plastic" || z.url().safeParse(input.endpoint).success,
+    { path: ["endpoint"], message: "Enter an absolute HTTPS URL" }
+  );
 
 export const credentialViewSchema = z.object({
   server_id: z.string().min(1),
@@ -79,18 +97,6 @@ export type ScmServerView = z.infer<typeof scmServerSchema>;
 export type AdminScmServerView = z.infer<typeof adminScmServerSchema>;
 export type ScmServerInput = z.infer<typeof scmServerInputSchema>;
 export type CredentialView = z.infer<typeof credentialViewSchema>;
-
-async function responseJson(res: Response, fallback: string): Promise<unknown> {
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const detail =
-      data && typeof data === "object"
-        ? (data as { detail?: unknown }).detail
-        : null;
-    throw new Error(extractErrorMessage(detail, fallback));
-  }
-  return data;
-}
 
 /** Return a stable, server-specific focus key for a credential field. */
 export function scmFieldKey(serverId: string): string {
@@ -154,11 +160,10 @@ export function partitionScmServers<T extends { enabled: boolean }>(
 export async function listScmServers(
   signal?: AbortSignal
 ): Promise<ScmServerView[]> {
-  const data = await responseJson(
-    await apiFetch("/user/scm/servers", { signal }),
-    "Failed to load SCM servers"
-  );
-  return z.array(scmServerSchema).parse(data);
+  return apiJson("/user/scm/servers", z.array(scmServerSchema), {
+    signal,
+    fallbackError: "Failed to load SCM servers",
+  });
 }
 
 export async function saveScmCredential(
@@ -167,14 +172,15 @@ export async function saveScmCredential(
   provider?: ScmServerView["provider"]
 ): Promise<CredentialView> {
   const update = credentialUpdate(input.token, input.username ?? "", provider);
-  const data = await responseJson(
-    await apiFetch(`/user/scm/credentials/${encodeURIComponent(serverId)}`, {
+  return apiJson(
+    `/user/scm/credentials/${encodeURIComponent(serverId)}`,
+    credentialViewSchema,
+    {
       method: "PUT",
       body: JSON.stringify(update),
-    }),
-    "Failed to save SCM credential"
+      fallbackError: "Failed to save SCM credential",
+    }
   );
-  return credentialViewSchema.parse(data);
 }
 
 export async function deleteScmCredential(serverId: string): Promise<void> {
@@ -185,31 +191,27 @@ export async function deleteScmCredential(serverId: string): Promise<void> {
     }
   );
   if (!res.ok) {
-    await responseJson(res, "Failed to remove SCM credential");
+    throw await parseApiError(res, "Failed to remove SCM credential");
   }
 }
 
 export async function listAdminScmServers(
   signal?: AbortSignal
 ): Promise<AdminScmServerView[]> {
-  const data = await responseJson(
-    await apiFetch("/admin/scm/servers", { signal }),
-    "Failed to load SCM server configuration"
-  );
-  return z.array(adminScmServerSchema).parse(data);
+  return apiJson("/admin/scm/servers", z.array(adminScmServerSchema), {
+    signal,
+    fallbackError: "Failed to load SCM server configuration",
+  });
 }
 
 export async function saveScmServer(
   input: ScmServerInput
 ): Promise<AdminScmServerView> {
-  const data = await responseJson(
-    await apiFetch("/admin/scm/servers", {
-      method: "POST",
-      body: JSON.stringify(scmServerInputSchema.parse(input)),
-    }),
-    "Failed to save SCM server"
-  );
-  return adminScmServerSchema.parse(data);
+  return apiJson("/admin/scm/servers", adminScmServerSchema, {
+    method: "POST",
+    body: JSON.stringify(scmServerInputSchema.parse(input)),
+    fallbackError: "Failed to save SCM server",
+  });
 }
 
 export async function deleteScmServer(serverId: string): Promise<void> {
@@ -219,5 +221,5 @@ export async function deleteScmServer(serverId: string): Promise<void> {
       method: "DELETE",
     }
   );
-  if (!res.ok) await responseJson(res, "Failed to disable SCM server");
+  if (!res.ok) throw await parseApiError(res, "Failed to disable SCM server");
 }

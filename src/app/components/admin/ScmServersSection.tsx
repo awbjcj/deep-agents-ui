@@ -3,9 +3,11 @@
 import { SETTINGS_WIDE_GRID } from "@/app/components/settings/SettingsLayout";
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw, Save, Server, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { isAbortError } from "@/lib/code-analysis";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,7 @@ import {
   listAdminScmServers,
   partitionScmServers,
   saveScmServer,
+  scmEndpointPlaceholders,
   scmProviderLabels,
   scmProviderSchema,
   type AdminScmServerView,
@@ -35,6 +38,16 @@ const EMPTY: ScmServerInput = {
   enabled: true,
   validation: {},
 };
+
+const SERVER_INPUT_KEYS = [
+  "id",
+  "provider",
+  "display_name",
+  "endpoint",
+  "auth_profile",
+  "enabled",
+  "validation",
+] as const;
 
 const serverFields = [
   ["id", "Server ID"],
@@ -60,29 +73,59 @@ export function ScmServersSection() {
   const baseline = originalDraft ?? EMPTY;
   useSettingsDraft(
     saving ||
-      Object.keys(EMPTY).some(
-        (key) =>
-          JSON.stringify(draft[key as keyof ScmServerInput]) !==
-          JSON.stringify(baseline[key as keyof ScmServerInput])
+      SERVER_INPUT_KEYS.some(
+        (key) => JSON.stringify(draft[key]) !== JSON.stringify(baseline[key])
       )
   );
 
-  const load = async () => {
+  const mountedRef = useRef(true);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadRequestIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const requestId = ++loadRequestIdRef.current;
+
     setLoading(true);
     try {
-      setServers(await listAdminScmServers());
+      const next = await listAdminScmServers(controller.signal);
+      if (
+        controller.signal.aborted ||
+        requestId !== loadRequestIdRef.current ||
+        !mountedRef.current
+      ) {
+        return;
+      }
+      setServers(next);
     } catch (error) {
+      if (
+        isAbortError(error) ||
+        controller.signal.aborted ||
+        requestId !== loadRequestIdRef.current ||
+        !mountedRef.current
+      ) {
+        return;
+      }
       toast.error(
         error instanceof Error ? error.message : "Failed to load SCM servers"
       );
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestIdRef.current && mountedRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     void load();
-  }, []);
+    return () => {
+      mountedRef.current = false;
+      loadAbortRef.current?.abort();
+    };
+  }, [load]);
 
   const save = async () => {
     const original = editingId
@@ -96,30 +139,43 @@ export function ScmServersSection() {
       return;
     }
     setSaving(true);
+    let savedServer: AdminScmServerView;
     try {
-      await saveScmServer(input);
-      setDraft(EMPTY);
-      setEditingId(null);
-      await load();
-      const reconnect =
-        original !== undefined &&
-        (original.provider !== input.provider ||
-          original.endpoint !== input.endpoint ||
-          original.auth_profile !== input.auth_profile);
-      toast.success(
-        reconnect
-          ? "SCM server saved. Users must save their token again for the changed connection."
-          : "SCM server saved"
-      );
+      savedServer = await saveScmServer(input);
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Check the server configuration"
-      );
-    } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Check the server configuration"
+        );
+        setSaving(false);
+      }
+      return;
     }
+    if (!mountedRef.current) return;
+    setDraft(EMPTY);
+    setEditingId(null);
+    setServers((current) => {
+      const exists = current.some((item) => item.id === savedServer.id);
+      return exists
+        ? current.map((item) =>
+            item.id === savedServer.id ? savedServer : item
+          )
+        : [...current, savedServer];
+    });
+    const reconnect =
+      original !== undefined &&
+      (original.provider !== input.provider ||
+        original.endpoint !== input.endpoint ||
+        original.auth_profile !== input.auth_profile);
+    toast.success(
+      reconnect
+        ? "SCM server saved. Users must save their token again for the changed connection."
+        : "SCM server saved"
+    );
+    setSaving(false);
+    await load();
   };
 
   const cancelEdit = () => {
@@ -141,35 +197,61 @@ export function ScmServersSection() {
     setSaving(true);
     try {
       await deleteScmServer(server.id);
-      if (editingId === server.id) cancelEdit();
-      await load();
-      toast.success(
-        `${server.display_name} disabled. Users can no longer use it; restore it under Disabled servers.`
-      );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to disable SCM server"
-      );
-    } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to disable SCM server"
+        );
+        setSaving(false);
+      }
+      return;
     }
+    if (!mountedRef.current) return;
+    if (editingId === server.id) cancelEdit();
+    setServers((current) =>
+      current.map((item) =>
+        item.id === server.id ? { ...item, enabled: false } : item
+      )
+    );
+    toast.success(
+      `${server.display_name} disabled. Users can no longer use it; restore it under Disabled servers.`
+    );
+    setSaving(false);
+    await load();
   };
 
   const restore = async (server: AdminScmServerView) => {
     setSaving(true);
+    let restoredServer: AdminScmServerView;
     try {
-      await saveScmServer({ ...toInput(server), enabled: true });
-      await load();
-      toast.success(
-        `${server.display_name} restored. Users must save their token again.`
-      );
+      restoredServer = await saveScmServer({
+        ...toInput(server),
+        enabled: true,
+      });
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to restore SCM server"
-      );
-    } finally {
-      setSaving(false);
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to restore SCM server"
+        );
+        setSaving(false);
+      }
+      return;
     }
+    if (!mountedRef.current) return;
+    setServers((current) =>
+      current.map((item) =>
+        item.id === restoredServer.id ? restoredServer : item
+      )
+    );
+    toast.success(
+      `${server.display_name} restored. Users must save their token again.`
+    );
+    setSaving(false);
+    await load();
   };
 
   const { active, disabled } = partitionScmServers(servers);
@@ -232,7 +314,7 @@ export function ScmServersSection() {
                     }
                     placeholder={
                       field === "endpoint"
-                        ? "https://scm.example"
+                        ? scmEndpointPlaceholders[draft.provider]
                         : field === "auth_profile"
                           ? "http_token"
                           : undefined
@@ -250,13 +332,16 @@ export function ScmServersSection() {
                 <select
                   id="scm-server-provider"
                   value={draft.provider}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const parsedProvider = scmProviderSchema.safeParse(
+                      event.target.value
+                    );
+                    if (!parsedProvider.success) return;
                     setDraft((value) => ({
                       ...value,
-                      provider: event.target
-                        .value as ScmServerInput["provider"],
-                    }))
-                  }
+                      provider: parsedProvider.data,
+                    }));
+                  }}
                   className="border-input bg-background focus-visible:border-primary focus-visible:ring-primary/20 min-h-touch w-full rounded-lg border px-3 text-base outline-none focus-visible:ring-[3px] sm:text-sm"
                 >
                   {scmProviderSchema.options.map((provider) => (

@@ -122,6 +122,12 @@ export function createStreamModeCompatibilityClient<TClient extends Client>(
             for await (const event of preserveTranscript(
               target.stream(threadId, assistantId, {
                 ...cleanPayload,
+                // The SDK validates the SSE response before onConnected. Proxies
+                // can omit Content-Location and delay the first event.
+                onConnected: (...args: unknown[]) => {
+                  acknowledge();
+                  return cleanPayload.onConnected?.(...args);
+                },
                 onRunCreated: (...args: unknown[]) => {
                   onRunCreated?.(...args);
                   acknowledge();

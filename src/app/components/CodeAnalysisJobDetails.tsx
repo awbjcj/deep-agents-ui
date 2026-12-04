@@ -1,4 +1,8 @@
+"use client";
+
+import { memo, useEffect, useState } from "react";
 import {
+  ANALYSIS_ENGINE_LABELS,
   type AnalysisJobView,
   analysisMatlabSummary,
   analysisTargets,
@@ -6,31 +10,109 @@ import {
 } from "@/lib/code-analysis";
 import {
   analysisActivity,
+  analysisCoverage,
+  analysisElapsed,
   preparationProgress,
 } from "@/lib/code-analysis-progress";
+import { PreparedDependencies } from "./code-workspace/PreparedDependencies";
 
-export function CodeAnalysisJobDetails({
+/** Subscribe to a 1-second wall clock while active, pausing in hidden tabs. */
+function useLiveSecond(ticking: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!ticking) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const start = () => {
+      if (timer !== undefined) return;
+      setNow(Date.now());
+      timer = setInterval(() => setNow(Date.now()), 1000);
+    };
+    const stop = () => {
+      if (timer === undefined) return;
+      clearInterval(timer);
+      timer = undefined;
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    if (typeof document === "undefined" || !document.hidden) {
+      start();
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+    }
+    return () => {
+      stop();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
+    };
+  }, [ticking]);
+
+  return now;
+}
+
+export const JobElapsed = memo(function JobElapsed({
   job,
-  now,
+  active,
 }: {
   job: AnalysisJobView;
-  now?: number;
+  active: boolean;
+}) {
+  const now = useLiveSecond(active);
+  const elapsed = analysisElapsed(job, now);
+  if (!elapsed) return null;
+  return (
+    <span className="text-muted-foreground text-xs tabular-nums">
+      {elapsed} elapsed
+    </span>
+  );
+});
+
+const ActivityAge = memo(function ActivityAge({
+  updatedAt,
+}: {
+  updatedAt: string;
+}) {
+  const now = useLiveSecond(true);
+  const updated = Date.parse(updatedAt);
+  if (!Number.isFinite(updated)) return null;
+  const age = Math.max(0, Math.floor((now - updated) / 1000));
+  return (
+    <p className="text-muted-foreground text-xs">
+      {age < 10
+        ? "Activity updated just now"
+        : `Last activity ${
+            age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`
+          } ago`}
+    </p>
+  );
+});
+
+export const CodeAnalysisJobDetails = memo(function CodeAnalysisJobDetails({
+  job,
+  expanded = false,
+}: {
+  job: AnalysisJobView;
+  expanded?: boolean;
 }) {
   const active = shouldPoll(job.status);
   const preparation = active ? preparationProgress(job) : null;
   const activity = analysisActivity(job);
   const targets = analysisTargets(job.result);
   const matlab = analysisMatlabSummary(job.result);
-  const coverage = job.result.coverage as Record<string, unknown> | undefined;
+  const coverage = analysisCoverage(job);
+  const hasActivityCounts =
+    activity?.model_calls !== undefined ||
+    activity?.tool_calls !== undefined ||
+    activity?.read_range_count !== undefined ||
+    activity?.searched_path_count !== undefined;
   const count = (value: unknown) =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0
       ? value.toLocaleString("en-US")
       : "—";
-  const updated = activity?.updated_at ? Date.parse(activity.updated_at) : NaN;
-  const age =
-    now !== undefined && Number.isFinite(updated)
-      ? Math.max(0, Math.floor((now - updated) / 1000))
-      : null;
   const model = job.configuration?.model;
   const engine = job.configuration?.engine ?? job.result.engine;
   return (
@@ -46,7 +128,7 @@ export function CodeAnalysisJobDetails({
           </span>
         </div>
       )}
-      {(activity || coverage) && (
+      {(hasActivityCounts || coverage) && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ["Model calls", activity?.model_calls],
@@ -72,14 +154,8 @@ export function CodeAnalysisJobDetails({
           ))}
         </dl>
       )}
-      {age !== null && active && (
-        <p className="text-muted-foreground text-xs">
-          {age < 10
-            ? "Activity updated just now"
-            : `Last activity ${
-                age < 60 ? `${age}s` : `${Math.floor(age / 60)}m`
-              } ago`}
-        </p>
+      {expanded && active && activity?.updated_at && (
+        <ActivityAge updatedAt={activity.updated_at} />
       )}
       {matlab && (
         <p className="text-muted-foreground text-xs">
@@ -87,6 +163,7 @@ export function CodeAnalysisJobDetails({
           {matlab.evidenceCount} evidence items
         </p>
       )}
+      <PreparedDependencies job={job} />
       <details className="min-w-0 text-xs">
         <summary className="text-muted-foreground focus-visible:ring-ring w-fit cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:outline-none">
           Run details
@@ -101,7 +178,7 @@ export function CodeAnalysisJobDetails({
               <div>
                 <dt className="inline font-medium">Engine: </dt>
                 <dd className="inline">
-                  {engine === "copilot" ? "Copilot" : "Deep Agent"}
+                  {ANALYSIS_ENGINE_LABELS[engine]}
                   {model ? ` · ${model}` : ""}
                 </dd>
               </div>
@@ -120,4 +197,4 @@ export function CodeAnalysisJobDetails({
       </details>
     </div>
   );
-}
+});

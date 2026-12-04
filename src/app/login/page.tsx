@@ -202,8 +202,7 @@ export default function LoginPage() {
   return (
     <AuthShell
       title={headline}
-      className="auth-shell--login"
-      hive
+      login
     >
       <div
         key={mode}
@@ -373,6 +372,7 @@ export default function LoginPage() {
         <AuthAccount>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={() => switchMode("register")}
             className="auth-link auth-link--strong"
           >
@@ -392,6 +392,7 @@ export default function LoginPage() {
             Already have an account?{" "}
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => switchMode("login")}
               className="auth-link auth-link--strong"
             >
@@ -403,6 +404,7 @@ export default function LoginPage() {
         <AuthAccount>
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={() => switchMode("register")}
             className="auth-link auth-link--strong"
           >

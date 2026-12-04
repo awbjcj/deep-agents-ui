@@ -1,5 +1,7 @@
 "use client";
 
+import { newPasswordError } from "@/lib/auth-validation";
+
 import { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
@@ -84,8 +86,7 @@ export function ChangeProfileDialog({
   const usernameDirty =
     !!trimmedUsername && trimmedUsername !== user?.username && !usernameError;
   const passwordDirty = !!currentPassword && !!newPassword && !!confirmPassword;
-  const passwordError =
-    newPassword && newPassword.length < 8 ? "Use at least 8 characters." : "";
+  const passwordError = newPassword ? newPasswordError(newPassword) : null;
   const confirmationError =
     confirmPassword && newPassword !== confirmPassword
       ? "Passwords do not match."
@@ -130,7 +131,7 @@ export function ChangeProfileDialog({
       document.getElementById("confirm-password")?.focus();
       return;
     }
-    if (newPassword.length < 8) {
+    if (passwordError) {
       document.getElementById("new-password")?.focus();
       return;
     }
@@ -289,7 +290,7 @@ export function ChangeProfileDialog({
                     setNewPassword(value);
                     setPasswordSaveError("");
                   }}
-                  error={passwordError}
+                  error={passwordError ?? undefined}
                   show={showNewPw}
                   onToggle={() => setShowNewPw((value) => !value)}
                   autoComplete="new-password"

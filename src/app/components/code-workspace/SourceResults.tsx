@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,16 +35,24 @@ export function SourceResults({
   const provider =
     servers.find(({ id }) => id === query.server_id)?.provider ?? "gerrit";
   const title = sourceResourceLabel(query.resource, provider);
+  const allChoices = useMemo(
+    () =>
+      page.items.map((item) => sourceChoice(item, query.resource, provider)),
+    [page.items, query.resource, provider]
+  );
   const needle = filter.trim().toLowerCase();
-  const choices = page.items
-    .map((item) => sourceChoice(item, query.resource, provider))
-    .filter(
-      (choice) =>
-        choice.label &&
-        [choice.label, choice.detail].some((value) =>
-          value?.toLowerCase().includes(needle)
-        )
-    );
+  const choices = useMemo(
+    () =>
+      allChoices.filter(
+        (choice) =>
+          choice.label &&
+          (!needle ||
+            [choice.label, choice.detail].some((value) =>
+              value?.toLowerCase().includes(needle)
+            ))
+      ),
+    [allChoices, needle]
+  );
   const external = query.resource === "externals";
   return (
     <section

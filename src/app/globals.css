@@ -1211,36 +1211,93 @@
   }
 }
 
-.hive-field {
-  --hive-ground: #edf3f1;
-  --hive-signal: #c74724;
-  background: var(--hive-ground);
-  color: #52817c;
+/* One stationary routing field continues under both columns and the raised form. */
+.auth-shell--login {
+  --loop-paper: #eef4f2;
+  --loop-trace: #668e8a;
+  --shadow-card:
+    0 2px 5px rgb(27 59 56 / 8%), 0 14px 30px -12px rgb(27 59 56 / 24%),
+    0 42px 76px -28px rgb(27 59 56 / 32%);
+  background: var(--loop-paper);
 }
 
-.dark .hive-field {
-  --hive-ground: #132325;
-  --hive-signal: #ff916e;
-  color: #80aba6;
+.dark .auth-shell--login {
+  --loop-paper: #142325;
+  --loop-trace: #85aaa6;
+  --color-surface: #202e30;
+  --color-border: #425556;
+  --shadow-card:
+    0 1px 0 rgb(255 255 255 / 6%) inset, 0 4px 10px rgb(0 0 0 / 22%),
+    0 32px 76px -18px rgb(0 0 0 / 65%);
 }
 
-.hive-field svg {
+.auth-shell--login .auth-brand__highlight {
+  color: inherit;
+}
+
+.agent-loop {
   position: absolute;
   inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  color: var(--loop-trace);
+  pointer-events: none;
+  user-select: none;
 }
 
-.hive-field__grid {
-  opacity: 0.45;
-  mask-image: linear-gradient(145deg, black 8%, #0003 47%, #0004 63%, black);
+.agent-loop__branches,
+.agent-loop__trunks,
+.agent-loop__returns {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.hive-field__upper {
-  transform: translate(320px, 166.275px);
+.agent-loop__trunks {
+  stroke-width: 1.6;
+  opacity: 0.78;
 }
 
-@media (max-width: 1023px) {
-  .hive-field__upper {
-    transform: translate(40%, 104px) scale(0.66);
+.agent-loop__branches {
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.agent-loop__returns {
+  stroke-width: 1.2;
+  opacity: 0.72;
+  marker-end: url(#agent-loop-arrow);
+}
+
+.agent-loop__hub,
+.agent-loop__station,
+.agent-loop__port {
+  fill: var(--loop-paper);
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+.agent-loop__hub {
+  stroke-width: 2;
+}
+
+.dark .agent-loop use {
+  filter: brightness(1.8) saturate(0.8);
+}
+
+.agent-loop__desktop {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .agent-loop__desktop {
+    display: inline;
+  }
+
+  .agent-loop__compact {
+    display: none;
   }
 }
 
@@ -1792,15 +1849,16 @@
   .auth-card {
     animation-delay: 60ms;
   }
+}
 
+/* Opacity-only fades carry no movement, so reduced motion keeps them. */
+[data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
+  transition: opacity 150ms var(--ease-out);
+}
+
+@starting-style {
   [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
-    transition: opacity 150ms var(--ease-out);
-  }
-
-  @starting-style {
-    [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
-      opacity: 0;
-    }
+    opacity: 0;
   }
 }
 

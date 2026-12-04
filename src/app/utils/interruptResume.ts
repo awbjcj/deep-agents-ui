@@ -3,6 +3,42 @@ import type { ResumeInterruptValue } from "../types/types";
 /** A safe, actionable explanation that can be shown when a review fails. */
 export class ApprovalReviewError extends Error {}
 
+/** The checkpoint lookup failed before a resume could be dispatched. */
+export class ApprovalPreflightError extends ApprovalReviewError {}
+
+/** Retry one transient checkpoint GET. Every resume POST stays outside this boundary. */
+export async function readApprovalCheckpoint<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal
+): Promise<T> {
+  const attempt = () => {
+    signal.throwIfAborted();
+    return read(AbortSignal.any([signal, AbortSignal.timeout(15_000)]));
+  };
+  try {
+    return await attempt();
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    const status = "status" in error ? error.status : undefined;
+    const transient =
+      error.name === "ConnectionError" ||
+      error.name === "TimeoutError" ||
+      (typeof status === "number" &&
+        [408, 500, 502, 503, 504].includes(status));
+    if (signal.aborted || !transient) throw error;
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, 400);
+      signal.addEventListener("abort", finish, { once: true });
+    });
+    return attempt();
+  }
+}
+
 export interface ApprovalInterrupt {
   id?: string;
   value?: unknown;

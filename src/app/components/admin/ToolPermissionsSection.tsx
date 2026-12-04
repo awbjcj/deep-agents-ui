@@ -52,8 +52,6 @@ export function ToolPermissionsSection() {
   const snapshotRef = useRef<AdminToolPermissions | null>(null);
   const draftsRef = useRef<TierDrafts>(EMPTY_DRAFTS);
   const draftGeneration = useRef(0);
-  const requestGeneration = useRef(0);
-  const mutationGeneration = useRef(0);
   const loadController = useRef<AbortController | null>(null);
   const saveController = useRef<AbortController | null>(null);
 
@@ -64,8 +62,6 @@ export function ToolPermissionsSection() {
 
   const loadPermissions = useCallback(
     async (preserveDirty: boolean) => {
-      const generation = ++requestGeneration.current;
-      const startedAfterMutation = mutationGeneration.current;
       loadController.current?.abort();
       const controller = new AbortController();
       loadController.current = controller;
@@ -74,11 +70,7 @@ export function ToolPermissionsSection() {
       setError(null);
       try {
         const response = await apiGetAdminToolPermissions(controller.signal);
-        if (
-          generation !== requestGeneration.current ||
-          startedAfterMutation !== mutationGeneration.current
-        )
-          return;
+        if (controller.signal.aborted) return;
         const previous = snapshotRef.current;
         const currentDrafts = draftsRef.current;
         const nextDrafts = Object.fromEntries(
@@ -125,7 +117,7 @@ export function ToolPermissionsSection() {
         if (controller.signal.aborted) return;
         setError(errorMessage(cause, "Failed to load tool permissions."));
       } finally {
-        if (generation === requestGeneration.current) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
     [applyDrafts]
@@ -139,7 +131,6 @@ export function ToolPermissionsSection() {
       window.removeEventListener("focus", refreshOnFocus);
       loadController.current?.abort();
       saveController.current?.abort();
-      requestGeneration.current += 1;
     };
   }, [loadPermissions]);
 
@@ -197,7 +188,7 @@ export function ToolPermissionsSection() {
         controller.signal
       );
       if (controller.signal.aborted) return;
-      mutationGeneration.current += 1;
+      loadController.current?.abort();
       const latestSnapshot = snapshotRef.current ?? currentSnapshot;
       const nextSnapshot: AdminToolPermissions = {
         ...latestSnapshot,
@@ -211,6 +202,7 @@ export function ToolPermissionsSection() {
           [activeTier]: updated.allowed_tool_ids,
         });
       }
+      setError(null);
       setReviewRequired((current) => ({ ...current, [activeTier]: false }));
       setPolicyResolved(true);
       setSavedNotice(`${titleCase(activeTier)} tier tools saved.`);
@@ -224,7 +216,6 @@ export function ToolPermissionsSection() {
           `${cause.message} Your draft is still here. Review the refreshed policy before saving again.`
         );
       } else {
-        requestGeneration.current += 1;
         loadController.current?.abort();
         setPolicyResolved(false);
         setError(errorMessage(cause, "Failed to save tool permissions."));

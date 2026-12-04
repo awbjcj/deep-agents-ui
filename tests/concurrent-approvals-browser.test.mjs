@@ -6,6 +6,8 @@ import {
   deferred,
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
+import { createApprovalSubmissionSession } from "../src/app/hooks/useApprovalSubmission.ts";
+
 import { loadPlaywright } from "./browser-fixtures.mjs";
 
 const firstId = "1".repeat(32);
@@ -26,6 +28,10 @@ async function fixture(
     old,
     current = old,
     noOp = false,
+    stateFailures = [],
+    holdFirstLookup = false,
+    holdStream = false,
+    failStream = false,
     staleHistory = false,
     priorTool = false,
     afterResume,
@@ -44,6 +50,10 @@ async function fixture(
   });
   const submissions = [];
   const verifyResume = deferred();
+  const lookupStarted = deferred();
+  const releaseLookup = deferred();
+  const streamStarted = deferred();
+  const releaseStream = deferred();
   const human = { type: "human", id: "human", content: "Test" };
   const messages = [human];
   if (priorTool) {
@@ -105,15 +115,31 @@ async function fixture(
       if (path.endsWith("/threads/reviews/state")) {
         readCurrent = true;
         stateReads += 1;
-        if (stateReads === 2) {
+        if (stateReads === 1) {
+          lookupStarted.resolve();
+          if (holdFirstLookup) await releaseLookup.promise;
+        }
+        if (submissions.length > 0) {
           notifyPostflight();
           if (priorTool) await verifyResume.promise;
         }
+        const failure = stateFailures[stateReads - 1];
+        if (failure)
+          return route.fulfill({ status: failure, body: "State unavailable" });
         return json(state(pending));
       }
       if (path.endsWith("/threads/reviews/runs/stream")) {
         const request = route.request().postDataJSON();
         submissions.push(request);
+        streamStarted.resolve();
+        if (holdStream) await releaseStream.promise;
+        if (failStream) {
+          return route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: "Stream failed" }),
+          });
+        }
         if (!noOp)
           pending = pending.filter(
             (item) => !(item.id in request.command.resume)
@@ -141,12 +167,25 @@ async function fixture(
   );
   page.setDefaultTimeout(8000);
   t.after(async () => {
+    releaseLookup.resolve();
+    releaseStream.resolve();
     verifyResume.resolve();
     await context.close();
     await browser.close();
     await server.close();
   });
-  return { page, submissions, pageErrors, postflight, verifyResume };
+  return {
+    page,
+    submissions,
+    pageErrors,
+    postflight,
+    verifyResume,
+    lookupStarted: lookupStarted.promise,
+    releaseLookup: releaseLookup.resolve,
+    streamStarted: streamStarted.promise,
+    releaseStream: releaseStream.resolve,
+    reads: () => stateReads,
+  };
 }
 
 const options = {
@@ -456,5 +495,379 @@ test(
       [firstId]: { decisions: [{ type: "approve" }, { type: "reject" }] },
       [secondId]: { decisions: [{ type: "reject" }] },
     });
+  }
+);
+
+test(
+  "Allow reads fills only the read decisions in a mixed review",
+  options,
+  async (t) => {
+    const mixed = review(firstId, "search_jira_tickets");
+    const write = review(firstId, "send_email").value;
+    mixed.value.action_requests.push(...write.action_requests);
+    mixed.value.review_configs.push({
+      ...write.review_configs[0],
+      allowed_decisions: ["reject"],
+    });
+    const { page, submissions, pageErrors } = await fixture(t, {
+      old: [mixed],
+    });
+    const choose = async (mode) => {
+      await page.getByRole("combobox", { name: /^Approval mode/ }).click();
+      await page.getByRole("option", { name: new RegExp("^" + mode) }).click();
+    };
+    await choose("Allow reads");
+    await page.getByText("1 of 2 reviewed").waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Continue", exact: true })
+        .isEnabled(),
+      false
+    );
+    await choose("Interactive");
+    await page.getByText("0 of 2 reviewed").waitFor();
+    await choose("Allow reads");
+    await page.getByText("1 of 2 reviewed").waitFor();
+    const card = page.getByRole("article", { name: "Approval for send_email" });
+    assert.equal(
+      await card.getByRole("button", { name: "Approve", exact: true }).count(),
+      0
+    );
+    await card.getByRole("button", { name: "Reject", exact: true }).click();
+    await card.getByRole("button", { name: "Confirm reject" }).click();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await card.waitFor({ state: "detached" });
+    assert.deepEqual(
+      submissions.map((s) => s.command.resume),
+      [{ [firstId]: { decisions: [{ type: "approve" }, { type: "reject" }] } }]
+    );
+    assert.deepEqual(pageErrors, []);
+  }
+);
+
+test(
+  "Allow reads can be selected again after a failed preflight with no resume sent",
+  options,
+  async (t) => {
+    const { page, submissions } = await fixture(t, {
+      old: [review(firstId, "search_jira_tickets")],
+      stateFailures: [403],
+    });
+    const enable = async () => {
+      await page.getByRole("combobox", { name: /^Approval mode/ }).click();
+      await page.getByRole("option", { name: /^Allow reads/ }).click();
+    };
+    await enable();
+    await page
+      .getByRole("combobox", {
+        name: "Approval mode: Interactive",
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(submissions.length, 0);
+    await enable();
+    await page
+      .getByRole("article", { name: "Approval for search_jira_tickets" })
+      .waitFor({ state: "detached" });
+    assert.deepEqual(
+      submissions.map((item) => Object.keys(item.command.resume)),
+      [[firstId]]
+    );
+  }
+);
+
+test(
+  "manual decisions made during the checkpoint lookup share one resume",
+  options,
+  async (t) => {
+    const h = await fixture(t, {
+      old: [
+        review(firstId, "send_email"),
+        review(secondId, "create_jira_ticket"),
+      ],
+      holdFirstLookup: true,
+    });
+    const email = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    const ticket = h.page.getByRole("article", {
+      name: "Approval for create_jira_ticket",
+    });
+    await email.getByRole("button", { name: "Approve", exact: true }).click();
+    await h.lookupStarted;
+    await ticket.getByRole("button", { name: "Reject", exact: true }).click();
+    await ticket.getByRole("button", { name: "Confirm reject" }).click();
+    assert.equal(h.submissions.length, 0);
+    h.releaseLookup();
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    assert.deepEqual(
+      h.submissions.map((item) => item.command.resume),
+      [
+        {
+          [firstId]: { decisions: [{ type: "approve" }] },
+          [secondId]: { decisions: [{ type: "reject" }] },
+        },
+      ]
+    );
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
+
+test(
+  "Allow reads recovers from a transient checkpoint failure without another click",
+  options,
+  async (t) => {
+    const h = await fixture(t, {
+      old: [review(firstId, "search_jira_tickets")],
+      stateFailures: [503],
+    });
+    const card = h.page.getByRole("article", {
+      name: "Approval for search_jira_tickets",
+    });
+    await card.waitFor();
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await card.waitFor({ state: "detached" });
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume)),
+      [[firstId]]
+    );
+    assert.equal(h.reads(), 3);
+    assert.equal(
+      await h.page
+        .getByRole("combobox", {
+          name: "Approval mode: Allow reads",
+          exact: true,
+        })
+        .count(),
+      1
+    );
+  }
+);
+
+test(
+  "a changed review cannot borrow an independent click in the same batch",
+  options,
+  async (t) => {
+    const email = review(firstId, "send_email");
+    email.value.action_requests[0].args.subject = "Original subject";
+    const changed = structuredClone(email);
+    changed.value.action_requests[0].args.subject = "New subject";
+    const ticket = review(secondId, "create_jira_ticket");
+    const h = await fixture(t, {
+      old: [email, ticket],
+      current: [changed, ticket],
+      holdFirstLookup: true,
+    });
+    const emailCard = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    const ticketCard = h.page.getByRole("article", {
+      name: "Approval for create_jira_ticket",
+    });
+    await emailCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.lookupStarted;
+    await ticketCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    h.releaseLookup();
+    await h.page
+      .getByText(
+        "This approval is no longer pending. Review the current action."
+      )
+      .waitFor();
+    await emailCard.getByText(/New subject/).waitFor();
+    assert.equal(
+      await emailCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true
+    );
+    await ticketCard.waitFor({ state: "detached" });
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume)),
+      [[secondId]]
+    );
+  }
+);
+
+test(
+  "a transient verification failure rechecks the checkpoint after a write without replaying it",
+  options,
+  async (t) => {
+    const h = await fixture(t, {
+      old: [review(firstId, "send_email")],
+      stateFailures: [null, 503],
+    });
+    await h.page
+      .getByRole("article", { name: "Approval for send_email" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.postflight;
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    assert.equal(h.reads(), 3);
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume)),
+      [[firstId]]
+    );
+    assert.equal(
+      await h.page.getByText(/Could not submit the approval/).count(),
+      0
+    );
+  }
+);
+
+test("stale coalesced manual review unlocks immediately while sibling stream stays open and does not inherit sibling stream error", async () => {
+  const snapshots = [];
+  const session = createApprovalSubmissionSession((snap) => {
+    snapshots.push(snap);
+  });
+  const streamGate = deferred();
+  let siblingSettled = false;
+  let staleOutcome = null;
+  let siblingError = null;
+
+  const firstReview = {
+    resume: { [firstId]: { decisions: [{ type: "approve" }] } },
+    reviewed: [review(firstId, "send_email")],
+  };
+  const secondReview = {
+    resume: { [secondId]: { decisions: [{ type: "approve" }] } },
+    reviewed: [review(secondId, "create_jira_ticket")],
+  };
+
+  const firstPromise = session
+    .submit(firstReview, async ({ takeReviews, releaseUnmatched }) => {
+      const batch = takeReviews();
+      assert.equal(batch.length, 2);
+      releaseUnmatched([firstId]);
+      assert.deepEqual(
+        snapshots.at(-1)?.ids,
+        [secondId],
+        "stale review ID must leave submittingIds immediately on releaseUnmatched"
+      );
+      await streamGate.promise;
+      throw new Error("Sibling stream failed");
+    })
+    .then(
+      (res) => {
+        staleOutcome = { resolved: res };
+      },
+      (err) => {
+        staleOutcome = { rejected: err };
+      }
+    );
+
+  const secondPromise = session
+    .submit(secondReview, async () => {
+      throw new Error("Should coalesce into first submission");
+    })
+    .then(
+      () => {
+        siblingSettled = true;
+      },
+      (err) => {
+        siblingSettled = true;
+        siblingError = err;
+      }
+    );
+
+  await firstPromise;
+  assert.deepEqual(staleOutcome, { resolved: [] });
+  assert.equal(
+    siblingSettled,
+    false,
+    "sibling review must stay pending while stream is still open"
+  );
+
+  streamGate.resolve();
+  await secondPromise;
+  assert.equal(siblingSettled, true);
+  assert.equal(siblingError?.message, "Sibling stream failed");
+  assert.deepEqual(
+    staleOutcome,
+    { resolved: [] },
+    "already-released stale review must not inherit sibling stream error"
+  );
+  assert.deepEqual(snapshots.at(-1)?.ids, []);
+});
+
+test(
+  "stale coalesced manual review unlocks immediately in UI while sibling stream stays open and does not inherit sibling stream error",
+  options,
+  async (t) => {
+    const email = review(firstId, "send_email");
+    email.value.action_requests[0].args.subject = "Original subject";
+    const changed = structuredClone(email);
+    changed.value.action_requests[0].args.subject = "New subject";
+    const ticket = review(secondId, "create_jira_ticket");
+    const h = await fixture(t, {
+      old: [email, ticket],
+      current: [changed, ticket],
+      holdFirstLookup: true,
+      holdStream: true,
+      failStream: true,
+    });
+    const emailCard = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    const ticketCard = h.page.getByRole("article", {
+      name: "Approval for create_jira_ticket",
+    });
+
+    await emailCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.lookupStarted;
+    await ticketCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    h.releaseLookup();
+
+    await h.streamStarted;
+    await h.page
+      .getByText(
+        "This approval is no longer pending. Review the current action."
+      )
+      .waitFor();
+    await emailCard.getByText(/New subject/).waitFor();
+    assert.equal(
+      await emailCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true,
+      "stale coalesced review must unlock while sibling stream is still open"
+    );
+    assert.equal(
+      await ticketCard
+        .getByRole("button", { name: "Approving...", exact: true })
+        .isDisabled(),
+      true
+    );
+
+    h.releaseStream();
+    await h.page.getByText(/Could not submit the approval/).waitFor();
+    assert.equal(
+      await emailCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true
+    );
+    assert.equal(
+      await ticketCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true
+    );
+    assert.deepEqual(h.pageErrors, []);
   }
 );

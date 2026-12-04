@@ -29,9 +29,9 @@ async function fixture(
   {
     failAfterAcceptance = false,
     singleReview = false,
+    delayFirstEvent = false,
     initialHistory,
     currentReviews,
-    resolvedId = firstId,
   } = {}
 ) {
   const { chromium } = await loadPlaywright();
@@ -73,18 +73,25 @@ async function fixture(
       response.end();
       return;
     }
-    request.resume();
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { command } = JSON.parse(Buffer.concat(chunks).toString());
+
     started.resolve();
     await accept.promise;
     if (!failAfterAcceptance)
-      pending = pending.filter((item) => item.id !== resolvedId);
+      pending = pending.filter((item) => !(item.id in command.resume));
     streamOpen = true;
     response.writeHead(200, {
       "Content-Type": "text/event-stream",
-      "Content-Location": "/threads/progress/runs/resume",
+      ...(delayFirstEvent
+        ? {}
+        : { "Content-Location": "/threads/progress/runs/resume" }),
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Expose-Headers": "Content-Location",
     });
+    response.flushHeaders();
+    if (delayFirstEvent) await finish.promise;
     response.write(
       `event: metadata\ndata: {"run_id":"resume","thread_id":"progress"}\n\nevent: values\ndata: ${JSON.stringify(
         {
@@ -114,6 +121,12 @@ async function fixture(
         route.fulfill({
           contentType: "application/json",
           body: JSON.stringify(body),
+        });
+      if (path.endsWith("/user/approval-policy"))
+        return json({
+          default_mode: "interactive",
+          available_modes: ["interactive", "allow_read"],
+          read_tools: ["search_jira_tickets"],
         });
       if (path.endsWith("/threads/progress/history"))
         return json([state(initialHistory ?? pending)]);
@@ -191,7 +204,6 @@ test(
     const h = await fixture(t, {
       initialHistory: [review(firstId, "send_email")],
       currentReviews: [review(secondId, "search_jira_tickets")],
-      resolvedId: secondId,
     });
     const old = h.page.getByRole("article", {
       name: "Approval for send_email",
@@ -288,5 +300,60 @@ test(
       await first.getByRole("button", { name: "Approve" }).isEnabled(),
       true
     );
+  }
+);
+
+test(
+  "approval clears on response headers while the first event is delayed",
+  options,
+  async (t) => {
+    const h = await fixture(t, { singleReview: true, delayFirstEvent: true });
+    const card = h.page.getByRole("article", {
+      name: "Approval for search_jira_tickets",
+    });
+    await card.getByRole("button", { name: "Approve", exact: true }).click();
+    await h.started;
+    h.accept();
+    await card.waitFor({ state: "detached" });
+    assert.equal(h.isStreamOpen(), true);
+    h.finish();
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
+
+test(
+  "a concurrent manual write decision preserves the automatic read acknowledgement",
+  options,
+  async (t) => {
+    const h = await fixture(t);
+    const read = h.page.getByRole("article", {
+      name: "Approval for search_jira_tickets",
+    });
+    const write = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.started;
+    await write.getByRole("button", { name: "Approve", exact: true }).click();
+    await h.page
+      .getByRole("status")
+      .filter({ hasText: "Decision queued for send_email" })
+      .waitFor();
+    assert.equal(await write.count(), 0);
+    h.accept();
+    await h.page.getByText("Working after approval").waitFor();
+    await read.waitFor({ state: "detached" });
+    assert.equal(h.isStreamOpen(), true);
+    h.finish();
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    await write.waitFor({ state: "detached" });
+    assert.deepEqual(
+      h.submissions.map((request) => Object.keys(request.command.resume)),
+      [[firstId], [secondId]]
+    );
+    assert.deepEqual(h.pageErrors, []);
   }
 );

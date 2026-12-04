@@ -192,7 +192,7 @@ test("UI surfaces gate restricted assistants and Code Analyzer panels", async ()
   assert.match(dialog, /setAssistants\(options\)/);
   assert.match(
     dialog,
-    /if \(!open \|\| !codeAnalyzerAllowed\) \{\s*setEngineCatalog\(null\);\s*return;\s*\}[\s\S]*getAnalysisEngines\(\)/
+    /if \(!open \|\| !codeAnalyzerAllowed\) \{\s*setEngineCatalog\(null\);\s*return;\s*\}[\s\S]*getAnalysisEngines\([^)]*\)/
   );
   assert.match(dialog, /setAssistantId\(DEFAULT_ASSISTANT_ID\)/);
   assert.match(
@@ -213,5 +213,8 @@ test("UI surfaces gate restricted assistants and Code Analyzer panels", async ()
   assert.match(page, /allowedAssistantId\(config\.assistantId, user\)/);
   assert.match(page, /agentAccessKnown\(user\)/);
   assert.match(welcome, /agentWelcome\(graphId, user\)/);
-  assert.match(chat, /\{canUseCodeAnalyzer\(user\) && \(\s*<CodeAnalysisJobs/);
+  assert.match(
+    chat,
+    /useCodeAnalysisJobs\(\s*canUseCodeAnalyzer\(user\) && !isThreadLoading && !historyError\s*\? threadId\s*: null/
+  );
 });

@@ -138,6 +138,11 @@ test(
       assert.equal(await page.title(), "Analysis files");
       await page.getByText("Running", { exact: true }).waitFor();
       assert.equal(saveAttempts, 0);
+      const summary = page
+        .getByRole("region", { name: "Code analysis progress" })
+        .locator("summary")
+        .first();
+      await summary.click();
       completed = true;
       await page.getByText(/Thread is busy.*Retrying automatically/).waitFor();
       await page.getByText("Report saved to Files", { exact: true }).waitFor();
@@ -153,6 +158,7 @@ test(
       assert.equal(writes.length, 1);
 
       await page.evaluate(() => window.showJob("job-partial"));
+      await summary.click();
       await page
         .getByRole("button", { name: "Download partial report" })
         .waitFor();
@@ -161,6 +167,7 @@ test(
         .waitFor();
       assert.equal(writes.length, 2);
       await page.evaluate(() => window.showJob("job-1"));
+      await summary.click();
       await page.getByText("Report saved to Files", { exact: true }).waitFor();
       await page.waitForFunction(() => window.fileRefreshes >= 3);
       assert.equal(writes.length, 2, "reopening must not duplicate a report");

@@ -12,9 +12,11 @@ import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GitBranch, Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { isAbortError } from "@/lib/code-analysis";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,25 +50,51 @@ export function ScmCredentials() {
       Object.values(values).some((value) => !!value.token || !!value.username)
   );
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const mountedRef = useRef(true);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadRequestIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const requestId = ++loadRequestIdRef.current;
+
     setLoading(true);
     setLoadError(false);
     try {
-      const next = await listScmServers(signal);
-      if (!signal?.aborted) setServers(next);
+      const next = await listScmServers(controller.signal);
+      if (
+        controller.signal.aborted ||
+        requestId !== loadRequestIdRef.current ||
+        !mountedRef.current
+      ) {
+        return;
+      }
+      setServers(next);
     } catch (error) {
-      if ((error as DOMException | undefined)?.name !== "AbortError") {
-        if (!signal?.aborted) setLoadError(true);
+      if (
+        !isAbortError(error) &&
+        !controller.signal.aborted &&
+        requestId === loadRequestIdRef.current &&
+        mountedRef.current
+      ) {
+        setLoadError(true);
       }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (requestId === loadRequestIdRef.current && mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
+    mountedRef.current = true;
+    void load();
+    return () => {
+      mountedRef.current = false;
+      loadAbortRef.current?.abort();
+    };
   }, [load]);
 
   const setValue = (
@@ -87,6 +115,7 @@ export function ScmCredentials() {
     try {
       setPending({ serverId, action: "save" });
       const saved = await saveScmCredential(serverId, value, server.provider);
+      if (!mountedRef.current) return;
       // Clear the submitted fields and preserve drafts for other servers.
       setValues((current) => ({
         ...current,
@@ -126,11 +155,15 @@ export function ScmCredentials() {
       );
       toast.success("SCM credential saved");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to save SCM credential"
-      );
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to save SCM credential"
+        );
+      }
     } finally {
-      setPending(null);
+      if (mountedRef.current) setPending(null);
     }
   };
 
@@ -138,6 +171,7 @@ export function ScmCredentials() {
     setPending({ serverId, action: "remove" });
     try {
       await deleteScmCredential(serverId);
+      if (!mountedRef.current) return;
       connection.record(`scm:${serverId}`, null);
       setValues((current) => ({
         ...current,
@@ -159,13 +193,15 @@ export function ScmCredentials() {
       );
       toast.success("SCM credential removed");
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to remove SCM credential"
-      );
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to remove SCM credential"
+        );
+      }
     } finally {
-      setPending(null);
+      if (mountedRef.current) setPending(null);
     }
   };
 
@@ -211,7 +247,6 @@ export function ScmCredentials() {
         </p>
       ) : (
         servers.map((server) => {
-          const value = values[server.id] ?? { token: "", username: "" };
           const busy = pending !== null;
           const saving =
             pending?.serverId === server.id && pending.action === "save";
@@ -219,18 +254,10 @@ export function ScmCredentials() {
             pending?.serverId === server.id && pending.action === "remove";
           const fieldKey = scmFieldKey(server.id);
           const providerName = scmProviderLabels[server.provider];
-          const needsUsername = scmRequiresUsername(server.provider);
           const reconnect = server.credential_state === "reconnect_required";
           const configured =
             !!server.credential_state && server.credential_state !== "missing";
-          const draft = Boolean(value.token.trim() || value.username.trim());
-          const canSave =
-            Boolean(value.token.trim()) &&
-            (!needsUsername || Boolean(value.username.trim()));
-          const testSaved = configured && !reconnect && !draft;
           const result = connection.results[fieldKey];
-          const canTest =
-            server.provider !== "plastic" && (canSave || testSaved);
           const savedStatus = configured
             ? savedCredentialStatus(
                 fieldKey,
@@ -238,30 +265,84 @@ export function ScmCredentials() {
                 server.credential_state === "validated"
               )
             : undefined;
+          const removeButton = configured && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="size-touch"
+              onClick={() => void remove(server.id)}
+              disabled={busy || result?.status === "testing"}
+              aria-label={
+                removing
+                  ? `Removing ${server.display_name} credential`
+                  : `Remove ${server.display_name} credential`
+              }
+            >
+              {removing ? (
+                <Loader2
+                  className="motion-safe:animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Trash2
+                  className="text-destructive"
+                  aria-hidden="true"
+                />
+              )}
+            </Button>
+          );
+          const setting = {
+            revision: revisions[server.id],
+            title: server.display_name,
+            status: reconnect ? credentialStatusLabels.reconnect : savedStatus,
+            updatedAt: server.credential_updated_at,
+            expiresAt: server.credential_expires_at,
+            icon: (
+              <GitBranch
+                aria-hidden="true"
+                className="text-primary size-4 shrink-0"
+              />
+            ),
+            metadata: server.display_name !== providerName && (
+              <span className="text-muted-foreground block text-xs font-normal">
+                {providerName}
+              </span>
+            ),
+          };
+          if (server.provider === "plastic") {
+            return (
+              <SavedSetting
+                key={server.id}
+                {...setting}
+                missingStatus="Admin setup required"
+              >
+                <div
+                  role="group"
+                  aria-label={server.display_name}
+                  className="space-y-2"
+                >
+                  <p className="text-muted-foreground text-sm">
+                    Ask your administrator to set up access on the Code Analyzer
+                    worker.
+                  </p>
+                  {removeButton}
+                </div>
+              </SavedSetting>
+            );
+          }
+          const value = values[server.id] ?? { token: "", username: "" };
+          const needsUsername = scmRequiresUsername(server.provider);
+          const draft = Boolean(value.token.trim() || value.username.trim());
+          const canSave =
+            Boolean(value.token.trim()) &&
+            (!needsUsername || Boolean(value.username.trim()));
+          const testSaved = configured && !reconnect && !draft;
+          const canTest = canSave || testSaved;
           return (
             <SavedSetting
               key={server.id}
-              revision={revisions[server.id]}
-              title={server.display_name}
-              status={
-                reconnect ? credentialStatusLabels.reconnect : savedStatus
-              }
+              {...setting}
               missingStatus={credentialStatusLabels.missing}
-              updatedAt={server.credential_updated_at}
-              expiresAt={server.credential_expires_at}
-              icon={
-                <GitBranch
-                  aria-hidden="true"
-                  className="text-primary size-4 shrink-0"
-                />
-              }
-              metadata={
-                server.display_name !== providerName && (
-                  <span className="text-muted-foreground block text-xs font-normal">
-                    {providerName}
-                  </span>
-                )
-              }
             >
               <form
                 autoComplete="off"
@@ -283,12 +364,6 @@ export function ScmCredentials() {
                   <p className="text-muted-foreground text-xs">
                     The server connection changed. Replace the credential to
                     reconnect.
-                  </p>
-                )}
-                {server.provider === "plastic" && (
-                  <p className="text-muted-foreground text-xs">
-                    Use Code Analyzer with a repository to test Plastic SCM
-                    access.
                   </p>
                 )}
                 <div className="grid gap-3 @sm/tokens:grid-cols-2">
@@ -340,7 +415,6 @@ export function ScmCredentials() {
                 <CredentialTest
                   result={result}
                   disabled={busy || !canTest}
-                  showTest={server.provider !== "plastic"}
                   saved={testSaved}
                   savedStatus={
                     testSaved && savedStatus === "Verified"
@@ -366,50 +440,25 @@ export function ScmCredentials() {
                       });
                     }
                   }}
-                  actions={
-                    <>
-                      <Button
-                        type="submit"
-                        className="min-h-touch"
-                        disabled={
-                          busy || !canSave || result?.status === "testing"
-                        }
-                      >
-                        {saving ? (
-                          <Loader2
-                            className="motion-safe:animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Save aria-hidden="true" />
-                        )}
-                        {saving ? "Saving…" : "Save credential"}
-                      </Button>
-                      {configured && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="size-touch"
-                          onClick={() => void remove(server.id)}
-                          disabled={busy || result?.status === "testing"}
-                          aria-label={`Remove ${server.display_name} credential`}
-                        >
-                          {removing ? (
-                            <Loader2
-                              className="motion-safe:animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Trash2
-                              className="text-destructive"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </Button>
-                      )}
-                    </>
-                  }
                 />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    className="min-h-touch"
+                    disabled={busy || !canSave || result?.status === "testing"}
+                  >
+                    {saving ? (
+                      <Loader2
+                        className="motion-safe:animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Save aria-hidden="true" />
+                    )}
+                    {saving ? "Saving…" : "Save credential"}
+                  </Button>
+                  {removeButton}
+                </div>
                 <span
                   role="status"
                   className="sr-only"

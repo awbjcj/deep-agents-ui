@@ -19,9 +19,11 @@ import {
 import { v4 as uuidv4 } from "uuid";
 import type { TodoItem } from "@/app/types/types";
 import {
+  ApprovalPreflightError,
   ApprovalReviewError,
   currentApprovalDecisions,
   pendingApprovalInterrupts,
+  readApprovalCheckpoint,
   validateResumeIds,
   type ApprovalDecisions,
   type ApprovalInterrupt,
@@ -556,6 +558,7 @@ export function useChat({
     submit: trackApprovalSubmission,
     isSubmitting: isApprovalSubmitting,
     submittingIds: approvalSubmittingIds,
+    queuedIds: approvalQueuedIds,
     acceptedIds: acceptedApprovalIds,
     cancelQueued: cancelQueuedApprovals,
   } = useApprovalSubmission(approvalScope, client);
@@ -1139,13 +1142,88 @@ export function useChat({
     }
   }, [optimisticSourceImageAttachments, serverSourceImageAttachments]);
 
-  // Do not carry a file edit into another thread or account.
+  // Uploads, deletes and background reports run outside this stream, so read
+  // the persisted thread files after their maintenance runs complete.
+  const fileRefreshSequence = useRef({ requested: 0, applied: 0 });
+  const fileRefreshStateRef = useRef<{
+    threadId: string | null;
+    inFlight: Promise<void> | null;
+    pendingRefresh: boolean;
+    controller: AbortController | null;
+  }>({
+    threadId: null,
+    inFlight: null,
+    pendingRefresh: false,
+    controller: null,
+  });
+
+  const applyRefreshedThreadFiles = useCallback(
+    (target: string, refreshed: ThreadState<StateType>) => {
+      const refreshedFiles = refreshed.values?.files ?? {};
+      // Read the live baselines: this runs after a long upload, and a stale
+      // closure baseline would make the override clear itself immediately.
+      filesOverrideBaselineRef.current = serverFilesRef.current;
+      sourceOverrideBaselineRef.current =
+        serverSourceImageAttachmentsRef.current;
+      filesRef.current = refreshedFiles;
+      const refreshedRecords = reconcileSourceImageRecords(
+        refreshed.values?.source_image_attachments ?? {},
+        refreshedFiles
+      );
+      sourceImageAttachmentsRef.current = refreshedRecords;
+      setOptimisticFiles(refreshedFiles);
+      setOptimisticSourceImageAttachments(refreshedRecords);
+      setRefreshedSourceAttachmentRecords({
+        threadId: target,
+        base: rawServerSourceAttachmentRecordsRef.current,
+        records: liveSourceAttachmentRecords(
+          refreshed.values?.source_attachment_records
+        ),
+      });
+    },
+    []
+  );
+
+  // Do not carry a file edit or in-flight refresh into another thread or account.
   useEffect(() => {
     filesOverrideBaselineRef.current = null;
     sourceOverrideBaselineRef.current = null;
     setOptimisticFiles(null);
     setOptimisticSourceImageAttachments(null);
+    fileRefreshSequence.current.applied = ++fileRefreshSequence.current
+      .requested;
+
+    const refreshState = fileRefreshStateRef.current;
+    if (
+      refreshState.threadId &&
+      refreshState.threadId !== (threadId ?? threadIdRef.current)
+    ) {
+      refreshState.controller?.abort();
+      refreshState.controller = null;
+      refreshState.inFlight = null;
+      refreshState.pendingRefresh = false;
+      refreshState.threadId = threadId ?? null;
+    }
+
+    return () => {
+      if (refreshState.threadId === (threadId ?? null)) {
+        refreshState.controller?.abort();
+        refreshState.controller = null;
+        refreshState.inFlight = null;
+        refreshState.pendingRefresh = false;
+      }
+    };
   }, [client, threadId]);
+
+  useEffect(() => {
+    const refreshState = fileRefreshStateRef.current;
+    return () => {
+      refreshState.controller?.abort();
+      refreshState.controller = null;
+      refreshState.inFlight = null;
+      refreshState.pendingRefresh = false;
+    };
+  }, []);
 
   const removeSourceImageNow = useCallback(
     async (record: SourceImageRecord) => {
@@ -1168,6 +1246,8 @@ export function useChat({
         sourceImageAttachmentsRef.current,
         record
       );
+      fileRefreshSequence.current.applied = ++fileRefreshSequence.current
+        .requested;
       filesOverrideBaselineRef.current = serverFiles;
       sourceOverrideBaselineRef.current = serverSourceImageAttachments;
       filesRef.current = staged.next.files;
@@ -1179,6 +1259,8 @@ export function useChat({
         await deleteUpload(deletionThreadId, record.state_files_key);
       } catch (error) {
         if (threadIdRef.current === deletionThreadId) {
+          fileRefreshSequence.current.applied = ++fileRefreshSequence.current
+            .requested;
           const restored = restoreSourceImageRemoval(
             filesRef.current,
             sourceImageAttachmentsRef.current,
@@ -1194,31 +1276,29 @@ export function useChat({
       }
 
       try {
+        const refreshSeq = ++fileRefreshSequence.current.requested;
         const refreshed =
           await client.threads.getState<StateType>(deletionThreadId);
-        if (threadIdRef.current !== deletionThreadId) return;
-        const refreshedFiles = refreshed.values.files ?? {};
-        const refreshedRecords = reconcileSourceImageRecords(
-          refreshed.values.source_image_attachments ?? {},
-          refreshedFiles
-        );
-        filesRef.current = refreshedFiles;
-        sourceImageAttachmentsRef.current = refreshedRecords;
-        setOptimisticFiles(refreshedFiles);
-        setOptimisticSourceImageAttachments(refreshedRecords);
-        setRefreshedSourceAttachmentRecords({
-          threadId: deletionThreadId,
-          base: rawServerSourceAttachmentRecordsRef.current,
-          records: liveSourceAttachmentRecords(
-            refreshed.values.source_attachment_records
-          ),
-        });
+        if (
+          threadIdRef.current !== deletionThreadId ||
+          refreshSeq < fileRefreshSequence.current.applied
+        ) {
+          return;
+        }
+        fileRefreshSequence.current.applied = refreshSeq;
+        applyRefreshedThreadFiles(deletionThreadId, refreshed);
       } catch {
         // The DELETE already succeeded. Keep the narrow optimistic state until
         // the next stream snapshot or thread hydration supplies fresh values.
       }
     },
-    [client, serverFiles, serverSourceImageAttachments, threadId]
+    [
+      applyRefreshedThreadFiles,
+      client,
+      serverFiles,
+      serverSourceImageAttachments,
+      threadId,
+    ]
   );
 
   const removeSourceImage = useCallback(
@@ -1270,6 +1350,8 @@ export function useChat({
       }
       if (Object.keys(delta).length === 0) return;
 
+      fileRefreshSequence.current.applied = ++fileRefreshSequence.current
+        .requested;
       filesOverrideBaselineRef.current = serverFiles;
       setOptimisticFiles(rootNext);
       try {
@@ -1279,7 +1361,11 @@ export function useChat({
       } catch (err) {
         // Roll back to whatever was being shown before the user edit, unless
         // the user has since switched threads (that thread owns the overlay).
-        if (threadIdRef.current === threadId) setOptimisticFiles(previous);
+        if (threadIdRef.current === threadId) {
+          fileRefreshSequence.current.applied = ++fileRefreshSequence.current
+            .requested;
+          setOptimisticFiles(previous);
+        }
         throw err;
       }
     },
@@ -1293,46 +1379,71 @@ export function useChat({
     ]
   );
 
-  // Uploads, deletes and background reports run outside this stream, so read
-  // the persisted thread files after their maintenance runs complete.
-  const fileRefreshSequence = useRef({ requested: 0, applied: 0 });
   const refreshFiles = useCallback(
-    async (targetThreadId?: string | null) => {
+    (targetThreadId?: string | null): Promise<void> => {
       const target = targetThreadId ?? threadIdRef.current;
-      if (!target) return;
-      const sequence = fileRefreshSequence.current;
-      const request = ++sequence.requested;
-      try {
-        const refreshed = await client.threads.getState<StateType>(target);
-        if (threadIdRef.current !== target || request < sequence.applied)
-          return;
-        sequence.applied = request;
-        const refreshedFiles = refreshed.values?.files ?? {};
-        // Read the live baselines: this runs after a long upload, and a stale
-        // closure baseline would make the override clear itself immediately.
-        filesOverrideBaselineRef.current = serverFilesRef.current;
-        sourceOverrideBaselineRef.current =
-          serverSourceImageAttachmentsRef.current;
-        filesRef.current = refreshedFiles;
-        const refreshedRecords = reconcileSourceImageRecords(
-          refreshed.values?.source_image_attachments ?? {},
-          refreshedFiles
-        );
-        sourceImageAttachmentsRef.current = refreshedRecords;
-        setOptimisticFiles(refreshedFiles);
-        setOptimisticSourceImageAttachments(refreshedRecords);
-        setRefreshedSourceAttachmentRecords({
-          threadId: target,
-          base: rawServerSourceAttachmentRecordsRef.current,
-          records: liveSourceAttachmentRecords(
-            refreshed.values?.source_attachment_records
-          ),
-        });
-      } catch {
-        // The next stream snapshot or thread hydration supplies fresh files.
+      if (!target || threadIdRef.current !== target) return Promise.resolve();
+      const refreshState = fileRefreshStateRef.current;
+      if (refreshState.threadId !== target) {
+        refreshState.controller?.abort();
+        refreshState.controller = null;
+        refreshState.inFlight = null;
+        refreshState.pendingRefresh = false;
+        refreshState.threadId = target;
       }
+      if (refreshState.inFlight) {
+        refreshState.pendingRefresh = true;
+        return refreshState.inFlight;
+      }
+
+      const executeRefresh = async () => {
+        await Promise.resolve();
+        try {
+          do {
+            refreshState.pendingRefresh = false;
+            if (threadIdRef.current !== target) break;
+            const controller = new AbortController();
+            refreshState.controller = controller;
+            const sequence = fileRefreshSequence.current;
+            const request = ++sequence.requested;
+            try {
+              const refreshed = await client.threads.getState<StateType>(
+                target,
+                undefined,
+                { signal: controller.signal }
+              );
+              if (
+                controller.signal.aborted ||
+                threadIdRef.current !== target ||
+                request < sequence.applied
+              ) {
+                continue;
+              }
+              sequence.applied = request;
+              applyRefreshedThreadFiles(target, refreshed);
+            } catch {
+              // The next stream snapshot or thread hydration supplies fresh files.
+            } finally {
+              if (refreshState.controller === controller) {
+                refreshState.controller = null;
+              }
+            }
+          } while (
+            refreshState.pendingRefresh &&
+            threadIdRef.current === target
+          );
+        } finally {
+          if (refreshState.inFlight === run) {
+            refreshState.inFlight = null;
+            refreshState.pendingRefresh = false;
+          }
+        }
+      };
+      const run = executeRefresh();
+      refreshState.inFlight = run;
+      return run;
     },
-    [client]
+    [applyRefreshedThreadFiles, client]
   );
 
   useEffect(() => {
@@ -1396,18 +1507,25 @@ export function useChat({
       }
       let dispatchedIds: string[] | null = null;
       try {
-        await trackApprovalSubmission(
-          requestedIds,
-          async (isCurrent, actionSignal, onAccepted) => {
+        const result = await trackApprovalSubmission(
+          { resume, reviewed },
+          async ({
+            isCurrent,
+            signal: actionSignal,
+            onAccepted,
+            takeReviews,
+            releaseUnmatched,
+          }) => {
             if (!threadId) throw new Error("No conversation is selected.");
             const readHead = () =>
-              client.threads.getState<StateType>(threadId, undefined, {
-                subgraphs: true,
-                signal: AbortSignal.any([
-                  actionSignal,
-                  AbortSignal.timeout(15000),
-                ]),
-              });
+              readApprovalCheckpoint(
+                (signal) =>
+                  client.threads.getState<StateType>(threadId, undefined, {
+                    subgraphs: true,
+                    signal,
+                  }),
+                actionSignal
+              );
             const publishHead = async (
               state: ThreadState<StateType>,
               interrupts: ReturnType<typeof pendingApprovalInterrupts>
@@ -1428,22 +1546,48 @@ export function useChat({
             try {
               snapshot = await readHead();
             } catch (error) {
-              if (!isCurrent()) return;
-              throw error;
+              if (!isCurrent()) return false;
+              throw new ApprovalPreflightError(
+                "Could not load the current approval. Try again when the connection is available.",
+                { cause: error }
+              );
             }
-            if (!isCurrent() || threadIdRef.current !== threadId) return;
+            if (!isCurrent() || threadIdRef.current !== threadId) return false;
             const pending = pendingApprovalInterrupts(snapshot);
-            const current = currentApprovalDecisions(resume, reviewed, pending);
-            const ids = Object.keys(current);
-            if (ids.length !== requestedIds.length) {
-              await publishHead(snapshot, pending);
-              if (!isCurrent() || threadIdRef.current !== threadId) return;
-              if (!mode)
-                throw new ApprovalReviewError(
-                  "This approval is no longer pending. Review the current action."
-                );
+            const current: ApprovalDecisions = {};
+            const droppedIds: string[] = [];
+            let stale = false;
+            for (const review of takeReviews()) {
+              const matching = currentApprovalDecisions(
+                review.resume,
+                review.reviewed,
+                pending
+              );
+              const reviewIds = Object.keys(review.resume);
+              const complete =
+                Object.keys(matching).length === reviewIds.length;
+              if (!complete) stale = true;
+              // A manual "Review together" submission stays atomic. A stale
+              // submission doesn't invalidate independent clicks in this batch.
+              if (complete || mode) {
+                Object.assign(current, matching);
+                if (!complete) {
+                  for (const id of reviewIds) {
+                    if (!(id in matching)) droppedIds.push(id);
+                  }
+                }
+              } else {
+                droppedIds.push(...reviewIds);
+              }
             }
-            if (!ids.length) return;
+            const ids = Object.keys(current);
+            if (stale) {
+              await publishHead(snapshot, pending);
+              if (!isCurrent() || threadIdRef.current !== threadId)
+                return false;
+            }
+            if (droppedIds.length) releaseUnmatched(droppedIds);
+            if (!ids.length) return [];
             let streamError: unknown;
             let failedRun: { run_id: string; thread_id: string } | undefined;
             const activeResume = {
@@ -1514,10 +1658,12 @@ export function useChat({
                 { cause: streamError }
               );
             }
-            if (!isCurrent() || threadIdRef.current !== threadId) return;
+            if (!isCurrent() || threadIdRef.current !== threadId)
+              return dispatchedIds ?? false;
             try {
               const latest = await readHead();
-              if (!isCurrent() || threadIdRef.current !== threadId) return;
+              if (!isCurrent() || threadIdRef.current !== threadId)
+                return dispatchedIds ?? false;
               const pending = pendingApprovalInterrupts(latest);
               const remaining = new Set(pending.map((item) => item.id));
               await publishHead(latest, pending);
@@ -1527,15 +1673,22 @@ export function useChat({
                 );
               }
             } catch (error) {
-              if (!isCurrent()) return;
+              if (!isCurrent()) return dispatchedIds ?? false;
               cancelQueuedApprovals();
               throw error;
             }
             onHistoryRevalidate?.();
+            return ids;
           },
           signal
         );
-        return dispatchedIds ?? false;
+        if (result === false) return false;
+        const sent = requestedIds.filter((id) => result.includes(id));
+        if (!mode && sent.length !== requestedIds.length)
+          throw new ApprovalReviewError(
+            "This approval is no longer pending. Review the current action."
+          );
+        return sent;
       } catch (error) {
         if (signal?.aborted && !dispatchedIds) return false;
         throw error;
@@ -1688,6 +1841,7 @@ export function useChat({
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,
+      approvalQueuedIds,
       isThreadLoading,
       serverQueuedCount,
       messageQueue,
@@ -1726,6 +1880,7 @@ export function useChat({
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,
+      approvalQueuedIds,
       isThreadLoading,
       serverQueuedCount,
       messageQueue,

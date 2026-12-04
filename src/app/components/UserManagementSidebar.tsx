@@ -1,5 +1,7 @@
 "use client";
 
+import { newPasswordError } from "@/lib/auth-validation";
+
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -284,8 +286,9 @@ export function UserManagementSidebar({ onClose }: UserManagementSidebarProps) {
       toast.error("New passwords do not match");
       return;
     }
-    if (newPassword.length < 8) {
-      toast.error("New password must be at least 8 characters");
+    const passwordError = newPasswordError(newPassword);
+    if (passwordError) {
+      toast.error(passwordError);
       return;
     }
     setIsSavingPassword(true);

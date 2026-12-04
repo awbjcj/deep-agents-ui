@@ -30,11 +30,13 @@ const closedChallengeCodes = new Set([
 
 export function EmailChangeDialog({
   email,
-  pending,
+  pending: verification,
+  onPendingChange,
   onChanged,
 }: {
   email?: string | null;
   pending?: PendingEmailChange | null;
+  onPendingChange: (challenge: PendingEmailChange | null) => void;
   onChanged: (verification?: VerifiedEmailChange) => Promise<void>;
 }) {
   const id = useId();
@@ -44,11 +46,9 @@ export function EmailChangeDialog({
   const [password, setPassword] = useState("");
   const [address, setAddress] = useState("");
   const [code, setCode] = useState("");
-  const [started, setStarted] = useState<PendingEmailChange>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const verification = started ?? pending;
-  const label = pending
+  const label = verification
     ? "Resume verification"
     : email
       ? "Change email"
@@ -60,7 +60,6 @@ export function EmailChangeDialog({
     setPassword("");
     setAddress("");
     setCode("");
-    setStarted(undefined);
     setError("");
   }
 
@@ -74,7 +73,6 @@ export function EmailChangeDialog({
         if (code.length !== 6) return;
         const confirmed = await apiVerifyEmailChange(code);
         setCode("");
-        setStarted(undefined);
         setOpen(false);
         await onChanged(confirmed);
       } else {
@@ -83,9 +81,9 @@ export function EmailChangeDialog({
           new_email: newEmail,
           current_password: password,
         });
-        setStarted(result);
+        onPendingChange(result);
+        setCode("");
         setPassword("");
-        void onChanged();
         requestAnimationFrame(() => codeInput.current?.focus());
       }
     } catch (cause) {
@@ -98,7 +96,7 @@ export function EmailChangeDialog({
         closedChallengeCodes.has(cause.code ?? "")
       ) {
         // The challenge is gone; return to the address step with the error.
-        setStarted(undefined);
+        onPendingChange(null);
         setCode("");
       }
       if (verification) void onChanged();
