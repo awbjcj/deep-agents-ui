@@ -15,7 +15,7 @@ import {
   CODE_ANALYZER_AGENT_ID,
   TASK_AGENT_ID,
 } from "@/lib/agent-access";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -44,9 +44,12 @@ import { toast } from "sonner";
 import { Client } from "@langchain/langgraph-sdk";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import {
-  getAnalysisEngines,
+  ANALYSIS_ENGINE_LABELS,
   analysisBlockerMessage,
   COPILOT_USAGE_EXPLANATION,
+  engineIdSchema,
+  getAnalysisEngines,
+  isAbortError,
   type EngineCatalog,
 } from "@/lib/code-analysis";
 
@@ -200,11 +203,6 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
 };
 
-/** Human label for an analysis engine id. */
-function engineLabel(id: string): string {
-  return id === "deep_agent" ? "Deep Agent" : "Copilot";
-}
-
 /** Every built-in graph; restricted ones are filtered per account at render. */
 const BUILT_IN_ASSISTANTS: AssistantOption[] = Object.keys(AGENT_INFO).map(
   (graphId) => ({ id: graphId, name: graphId, graphId })
@@ -246,56 +244,95 @@ export function ConfigDialog({
   const langsmithApiKey = getLangsmithApiKey();
   const accessToken = getAuthUser()?.access_token;
 
-  const fetchAssistants = useCallback(async () => {
-    if (!deploymentUrl) return;
-    setLoading(true);
-    try {
-      const client = new Client({
-        apiUrl: deploymentUrl,
-        defaultHeaders: {
-          "Content-Type": "application/json",
-          ...(langsmithApiKey ? { "X-Api-Key": langsmithApiKey } : {}),
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        },
-      });
-      const results = await client.assistants.search({ limit: 100 });
-      const options: AssistantOption[] = Array.from(
-        new Map(
-          results.map(canonicalSystemAssistant).map((a) => [
-            a.assistant_id,
-            {
-              id: a.assistant_id,
-              name: a.name || a.graph_id || a.assistant_id,
-              graphId: a.graph_id,
-            },
-          ])
-        ).values()
-      );
-      if (options.length > 0) {
-        setAssistantId((current) => {
-          const existing = results.find(
-            (item) => item.assistant_id === current
-          );
-          if (existing) return canonicalSystemAssistant(existing).assistant_id;
-          const resolved = options.find(
-            (item) => item.graphId === canonicalAssistantId(current)
-          );
-          return resolved?.id ?? current;
+  const mountedRef = useRef(true);
+  const assistantsRequestIdRef = useRef(0);
+  const enginesRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const fetchAssistants = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!deploymentUrl) return;
+      const requestId = ++assistantsRequestIdRef.current;
+      setLoading(true);
+      try {
+        const client = new Client({
+          apiUrl: deploymentUrl,
+          defaultHeaders: {
+            "Content-Type": "application/json",
+            ...(langsmithApiKey ? { "X-Api-Key": langsmithApiKey } : {}),
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
         });
-        setAssistants(options);
+        const results = await client.assistants.search({
+          limit: 100,
+          signal,
+        });
+        if (
+          signal?.aborted ||
+          requestId !== assistantsRequestIdRef.current ||
+          !mountedRef.current
+        ) {
+          return;
+        }
+        const options: AssistantOption[] = Array.from(
+          new Map(
+            results.map(canonicalSystemAssistant).map((a) => [
+              a.assistant_id,
+              {
+                id: a.assistant_id,
+                name: a.name || a.graph_id || a.assistant_id,
+                graphId: a.graph_id,
+              },
+            ])
+          ).values()
+        );
+        if (options.length > 0) {
+          setAssistantId((current) => {
+            const existing = results.find(
+              (item) => item.assistant_id === current
+            );
+            if (existing)
+              return canonicalSystemAssistant(existing).assistant_id;
+            const resolved = options.find(
+              (item) => item.graphId === canonicalAssistantId(current)
+            );
+            return resolved?.id ?? current;
+          });
+          setAssistants(options);
+        }
+      } catch (error) {
+        if (
+          isAbortError(error) ||
+          signal?.aborted ||
+          requestId !== assistantsRequestIdRef.current ||
+          !mountedRef.current
+        ) {
+          return;
+        }
+        // A cold or temporarily unreachable deployment must not break the first
+        // login flow. Built-in graph IDs remain valid SDK assistant identifiers,
+        // so keep the local list usable and let HomePage resolve it later.
+        console.warn(
+          "Using built-in assistants until deployment responds:",
+          error
+        );
+      } finally {
+        if (
+          requestId === assistantsRequestIdRef.current &&
+          mountedRef.current
+        ) {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      // A cold or temporarily unreachable deployment must not break the first
-      // login flow. Built-in graph IDs remain valid SDK assistant identifiers,
-      // so keep the local list usable and let HomePage resolve it later.
-      console.warn(
-        "Using built-in assistants until deployment responds:",
-        error
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken, deploymentUrl, langsmithApiKey]);
+    },
+    [accessToken, deploymentUrl, langsmithApiKey]
+  );
 
   // The engine catalog is a Code Analyzer route; other accounts get a 403.
   useEffect(() => {
@@ -303,31 +340,46 @@ export function ConfigDialog({
       setEngineCatalog(null);
       return;
     }
-    let active = true;
-    getAnalysisEngines()
+    const controller = new AbortController();
+    const requestId = ++enginesRequestIdRef.current;
+    getAnalysisEngines(controller.signal)
       .then((catalog) => {
-        if (active) setEngineCatalog(catalog);
+        if (
+          !controller.signal.aborted &&
+          requestId === enginesRequestIdRef.current &&
+          mountedRef.current
+        ) {
+          setEngineCatalog(catalog);
+        }
       })
-      .catch(() => {
-        if (active) setEngineCatalog(null);
+      .catch((error) => {
+        if (
+          !isAbortError(error) &&
+          !controller.signal.aborted &&
+          requestId === enginesRequestIdRef.current &&
+          mountedRef.current
+        ) {
+          setEngineCatalog(null);
+        }
       });
     return () => {
-      active = false;
+      controller.abort();
     };
   }, [open, codeAnalyzerAllowed]);
 
   useEffect(() => {
-    if (open) {
-      fetchAssistants();
-      if (initialConfig) {
-        setAssistantId(
-          canonicalAssistantId(
-            initialConfig.assistantId || DEFAULT_ASSISTANT_ID
-          )
-        );
-        setAnalysisEngine(initialConfig.analysisEngine ?? "__default__");
-      }
+    if (!open) return;
+    const controller = new AbortController();
+    void fetchAssistants(controller.signal);
+    if (initialConfig) {
+      setAssistantId(
+        canonicalAssistantId(initialConfig.assistantId || DEFAULT_ASSISTANT_ID)
+      );
+      setAnalysisEngine(initialConfig.analysisEngine ?? "__default__");
     }
+    return () => {
+      controller.abort();
+    };
   }, [open, initialConfig, fetchAssistants]);
 
   // A saved, bookmarked or fetched selection on a graph this account may not
@@ -351,13 +403,17 @@ export function ConfigDialog({
       return;
     }
 
+    const parsedEngine =
+      analysisEngine === "__default__"
+        ? null
+        : engineIdSchema.safeParse(analysisEngine);
     onSave({
       deploymentUrl,
       assistantId,
       langsmithApiKey: langsmithApiKey || undefined,
-      ...(analysisEngine !== "__default__"
+      ...(parsedEngine?.success
         ? {
-            analysisEngine: analysisEngine as "deep_agent" | "copilot",
+            analysisEngine: parsedEngine.data,
           }
         : {}),
     });
@@ -500,7 +556,7 @@ export function ConfigDialog({
                   >
                     Administrator default
                     {engineCatalog
-                      ? ` · ${engineLabel(engineCatalog.default_engine)}`
+                      ? ` · ${ANALYSIS_ENGINE_LABELS[engineCatalog.default_engine]}`
                       : ""}
                   </SelectItem>
                   {(engineCatalog?.engines ?? []).map((engine) => (
@@ -509,7 +565,7 @@ export function ConfigDialog({
                       value={engine.id}
                       disabled={!engine.ready}
                     >
-                      {engineLabel(engine.id)}
+                      {ANALYSIS_ENGINE_LABELS[engine.id]}
                       {!engine.ready ? " (unavailable)" : ""}
                     </SelectItem>
                   ))}
@@ -548,7 +604,7 @@ export function ConfigDialog({
                           aria-hidden="true"
                         />
                         <span className="font-medium">
-                          {engineLabel(engine.id)}
+                          {ANALYSIS_ENGINE_LABELS[engine.id]}
                         </span>
                         <span className="text-muted-foreground truncate">
                           {detail}

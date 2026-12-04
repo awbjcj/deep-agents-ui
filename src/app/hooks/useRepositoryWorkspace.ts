@@ -1,14 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useCodeAnalysisJob } from "@/app/hooks/useCodeAnalysisJob";
 import {
+  AnalysisApiError,
   getAnalysisEngines,
   shouldPoll,
   type AnalysisJobView,
   type EngineCatalog,
 } from "@/lib/code-analysis";
+import {
+  isWorkspaceReleased,
+  markWorkspaceReleased,
+  seedAnalysisJob,
+  subscribeWorkspaceReleased,
+} from "@/lib/code-analysis/job-store";
 import {
   analyzePreparedWorkspace,
   listWorkspaceSource,
@@ -31,6 +44,7 @@ import type {
 
 function errorText(error: unknown) {
   return error instanceof WorkspaceError ||
+    error instanceof AnalysisApiError ||
     (error instanceof Error && error.name === "Error")
     ? error.message
     : "Couldn’t complete the request. Try again.";
@@ -95,15 +109,28 @@ export function useRepositoryWorkspace(
       (prepareJob && shouldPoll(prepareJob.status)) ||
       (analysisJob && shouldPoll(analysisJob.status))
     );
-  function remember(value: WorkspaceResume | null) {
-    setResume(value);
-    try {
-      if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-      else sessionStorage.removeItem(storageKey);
-    } catch {
-      /* Storage can be disabled; live job tracking still works. */
-    }
-  }
+  const remember = useCallback(
+    (value: WorkspaceResume | null) => {
+      setResume(value);
+      try {
+        if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
+        else sessionStorage.removeItem(storageKey);
+      } catch {
+        /* Storage can be disabled; live job tracking still works. */
+      }
+    },
+    [storageKey]
+  );
+
+  const mismatchedResumedJob = Boolean(
+    (resume?.prepareId && prepareStatus.job && !prepareJob) ||
+    (resume?.analysisId && analysisStatus.job && !analysisJob)
+  );
+
+  useEffect(() => {
+    if (!mismatchedResumedJob) return;
+    remember(null);
+  }, [mismatchedResumedJob, remember]);
 
   useEffect(() => {
     try {
@@ -115,8 +142,23 @@ export function useRepositoryWorkspace(
       /* Ignore an unavailable or invalid tab session. */
     }
   }, [storageKey]);
+  const subscribeReleased = useCallback(
+    (onStoreChange: () => void) =>
+      subscribeWorkspaceReleased(threadId, onStoreChange),
+    [threadId]
+  );
+  const getReleasedSnapshot = useCallback(
+    () => isWorkspaceReleased(threadId),
+    [threadId]
+  );
+  const workspaceReleased = useSyncExternalStore(
+    subscribeReleased,
+    getReleasedSnapshot,
+    () => false
+  );
   const workspace =
     !invalidated &&
+    !workspaceReleased &&
     targets.length > 0 &&
     prepareJob?.status === "succeeded" &&
     typeof prepareJob.result.workspace_handle === "string"
@@ -328,6 +370,7 @@ export function useRepositoryWorkspace(
         );
         if (signal.aborted) return;
         submission.current = null;
+        seedAnalysisJob(job);
         setInvalidated(false);
         setAnalysis(null);
         setTargets(targets);
@@ -354,6 +397,7 @@ export function useRepositoryWorkspace(
         );
         if (signal.aborted) return;
         submission.current = null;
+        seedAnalysisJob(job);
         setAnalysis(job);
         if (resume) remember({ ...resume, analysisId: job.job_id });
         onJobSubmitted();
@@ -366,7 +410,10 @@ export function useRepositoryWorkspace(
           result.status === "no_workspace" ||
           result.handle_id === workspace
         ) {
+          markWorkspaceReleased(threadId);
           setTargets(targets);
+          setPreparation(null);
+          setAnalysis(null);
           remember(null);
           setInvalidated(true);
         }

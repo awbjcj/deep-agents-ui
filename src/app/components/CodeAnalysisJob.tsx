@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -17,15 +17,18 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { analysisWarnings, shouldPoll } from "@/lib/code-analysis";
 import {
-  analysisElapsed,
+  analysisWarnings,
+  isFailedJobStatus,
+  shouldPoll,
+} from "@/lib/code-analysis";
+import {
   analysisPercentage,
   analysisPhase,
   analysisProgressSummary,
 } from "@/lib/code-analysis-progress";
 import { CodeAnalysisJobActions } from "./CodeAnalysisJobActions";
-import { CodeAnalysisJobDetails } from "./CodeAnalysisJobDetails";
+import { CodeAnalysisJobDetails, JobElapsed } from "./CodeAnalysisJobDetails";
 
 const statuses: Record<string, string> = {
   queued: "Queued",
@@ -38,14 +41,16 @@ const statuses: Record<string, string> = {
 };
 
 /** Keep the actual job state visible independently of raw tool details. */
-export function CodeAnalysisJob({
+export const CodeAnalysisJob = memo(function CodeAnalysisJob({
   jobId,
   allowRelease,
   workspaceAction,
+  existingFiles,
 }: {
   jobId: string;
   allowRelease?: boolean;
   workspaceAction?: ReactNode;
+  existingFiles?: Readonly<Record<string, unknown>>;
 }) {
   return (
     <AnalysisJobSession
@@ -53,32 +58,29 @@ export function CodeAnalysisJob({
       jobId={jobId}
       allowRelease={allowRelease}
       workspaceAction={workspaceAction}
+      existingFiles={existingFiles}
     />
   );
-}
+});
 
 function AnalysisJobSession({
   jobId,
   allowRelease,
   workspaceAction,
+  existingFiles,
 }: {
   jobId: string;
   allowRelease?: boolean;
   workspaceAction?: ReactNode;
+  existingFiles?: Readonly<Record<string, unknown>>;
 }) {
   const { job, error, checkedAt, stages, cancel, refresh } =
     useCodeAnalysisJob(jobId);
-  const reportFile = useAnalysisReportFile(job);
-  const [now, setNow] = useState(() => Date.now());
+  const reportFile = useAnalysisReportFile(job, existingFiles);
+  const [expanded, setExpanded] = useState(false);
   const active = Boolean(job && shouldPoll(job.status));
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  const failed = job?.status === "failed" || job?.status === "interrupted";
+  const failed = Boolean(job && isFailedJobStatus(job.status));
   const prepared = job?.operation === "prepare" && job.status === "succeeded";
-  const elapsed = job ? analysisElapsed(job, now) : null;
   const percentage = job ? analysisPercentage(job) : null;
   const [phase, description] = job
     ? analysisPhase(job)
@@ -93,23 +95,44 @@ function AnalysisJobSession({
         ? Loader2
         : Clock3;
 
+  const title =
+    job?.operation === "prepare" ? "Workspace preparation" : "Code analysis";
+  const statusLabel = error
+    ? job
+      ? "Updates delayed"
+      : "Unavailable"
+    : job
+      ? (statuses[job.status] ?? "In progress")
+      : "Loading";
+  const liveStatus = error
+    ? `${title}: ${statusLabel}.`
+    : job
+      ? `${title}: ${statusLabel}. ${phase}.`
+      : `${title}: ${statusLabel}.`;
+
   return (
     <Card
       role="region"
       aria-label="Code analysis progress"
       className="min-w-0 overflow-hidden"
     >
-      <details className="group/job">
+      <span
+        role="status"
+        aria-live="polite"
+        className="sr-only"
+      >
+        {liveStatus}
+      </span>
+      <details
+        className="group/job"
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
         <summary className="min-h-touch hover:bg-muted/50 focus-visible:ring-ring flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden="true"
             className="text-muted-foreground size-4 shrink-0 group-open/job:rotate-90 motion-safe:transition-transform"
           />
-          <span className="font-medium">
-            {job?.operation === "prepare"
-              ? "Workspace preparation"
-              : "Code analysis"}
-          </span>
+          <span className="font-medium">{title}</span>
           <Badge
             className="ml-auto"
             variant={failed ? "destructive" : "secondary"}
@@ -121,21 +144,10 @@ function AnalysisJobSession({
                 active && !error ? "motion-safe:animate-spin" : undefined
               }
             />
-            <span role="status">
-              {error
-                ? job
-                  ? "Updates delayed"
-                  : "Unavailable"
-                : job
-                  ? (statuses[job.status] ?? "In progress")
-                  : "Loading"}
-            </span>
+            <span>{statusLabel}</span>
           </Badge>
           {active && (
-            <span
-              className="text-muted-foreground w-full pl-6 text-xs leading-relaxed group-open/job:hidden"
-              role="status"
-            >
+            <span className="text-muted-foreground w-full pl-6 text-xs leading-relaxed group-open/job:hidden">
               {measurement ? `${phase} · ${measurement}` : phase}
             </span>
           )}
@@ -149,7 +161,9 @@ function AnalysisJobSession({
               {reportFile.saved
                 ? "Report saved to Files"
                 : reportFile.error
-                  ? `${reportFile.error}. Retrying automatically; the report is available to download.`
+                  ? reportFile.retrying
+                    ? `${reportFile.error}. Retrying automatically; the report is available to download.`
+                    : `${reportFile.error}. The report is available to download.`
                   : "Saving report to Files…"}
             </p>
           )}
@@ -166,18 +180,11 @@ function AnalysisJobSession({
             <>
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p
-                    role="status"
-                    aria-live="polite"
-                    className="text-sm font-medium"
-                  >
-                    {phase}
-                  </p>
-                  {elapsed && (
-                    <span className="text-muted-foreground text-xs tabular-nums">
-                      {elapsed} elapsed
-                    </span>
-                  )}
+                  <p className="text-sm font-medium">{phase}</p>
+                  <JobElapsed
+                    job={job}
+                    active={expanded && active}
+                  />
                 </div>
                 {!prepared && (
                   <p className="text-muted-foreground text-sm">{description}</p>
@@ -216,7 +223,7 @@ function AnalysisJobSession({
               )}
               <CodeAnalysisJobDetails
                 job={job}
-                now={now}
+                expanded={expanded}
               />
             </>
           ) : null}
@@ -230,14 +237,17 @@ function AnalysisJobSession({
               </AlertTitle>
               <AlertDescription>
                 {job.error_message}
-                {job.error_message ===
-                  "Git blob exceeds artifact byte limit" && (
-                  <p className="mt-2">
-                    A source file exceeds the allowed size. Select a smaller
-                    source target or ask an administrator to review the source
-                    limits.
-                  </p>
-                )}
+                {job.error_code === "capacity_exceeded" &&
+                  !job.error_message.includes(
+                    "Select a smaller source target"
+                  ) &&
+                  /artifact.*byte limit/i.test(job.error_message) && (
+                    <p className="mt-2">
+                      A source file exceeds the allowed size. Select a smaller
+                      source target or ask an administrator to review the source
+                      limits.
+                    </p>
+                  )}
               </AlertDescription>
             </Alert>
           )}

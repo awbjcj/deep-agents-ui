@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -14,6 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
+import { isActiveJobStatus } from "@/lib/code-analysis";
 import type { ResolvedTarget } from "@/lib/code-workspace";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { WorkspaceFooter } from "./WorkspaceFooter";
@@ -24,7 +25,7 @@ import { WorkspaceAnalysisForm } from "./WorkspaceAnalysisForm";
 import type { AnalysisFormDraft, SourceDraft, WorkspaceTab } from "./types";
 
 /** Keep drafts outside the dialog portal so closing it never discards input. */
-export function WorkspaceFlow({
+export const WorkspaceFlow = memo(function WorkspaceFlow({
   threadId,
   accountId,
   open,
@@ -114,6 +115,7 @@ export function WorkspaceFlow({
       filters: { revision: item.target.revision },
     });
   };
+  if (!open) return null;
   let summary = state.targets.length
     ? `${state.targets.length} pinned ${
         state.targets.length === 1 ? "revision" : "revisions"
@@ -349,10 +351,7 @@ export function WorkspaceFlow({
             )}
             {state.busy === "prepare"
               ? "Starting checkout…"
-              : state.prepareJob &&
-                  ["queued", "running", "cancel_requested"].includes(
-                    state.prepareJob.status
-                  )
+              : state.prepareJob && isActiveJobStatus(state.prepareJob.status)
                 ? "Preparing code…"
                 : state.targets.length
                   ? `Prepare ${state.targets.length} ${
@@ -364,4 +363,4 @@ export function WorkspaceFlow({
       </WorkspaceFooter>
     </WorkspaceDialog>
   );
-}
+});

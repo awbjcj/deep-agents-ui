@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { FolderGit2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { WorkspaceDialog } from "./code-workspace/WorkspaceDialog";
 import { WorkspaceFlow } from "./code-workspace/WorkspaceFlow";
 
 /** Open the repository workflow without sending a chat message. */
-export function RepositoryWorkspace({
+export const RepositoryWorkspace = memo(function RepositoryWorkspace({
   threadId,
   accountId,
   ensureThreadId,
@@ -29,6 +29,15 @@ export function RepositoryWorkspace({
 }) {
   const [creating, setCreating] = useState(false);
   const [threadError, setThreadError] = useState(false);
+  const scopeKey = threadId ? `${accountId}:${threadId}` : null;
+  const [openedScope, setOpenedScope] = useState<string | null>(
+    open ? scopeKey : null
+  );
+  if (open && scopeKey && openedScope !== scopeKey) {
+    setOpenedScope(scopeKey);
+  }
+  const mountFlow = Boolean(scopeKey && (open || openedScope === scopeKey));
+
   async function createConversation() {
     if (threadId || creating) return;
     setCreating(true);
@@ -58,9 +67,9 @@ export function RepositoryWorkspace({
           <FolderGit2 aria-hidden="true" /> Repository workspace
         </Button>
       </DialogTrigger>
-      {threadId ? (
+      {mountFlow && scopeKey && threadId ? (
         <WorkspaceFlow
-          key={`${accountId}:${threadId}`}
+          key={scopeKey}
           threadId={threadId}
           accountId={accountId}
           open={open}
@@ -68,7 +77,7 @@ export function RepositoryWorkspace({
           onJobSubmitted={onJobSubmitted}
           onReleaseAvailabilityChange={onReleaseAvailabilityChange}
         />
-      ) : (
+      ) : open ? (
         <WorkspaceDialog>
           <div className="p-4 sm:p-6">
             {threadError ? (
@@ -96,7 +105,7 @@ export function RepositoryWorkspace({
             )}
           </div>
         </WorkspaceDialog>
-      )}
+      ) : null}
     </Dialog>
   );
-}
+});

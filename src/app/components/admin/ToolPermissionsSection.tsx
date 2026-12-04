@@ -202,6 +202,7 @@ export function ToolPermissionsSection() {
           [activeTier]: updated.allowed_tool_ids,
         });
       }
+      setError(null);
       setReviewRequired((current) => ({ ...current, [activeTier]: false }));
       setPolicyResolved(true);
       setSavedNotice(`${titleCase(activeTier)} tier tools saved.`);

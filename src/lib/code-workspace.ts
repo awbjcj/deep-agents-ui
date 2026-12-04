@@ -1,13 +1,21 @@
 import { z } from "zod";
-import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import { apiFetch } from "@/lib/auth";
 import { scmProviderSchema, type ScmProvider } from "@/lib/scm";
 import {
+  AnalysisApiError,
   analysisJobSchema,
+  analysisPollDelay,
   getAnalysisJob,
+  isRetryableAnalysisError,
+  parseApiError,
   shouldPoll,
   type AnalysisEngine,
   type AnalysisJobView,
 } from "@/lib/code-analysis";
+
+const METADATA_DEADLINE_MS = 120_000;
+const METADATA_WAIT_SECONDS = 10;
+const METADATA_MIN_INTERVAL_MS = 1_000;
 
 export const MAX_WORKSPACE_TARGETS = 20;
 
@@ -51,36 +59,68 @@ export type SourceQuery = {
 };
 export type Comparison = { base_handle: string; target_handle: string };
 
-export class WorkspaceError extends Error {
+export class WorkspaceError extends AnalysisApiError {
   constructor(
     message: string,
-    readonly code?: string
+    code?: string,
+    options?: { status?: number; retryable?: boolean; cause?: unknown }
   ) {
-    super(message);
+    super(message, {
+      status: options?.status,
+      code,
+      retryable: options?.retryable,
+      cause: options?.cause,
+    });
     this.name = "WorkspaceError";
   }
 }
 
-async function post(path: string, body: object, signal?: AbortSignal) {
+async function post(
+  path: string,
+  body: object,
+  signal?: AbortSignal
+): Promise<unknown> {
   const response = await apiFetch(`/code-analysis/${path}`, {
     method: "POST",
     body: JSON.stringify(body),
     signal,
   });
-  const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new WorkspaceError(
-      extractErrorMessage(
-        data?.detail,
-        "Code workspace request failed. Try again."
-      ),
-      data?.detail?.code
+    const error = await parseApiError(
+      response,
+      "Code workspace request failed. Try again."
     );
+    throw new WorkspaceError(error.message, error.code, {
+      status: error.status,
+      retryable: error.retryable,
+      cause: error,
+    });
   }
-  return data as unknown;
+  return response.json().catch(() => null);
 }
 
 const pendingSchema = z.object({ job_id: z.string().min(1) });
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) {
+    return signal.aborted ? Promise.reject(signal.reason) : Promise.resolve();
+  }
+  return new Promise<void>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abort);
+      resolve();
+    }, ms);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
 
 /** Discovery can return a value immediately or a durable metadata job. */
 async function metadataResult(
@@ -90,29 +130,61 @@ async function metadataResult(
 ) {
   const pending = pendingSchema.safeParse(data);
   if (!pending.success) return data;
-  const started = Date.now();
-  while (Date.now() - started < 120_000) {
-    const job = await getAnalysisJob(pending.data.job_id, signal);
-    if (job.thread_id !== threadId || job.job_id !== pending.data.job_id)
-      throw new WorkspaceError("Received a job for a different conversation.");
-    if (job.status === "succeeded") return job.result;
-    if (!shouldPoll(job.status))
-      throw new WorkspaceError(
-        job.error_message || "Source lookup did not complete. Try again.",
-        job.error_code ?? undefined
-      );
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        signal.removeEventListener("abort", abort);
-        resolve();
-      }, 1000);
-      function abort() {
-        clearTimeout(timer);
-        reject(signal.reason);
+  const deadline = Date.now() + METADATA_DEADLINE_MS;
+  let failures = 0;
+  while (Date.now() < deadline) {
+    const attemptStarted = Date.now();
+    const remainingMs = deadline - attemptStarted;
+    const waitSeconds = Math.min(
+      METADATA_WAIT_SECONDS,
+      Math.max(1, Math.floor(remainingMs / 1000))
+    );
+    try {
+      const job = await getAnalysisJob(pending.data.job_id, signal, {
+        waitSeconds,
+      });
+      failures = 0;
+      if (job.thread_id !== threadId || job.job_id !== pending.data.job_id) {
+        throw new WorkspaceError(
+          "Received a job for a different conversation.",
+          undefined,
+          { retryable: false }
+        );
       }
-      if (signal.aborted) abort();
-      else signal.addEventListener("abort", abort, { once: true });
-    });
+      if (job.status === "succeeded") return job.result;
+      if (!shouldPoll(job.status)) {
+        throw new WorkspaceError(
+          job.error_message || "Source lookup did not complete. Try again.",
+          job.error_code ?? undefined,
+          { retryable: false }
+        );
+      }
+      const elapsed = Date.now() - attemptStarted;
+      const delay = Math.min(
+        Math.max(0, METADATA_MIN_INTERVAL_MS - elapsed),
+        Math.max(0, deadline - Date.now())
+      );
+      if (delay > 0) await sleepAbortable(delay, signal);
+    } catch (caught) {
+      if (signal.aborted) throw caught;
+      if (caught instanceof WorkspaceError) throw caught;
+      if (!isRetryableAnalysisError(caught)) {
+        if (caught instanceof AnalysisApiError) {
+          throw new WorkspaceError(caught.message, caught.code, {
+            status: caught.status,
+            retryable: false,
+            cause: caught,
+          });
+        }
+        throw caught;
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      await sleepAbortable(
+        Math.min(analysisPollDelay(failures++), remaining),
+        signal
+      );
+    }
   }
   throw new WorkspaceError("Source lookup took too long. Try again.");
 }

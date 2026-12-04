@@ -6,6 +6,8 @@ import {
   deferred,
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
+import { createApprovalSubmissionSession } from "../src/app/hooks/useApprovalSubmission.ts";
+
 import { loadPlaywright } from "./browser-fixtures.mjs";
 
 const firstId = "1".repeat(32);
@@ -28,6 +30,8 @@ async function fixture(
     noOp = false,
     stateFailures = [],
     holdFirstLookup = false,
+    holdStream = false,
+    failStream = false,
     staleHistory = false,
     priorTool = false,
     afterResume,
@@ -48,6 +52,8 @@ async function fixture(
   const verifyResume = deferred();
   const lookupStarted = deferred();
   const releaseLookup = deferred();
+  const streamStarted = deferred();
+  const releaseStream = deferred();
   const human = { type: "human", id: "human", content: "Test" };
   const messages = [human];
   if (priorTool) {
@@ -125,6 +131,15 @@ async function fixture(
       if (path.endsWith("/threads/reviews/runs/stream")) {
         const request = route.request().postDataJSON();
         submissions.push(request);
+        streamStarted.resolve();
+        if (holdStream) await releaseStream.promise;
+        if (failStream) {
+          return route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: "Stream failed" }),
+          });
+        }
         if (!noOp)
           pending = pending.filter(
             (item) => !(item.id in request.command.resume)
@@ -153,6 +168,7 @@ async function fixture(
   page.setDefaultTimeout(8000);
   t.after(async () => {
     releaseLookup.resolve();
+    releaseStream.resolve();
     verifyResume.resolve();
     await context.close();
     await browser.close();
@@ -166,6 +182,8 @@ async function fixture(
     verifyResume,
     lookupStarted: lookupStarted.promise,
     releaseLookup: releaseLookup.resolve,
+    streamStarted: streamStarted.promise,
+    releaseStream: releaseStream.resolve,
     reads: () => stateReads,
   };
 }
@@ -705,5 +723,151 @@ test(
       await h.page.getByText(/Could not submit the approval/).count(),
       0
     );
+  }
+);
+
+test("stale coalesced manual review unlocks immediately while sibling stream stays open and does not inherit sibling stream error", async () => {
+  const snapshots = [];
+  const session = createApprovalSubmissionSession((snap) => {
+    snapshots.push(snap);
+  });
+  const streamGate = deferred();
+  let siblingSettled = false;
+  let staleOutcome = null;
+  let siblingError = null;
+
+  const firstReview = {
+    resume: { [firstId]: { decisions: [{ type: "approve" }] } },
+    reviewed: [review(firstId, "send_email")],
+  };
+  const secondReview = {
+    resume: { [secondId]: { decisions: [{ type: "approve" }] } },
+    reviewed: [review(secondId, "create_jira_ticket")],
+  };
+
+  const firstPromise = session
+    .submit(firstReview, async ({ takeReviews, releaseUnmatched }) => {
+      const batch = takeReviews();
+      assert.equal(batch.length, 2);
+      releaseUnmatched([firstId]);
+      assert.deepEqual(
+        snapshots.at(-1)?.ids,
+        [secondId],
+        "stale review ID must leave submittingIds immediately on releaseUnmatched"
+      );
+      await streamGate.promise;
+      throw new Error("Sibling stream failed");
+    })
+    .then(
+      (res) => {
+        staleOutcome = { resolved: res };
+      },
+      (err) => {
+        staleOutcome = { rejected: err };
+      }
+    );
+
+  const secondPromise = session
+    .submit(secondReview, async () => {
+      throw new Error("Should coalesce into first submission");
+    })
+    .then(
+      () => {
+        siblingSettled = true;
+      },
+      (err) => {
+        siblingSettled = true;
+        siblingError = err;
+      }
+    );
+
+  await firstPromise;
+  assert.deepEqual(staleOutcome, { resolved: [] });
+  assert.equal(
+    siblingSettled,
+    false,
+    "sibling review must stay pending while stream is still open"
+  );
+
+  streamGate.resolve();
+  await secondPromise;
+  assert.equal(siblingSettled, true);
+  assert.equal(siblingError?.message, "Sibling stream failed");
+  assert.deepEqual(
+    staleOutcome,
+    { resolved: [] },
+    "already-released stale review must not inherit sibling stream error"
+  );
+  assert.deepEqual(snapshots.at(-1)?.ids, []);
+});
+
+test(
+  "stale coalesced manual review unlocks immediately in UI while sibling stream stays open and does not inherit sibling stream error",
+  options,
+  async (t) => {
+    const email = review(firstId, "send_email");
+    email.value.action_requests[0].args.subject = "Original subject";
+    const changed = structuredClone(email);
+    changed.value.action_requests[0].args.subject = "New subject";
+    const ticket = review(secondId, "create_jira_ticket");
+    const h = await fixture(t, {
+      old: [email, ticket],
+      current: [changed, ticket],
+      holdFirstLookup: true,
+      holdStream: true,
+      failStream: true,
+    });
+    const emailCard = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    const ticketCard = h.page.getByRole("article", {
+      name: "Approval for create_jira_ticket",
+    });
+
+    await emailCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.lookupStarted;
+    await ticketCard
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    h.releaseLookup();
+
+    await h.streamStarted;
+    await h.page
+      .getByText(
+        "This approval is no longer pending. Review the current action."
+      )
+      .waitFor();
+    await emailCard.getByText(/New subject/).waitFor();
+    assert.equal(
+      await emailCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true,
+      "stale coalesced review must unlock while sibling stream is still open"
+    );
+    assert.equal(
+      await ticketCard
+        .getByRole("button", { name: "Approving...", exact: true })
+        .isDisabled(),
+      true
+    );
+
+    h.releaseStream();
+    await h.page.getByText(/Could not submit the approval/).waitFor();
+    assert.equal(
+      await emailCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true
+    );
+    assert.equal(
+      await ticketCard
+        .getByRole("button", { name: "Approve", exact: true })
+        .isEnabled(),
+      true
+    );
+    assert.deepEqual(h.pageErrors, []);
   }
 );

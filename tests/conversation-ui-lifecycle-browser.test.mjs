@@ -255,9 +255,6 @@ test(
       await welcome.waitFor({ state: "hidden" });
       assert.equal(await cards.count(), 1);
       await page.evaluate(() => {
-        window.originalCard = document.querySelector(
-          '[aria-label="Code analysis progress"]'
-        );
         window.updateChat({
           isLoading: true,
           processedMessages: [1, 2].map((index) => ({
@@ -284,7 +281,12 @@ test(
         1,
         "repeated tool results share one progress card"
       );
-      await page.evaluate(() => window.updateChat({ isLoading: false }));
+      await page.evaluate(() => {
+        window.originalCard = document.querySelector(
+          '[aria-label="Code analysis progress"]'
+        );
+        window.updateChat({ isLoading: false });
+      });
       assert.equal(
         await page
           .getByRole("button", { name: "analyze_code_workspace", exact: true })
@@ -440,6 +442,7 @@ test(
         history.replaceState({}, "", "?threadId=unrelated-thread");
         window.showStandalone("job-1");
       });
+      await cards.first().locator("summary").first().click();
       await page
         .getByRole("button", { name: "Release workspace", exact: true })
         .click();
@@ -448,6 +451,7 @@ test(
         .waitFor();
       assert.deepEqual(releases, [{ thread_id: "thread-1" }]);
       await page.evaluate(() => window.showStandalone("job-2"));
+      await cards.first().locator("summary").first().click();
       await page
         .getByRole("button", { name: "Release workspace", exact: true })
         .waitFor();

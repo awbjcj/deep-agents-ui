@@ -1,10 +1,52 @@
 import { z } from "zod";
 
-import { apiFetch, extractErrorMessage } from "@/lib/auth";
+import { apiFetch } from "@/lib/auth";
+import {
+  AnalysisApiError,
+  apiJson,
+  BUSY_THREAD_RETRY_STATUSES,
+  isAbortError,
+  isRetryableAnalysisError,
+  isRetryableHttpStatus,
+  parseApiError,
+  type AnalysisApiErrorOptions,
+  type ApiJsonInit,
+} from "./code-analysis/http";
+import {
+  ACTIVE_JOB_STATUSES,
+  ANALYSIS_ENGINE_LABELS,
+  engineIdSchema,
+  FAILED_JOB_STATUSES,
+  isActiveJobStatus,
+  isFailedJobStatus,
+  shouldPoll,
+  type AnalysisEngine,
+} from "./code-analysis/status";
+
+export {
+  ACTIVE_JOB_STATUSES,
+  ANALYSIS_ENGINE_LABELS,
+  AnalysisApiError,
+  apiJson,
+  BUSY_THREAD_RETRY_STATUSES,
+  engineIdSchema,
+  FAILED_JOB_STATUSES,
+  isAbortError,
+  isActiveJobStatus,
+  isFailedJobStatus,
+  isRetryableAnalysisError,
+  isRetryableHttpStatus,
+  parseApiError,
+  shouldPoll,
+  type AnalysisApiErrorOptions,
+  type AnalysisEngine,
+  type ApiJsonInit,
+};
 
 const GIB = 1024 ** 3;
 const ANALYSIS_POLL_BASE_MS = 2_000;
 const ANALYSIS_POLL_MAX_MS = 30_000;
+const MAX_WAIT_SECONDS = 20;
 
 export const analysisLimitsSchema = z
   .object({
@@ -93,9 +135,6 @@ export const analysisLimitsSchema = z
   });
 
 export type AnalysisLimits = z.infer<typeof analysisLimitsSchema>;
-
-export const engineIdSchema = z.enum(["deep_agent", "copilot"]);
-export type AnalysisEngine = z.infer<typeof engineIdSchema>;
 
 export const nativeAnalysisLimitsSchema = z
   .object({
@@ -295,19 +334,24 @@ async function copilotCredentialRequest(
     ...options,
     cache: "no-store",
   });
-  if (!response.ok)
-    throw new Error(
+  if (!response.ok) {
+    // Never reflect server detail for credential endpoints so rejected tokens stay redacted.
+    throw new AnalysisApiError(
       response.status === 401
         ? "Sign in again to manage your Copilot token."
         : response.status === 400 || response.status === 422
           ? "Enter a fine-grained token and a future expiry time."
-          : "Could not update Copilot token settings. Try again."
+          : "Could not update Copilot token settings. Try again.",
+      { status: response.status }
     );
+  }
   return copilotCredentialStatusSchema.parse(await response.json());
 }
 
-export function getCopilotCredential(): Promise<CopilotCredentialStatus> {
-  return copilotCredentialRequest();
+export function getCopilotCredential(
+  signal?: AbortSignal
+): Promise<CopilotCredentialStatus> {
+  return copilotCredentialRequest({ signal });
 }
 
 export function saveCopilotCredential(input: {
@@ -328,14 +372,11 @@ export function deleteCopilotCredential(): Promise<CopilotCredentialStatus> {
 export async function getCopilotQuota(
   signal?: AbortSignal
 ): Promise<CopilotQuotaStatus> {
-  const data = await responseJson(
-    await apiFetch("/code-analysis/copilot/quota", {
-      cache: "no-store",
-      signal,
-    }),
-    "Could not load Copilot account quota"
-  );
-  return copilotQuotaStatusSchema.parse(data);
+  return apiJson("/code-analysis/copilot/quota", copilotQuotaStatusSchema, {
+    cache: "no-store",
+    signal,
+    fallbackError: "Could not load Copilot account quota",
+  });
 }
 
 export const analysisSettingsSchema = z
@@ -436,43 +477,49 @@ export type AnalysisTarget = {
   revision: string;
 };
 
+const analysisTargetItemSchema = z.object({
+  server_id: z.string().max(120),
+  repository: z.string().max(200),
+  revision: z.string().max(200),
+});
+
+const targetsCache = new WeakMap<Record<string, unknown>, AnalysisTarget[]>();
+
 /** Extract only display-safe immutable identities from a worker-owned result. */
 export function analysisTargets(
   result: Record<string, unknown>
 ): AnalysisTarget[] {
+  const cached = targetsCache.get(result);
+  if (cached) return cached;
   const candidates = Array.isArray(result.targets)
     ? result.targets
     : Array.isArray(result.target_manifest)
       ? result.target_manifest
       : [];
-  return candidates.slice(0, 20).flatMap((candidate) => {
-    if (!candidate || typeof candidate !== "object") return [];
-    const value = candidate as {
-      server_id?: unknown;
-      repository?: unknown;
-      revision?: unknown;
-    };
-    return typeof value.server_id === "string" &&
-      typeof value.repository === "string" &&
-      typeof value.revision === "string" &&
-      value.server_id.length <= 120 &&
-      value.repository.length <= 200 &&
-      value.revision.length <= 200
+  const targets = candidates.slice(0, 20).flatMap((candidate) => {
+    const parsed = analysisTargetItemSchema.safeParse(candidate);
+    return parsed.success
       ? [
           {
-            serverId: value.server_id,
-            repository: value.repository,
-            revision: value.revision,
+            serverId: parsed.data.server_id,
+            repository: parsed.data.repository,
+            revision: parsed.data.revision,
           },
         ]
       : [];
   });
+  targetsCache.set(result, targets);
+  return targets;
 }
+
+const warningsCache = new WeakMap<Record<string, unknown>, string[]>();
 
 /** Return explicit worker warnings without reflecting arbitrary result content. */
 export function analysisWarnings(result: Record<string, unknown>): string[] {
+  const cached = warningsCache.get(result);
+  if (cached) return cached;
   const warnings = result.warnings;
-  return Array.isArray(warnings)
+  const parsed = Array.isArray(warnings)
     ? warnings
         .filter(
           (warning): warning is string =>
@@ -480,6 +527,8 @@ export function analysisWarnings(result: Record<string, unknown>): string[] {
         )
         .slice(0, 20)
     : [];
+  warningsCache.set(result, parsed);
+  return parsed;
 }
 
 export type AnalysisMatlabSummary = {
@@ -489,54 +538,47 @@ export type AnalysisMatlabSummary = {
   evidenceCount: number;
 };
 
+const nonNegativeSafeInt = z
+  .number()
+  .int()
+  .nonnegative()
+  .refine((value) => Number.isSafeInteger(value));
+
+const matlabSectionSchema = z.object({
+  initialization_status: z.string(),
+  summary: z.record(z.string(), z.unknown()).optional(),
+});
+
+const matlabSummaryCache = new WeakMap<
+  Record<string, unknown>,
+  AnalysisMatlabSummary | null
+>();
+
 /** Project only bounded model-evidence state from the durable job summary. */
 export function analysisMatlabSummary(
   result: Record<string, unknown>
 ): AnalysisMatlabSummary | null {
-  const matlab = result.matlab;
-  if (!matlab || typeof matlab !== "object") return null;
-  const section = matlab as {
-    initialization_status?: unknown;
-    summary?: unknown;
-  };
-  if (typeof section.initialization_status !== "string") return null;
-  const counts =
-    section.summary && typeof section.summary === "object"
-      ? (section.summary as Record<string, unknown>)
-      : {};
-  const count = (name: string) => {
-    const value = counts[name];
-    return typeof value === "number" &&
-      Number.isSafeInteger(value) &&
-      value >= 0
-      ? value
-      : 0;
-  };
-  return {
-    initializationStatus: section.initialization_status,
-    artifactCount: count("artifact_count"),
-    modelCount: count("model_count"),
-    evidenceCount: count("evidence_count"),
-  };
-}
-
-async function responseJson(res: Response, fallback: string): Promise<unknown> {
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const detail =
-      data && typeof data === "object"
-        ? (data as { detail?: unknown }).detail
-        : null;
-    throw new Error(extractErrorMessage(detail, fallback));
+  if (matlabSummaryCache.has(result)) {
+    return matlabSummaryCache.get(result) ?? null;
   }
-  return data;
-}
-
-/** Keep polling until the worker has reached a state that can no longer change. */
-export function shouldPoll(status: string): boolean {
-  return !new Set(["succeeded", "failed", "cancelled", "interrupted"]).has(
-    status
-  );
+  const parsedSection = matlabSectionSchema.safeParse(result.matlab);
+  if (!parsedSection.success) {
+    matlabSummaryCache.set(result, null);
+    return null;
+  }
+  const counts = parsedSection.data.summary ?? {};
+  const readCount = (name: string) => {
+    const parsed = nonNegativeSafeInt.safeParse(counts[name]);
+    return parsed.success ? parsed.data : 0;
+  };
+  const summary: AnalysisMatlabSummary = {
+    initializationStatus: parsedSection.data.initialization_status,
+    artifactCount: readCount("artifact_count"),
+    modelCount: readCount("model_count"),
+    evidenceCount: readCount("evidence_count"),
+  };
+  matlabSummaryCache.set(result, summary);
+  return summary;
 }
 
 /** Back off transient status failures without abandoning a durable job. */
@@ -554,55 +596,63 @@ export function reportFilename(reportId: string): string {
     : "analysis-report.md";
 }
 
-export async function getAnalysisSettings(): Promise<AnalysisLimits> {
-  const data = await responseJson(
-    await apiFetch("/admin/code-analysis/settings"),
-    "Failed to load code-analysis limits"
-  );
-  return analysisLimitsSchema.parse(data);
+export async function getAnalysisSettings(
+  signal?: AbortSignal
+): Promise<AnalysisLimits> {
+  return apiJson("/admin/code-analysis/settings", analysisLimitsSchema, {
+    signal,
+    fallbackError: "Failed to load code-analysis limits",
+  });
 }
 
 export async function saveAnalysisSettings(
-  input: AnalysisLimits
+  input: AnalysisLimits,
+  signal?: AbortSignal
 ): Promise<AnalysisLimits> {
-  const data = await responseJson(
-    await apiFetch("/admin/code-analysis/settings", {
-      method: "PUT",
-      body: JSON.stringify(analysisLimitsSchema.parse(input)),
-    }),
-    "Failed to save code-analysis limits"
-  );
-  return analysisLimitsSchema.parse(data);
+  return apiJson("/admin/code-analysis/settings", analysisLimitsSchema, {
+    method: "PUT",
+    body: JSON.stringify(analysisLimitsSchema.parse(input)),
+    signal,
+    fallbackError: "Failed to save code-analysis limits",
+  });
 }
 
-export async function getAnalysisEngineSettings(): Promise<AnalysisSettings> {
-  const data = await responseJson(
-    await apiFetch("/admin/code-analysis/engine-settings"),
-    "Failed to load analysis engine settings"
+export async function getAnalysisEngineSettings(
+  signal?: AbortSignal
+): Promise<AnalysisSettings> {
+  return apiJson(
+    "/admin/code-analysis/engine-settings",
+    analysisSettingsSchema,
+    {
+      signal,
+      fallbackError: "Failed to load analysis engine settings",
+    }
   );
-  return analysisSettingsSchema.parse(data);
 }
 
 export async function saveAnalysisEngineSettings(
-  input: AnalysisSettings
+  input: AnalysisSettings,
+  signal?: AbortSignal
 ): Promise<AnalysisSettings> {
-  const data = await responseJson(
-    await apiFetch("/admin/code-analysis/engine-settings", {
+  return apiJson(
+    "/admin/code-analysis/engine-settings",
+    analysisSettingsSchema,
+    {
       method: "PUT",
       body: JSON.stringify(analysisSettingsSchema.parse(input)),
-    }),
-    "Failed to save analysis engine settings"
+      signal,
+      fallbackError: "Failed to save analysis engine settings",
+    }
   );
-  return analysisSettingsSchema.parse(data);
 }
 
-export async function getAnalysisEngines(): Promise<EngineCatalog> {
-  return engineCatalogSchema.parse(
-    await responseJson(
-      await apiFetch("/code-analysis/engines"),
-      "Failed to load analysis engines"
-    )
-  );
+export async function getAnalysisEngines(
+  signal?: AbortSignal
+): Promise<EngineCatalog> {
+  return apiJson("/code-analysis/engines", engineCatalogSchema, {
+    signal,
+    fallbackError: "Failed to load analysis engines",
+  });
 }
 
 /** Recover background work, or return null when the thread is unavailable. */
@@ -616,43 +666,58 @@ export async function getRecentAnalysisJobs(
     cache: "no-store",
   });
   if (response.status === 404) return null;
-  const data = await responseJson(
-    response,
-    "Failed to load conversation analysis jobs"
-  );
+  if (!response.ok) {
+    throw await parseApiError(
+      response,
+      "Failed to load conversation analysis jobs"
+    );
+  }
+  const data: unknown = await response.json().catch(() => null);
   const jobs = z.array(analysisJobSchema).max(5).parse(data);
-  if (jobs.some((job) => job.thread_id !== threadId))
-    throw new Error("Analysis jobs belong to a different conversation");
+  if (jobs.some((job) => job.thread_id !== threadId)) {
+    throw new AnalysisApiError(
+      "Analysis jobs belong to a different conversation",
+      { retryable: false }
+    );
+  }
   // Replayed list entries must never mount a second card, poller or report saver.
   return [...new Map(jobs.map((job) => [job.job_id, job])).values()];
 }
 
 export async function getAnalysisJob(
   jobId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { waitSeconds?: number }
 ): Promise<AnalysisJobView> {
-  const data = await responseJson(
-    await apiFetch(`/code-analysis/jobs/${encodeURIComponent(jobId)}`, {
+  const waitSeconds =
+    options?.waitSeconds !== undefined && Number.isFinite(options.waitSeconds)
+      ? Math.min(MAX_WAIT_SECONDS, Math.max(0, Math.trunc(options.waitSeconds)))
+      : 0;
+  const query = waitSeconds > 0 ? `?wait_seconds=${waitSeconds}` : "";
+  return apiJson(
+    `/code-analysis/jobs/${encodeURIComponent(jobId)}${query}`,
+    analysisJobSchema,
+    {
       signal,
       cache: "no-store",
-    }),
-    "Failed to load code-analysis job"
+      fallbackError: "Failed to load code-analysis job",
+    }
   );
-  return analysisJobSchema.parse(data);
 }
 
 export async function cancelAnalysisJob(
   jobId: string,
   signal?: AbortSignal
 ): Promise<AnalysisJobView> {
-  const data = await responseJson(
-    await apiFetch(`/code-analysis/jobs/${encodeURIComponent(jobId)}/cancel`, {
+  return apiJson(
+    `/code-analysis/jobs/${encodeURIComponent(jobId)}/cancel`,
+    analysisJobSchema,
+    {
       method: "POST",
       signal,
-    }),
-    "Failed to cancel code-analysis job"
+      fallbackError: "Failed to cancel code-analysis job",
+    }
   );
-  return analysisJobSchema.parse(data);
 }
 
 function currentThreadId(): string {
@@ -675,7 +740,8 @@ export async function releaseCodeWorkspace(
     method: "POST",
     body: JSON.stringify({ thread_id: threadId }),
   });
-  if (!res.ok) await responseJson(res, "Failed to release code workspace");
+  if (!res.ok)
+    throw await parseApiError(res, "Failed to release code workspace");
 }
 
 export async function downloadAnalysisReport(
@@ -687,7 +753,9 @@ export async function downloadAnalysisReport(
       reportId
     )}/download?thread_id=${encodeURIComponent(threadId)}`
   );
-  if (!res.ok) await responseJson(res, "Failed to download analysis report");
+  if (!res.ok) {
+    throw await parseApiError(res, "Failed to download analysis report");
+  }
   return res.blob();
 }
 
@@ -697,19 +765,19 @@ export async function saveAnalysisReportToWorkspace(
   threadId: string,
   signal?: AbortSignal
 ): Promise<{ artifact_path: string; thread_id: string }> {
-  const data = await responseJson(
-    await apiFetch(
-      `/code-analysis/reports/${encodeURIComponent(
-        reportId
-      )}/workspace?thread_id=${encodeURIComponent(threadId)}`,
-      { method: "POST", signal }
-    ),
-    "Could not save the report to Files"
-  );
-  return z
-    .object({
+  return apiJson(
+    `/code-analysis/reports/${encodeURIComponent(
+      reportId
+    )}/workspace?thread_id=${encodeURIComponent(threadId)}`,
+    z.object({
       artifact_path: z.string().min(1),
       thread_id: z.literal(threadId),
-    })
-    .parse(data);
+    }),
+    {
+      method: "POST",
+      signal,
+      fallbackError: "Could not save the report to Files",
+      retryStatuses: BUSY_THREAD_RETRY_STATUSES,
+    }
+  );
 }

@@ -10,6 +10,7 @@ import {
 import { groupAnalysisJobs } from "../src/lib/code-analysis-timeline.ts";
 import {
   analysisActivity,
+  analysisCoverage,
   analysisElapsed,
   analysisPercentage,
   analysisPhase,
@@ -145,4 +146,30 @@ test("later replies and status checks preserve each job's conversation position"
   assert.deepEqual(groups.get("request"), [jobs[1]]);
   assert.deepEqual(groups.get(""), [jobs[2]]);
   assert.equal(groups.has("later"), false);
+});
+
+test("analysisCoverage ignores empty objects and parses bounded coverage counts", () => {
+  const emptyJob = analysisJobSchema.parse({
+    job_id: "job-empty",
+    status: "succeeded",
+    result: { coverage: {} },
+  });
+  assert.equal(analysisCoverage(emptyJob), null);
+
+  const populatedJob = analysisJobSchema.parse({
+    job_id: "job-cov",
+    status: "succeeded",
+    result: {
+      coverage: {
+        tool_calls: 12,
+        read_range_count: 7,
+        searched_path_count: 3,
+      },
+    },
+  });
+  assert.deepEqual(analysisCoverage(populatedJob), {
+    tool_calls: 12,
+    read_range_count: 7,
+    searched_path_count: 3,
+  });
 });
