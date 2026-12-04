@@ -265,8 +265,7 @@ export function ScmCredentials() {
             (!needsUsername || Boolean(value.username.trim()));
           const testSaved = configured && !reconnect && !draft;
           const result = connection.results[fieldKey];
-          const canTest =
-            server.provider !== "plastic" && (canSave || testSaved);
+          const canTest = canSave || testSaved;
           const savedStatus = configured
             ? savedCredentialStatus(
                 fieldKey,
@@ -321,12 +320,6 @@ export function ScmCredentials() {
                     reconnect.
                   </p>
                 )}
-                {server.provider === "plastic" && (
-                  <p className="text-muted-foreground text-xs">
-                    Use Code Analyzer with a repository to test Plastic SCM
-                    access.
-                  </p>
-                )}
                 <div className="grid gap-3 @sm/tokens:grid-cols-2">
                   <div className="min-w-0 space-y-1.5">
                     <Label
@@ -376,7 +369,6 @@ export function ScmCredentials() {
                 <CredentialTest
                   result={result}
                   disabled={busy || !canTest}
-                  showTest={server.provider !== "plastic"}
                   saved={testSaved}
                   savedStatus={
                     testSaved && savedStatus === "Verified"
@@ -402,50 +394,46 @@ export function ScmCredentials() {
                       });
                     }
                   }}
-                  actions={
-                    <>
-                      <Button
-                        type="submit"
-                        className="min-h-touch"
-                        disabled={
-                          busy || !canSave || result?.status === "testing"
-                        }
-                      >
-                        {saving ? (
-                          <Loader2
-                            className="motion-safe:animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <Save aria-hidden="true" />
-                        )}
-                        {saving ? "Saving…" : "Save credential"}
-                      </Button>
-                      {configured && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="size-touch"
-                          onClick={() => void remove(server.id)}
-                          disabled={busy || result?.status === "testing"}
-                          aria-label={`Remove ${server.display_name} credential`}
-                        >
-                          {removing ? (
-                            <Loader2
-                              className="motion-safe:animate-spin"
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Trash2
-                              className="text-destructive"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </Button>
-                      )}
-                    </>
-                  }
                 />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="submit"
+                    className="min-h-touch"
+                    disabled={busy || !canSave || result?.status === "testing"}
+                  >
+                    {saving ? (
+                      <Loader2
+                        className="motion-safe:animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Save aria-hidden="true" />
+                    )}
+                    {saving ? "Saving…" : "Save credential"}
+                  </Button>
+                  {configured && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="size-touch"
+                      onClick={() => void remove(server.id)}
+                      disabled={busy || result?.status === "testing"}
+                      aria-label={`Remove ${server.display_name} credential`}
+                    >
+                      {removing ? (
+                        <Loader2
+                          className="motion-safe:animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Trash2
+                          className="text-destructive"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </Button>
+                  )}
+                </div>
                 <span
                   role="status"
                   className="sr-only"

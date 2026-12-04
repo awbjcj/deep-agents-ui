@@ -128,13 +128,22 @@ test(
         const scmServers = [
           { id: "review", provider: "gerrit", display_name: "Gerrit" },
           { id: "git", provider: "gitlab", display_name: "GitLab" },
+          {
+            id: "plastic-main",
+            provider: "plastic",
+            display_name: "Plastic SCM",
+            credential_state: "unvalidated",
+            credential_revision: updatedAt,
+          },
         ].map((item) => ({
-          ...item,
           enabled: true,
           generation: 1,
           validation: {},
           credential_state: "missing",
+          ...item,
         }));
+        const plasticWorkerMessage =
+          "Plastic SCM credentials are checked by the Code Analyzer on its configured worker.";
         await page.route("**/api/**", async (route) => {
           const request = route.request();
           const path = new URL(request.url()).pathname;
@@ -179,6 +188,10 @@ test(
           if (path === "/api/user/credential-tests") {
             const body = request.postDataJSON();
             checks.push(body);
+            if (body.server_id === "plastic-main" && body.source === "saved")
+              return route.fulfill({
+                json: { status: "failed", message: plasticWorkerMessage },
+              });
             return route.fulfill({
               json: {
                 status: "verified",
@@ -427,6 +440,59 @@ test(
         assert.deepEqual(scmWrites, [
           { username: "reviewer", token: "fixture-pat" },
         ]);
+
+        await source
+          .getByRole("button", { name: "Plastic SCM Unverified" })
+          .click();
+        const plastic = source.getByRole("form", { name: "Plastic SCM" });
+        const testSavedPlastic = plastic.getByRole("button", {
+          name: "Test saved connection",
+        });
+        const plasticStatus = plastic.getByRole("status").filter({
+          hasText: "Unverified",
+        });
+        const testBounds = await testSavedPlastic.boundingBox();
+        const statusBounds = await plasticStatus.boundingBox();
+        const saveBounds = await plastic
+          .getByRole("button", { name: "Save credential" })
+          .boundingBox();
+        assert.ok(testBounds && statusBounds && saveBounds);
+        assert.ok(testBounds.height >= 44);
+        assert.ok(testBounds.x + testBounds.width < statusBounds.x);
+        assert.ok(testBounds.y + testBounds.height < saveBounds.y);
+        await testSavedPlastic.click();
+        await plastic.getByRole("status").getByText("Test failed").waitFor();
+        const failure = plastic.getByText(plasticWorkerMessage);
+        await failure.waitFor();
+        assert.equal(
+          await testSavedPlastic.getAttribute("aria-describedby"),
+          await failure.getAttribute("id")
+        );
+        assert.equal(
+          (await testSavedPlastic.boundingBox()).width,
+          testBounds.width
+        );
+        assert.deepEqual(checks.at(-1), {
+          service: "scm",
+          server_id: "plastic-main",
+          source: "saved",
+        });
+        await plastic
+          .getByLabel("Personal access token")
+          .fill("fixture-plastic-pat");
+        assert.equal(await failure.count(), 0);
+        await plastic
+          .getByRole("button", { name: "Test connection" })
+          .press("Enter");
+        await plastic.getByRole("status").getByText("Verified").waitFor();
+        assert.deepEqual(checks.at(-1), {
+          service: "scm",
+          server_id: "plastic-main",
+          secret: "fixture-plastic-pat",
+          username: "",
+        });
+        assert.equal(scmWrites.length, 1);
+        await plastic.getByLabel("Personal access token").clear();
 
         assert.deepEqual(errors, []);
         if (process.env.TOKEN_MANAGEMENT_EVIDENCE_DIR) {
