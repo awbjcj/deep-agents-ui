@@ -4,7 +4,11 @@ import { useState } from "react";
 import { AlertCircle, CheckCircle2, CirclePause, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { shouldPoll, type AnalysisJobView } from "@/lib/code-analysis";
+import {
+  isFailedJobStatus,
+  shouldPoll,
+  type AnalysisJobView,
+} from "@/lib/code-analysis";
 import {
   analysisPercentage,
   analysisPhase,
@@ -25,7 +29,7 @@ export function WorkspaceStatus({
   const [cancelling, setCancelling] = useState(false);
   const [phase] = analysisPhase(job);
   const active = shouldPoll(job.status);
-  const failed = job.status === "failed" || job.status === "interrupted";
+  const failed = isFailedJobStatus(job.status);
   const Icon = active
     ? Loader2
     : failed

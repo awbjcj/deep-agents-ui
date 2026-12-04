@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Button } from "@/components/ui/button";
 import { shouldPoll, type AnalysisJobView } from "@/lib/code-analysis";
 import { CodeAnalysisJob } from "./CodeAnalysisJob";
@@ -8,13 +9,15 @@ import { CodeAnalysisJobDetails } from "./CodeAnalysisJobDetails";
 type CodeAnalysisJobsProps = {
   jobs: AnalysisJobView[];
   visibleJobs?: AnalysisJobView[];
+  existingFiles?: Readonly<Record<string, unknown>>;
   allowRelease?: boolean;
   onManageWorkspace?: () => void;
 };
 
-export function CodeAnalysisJobs({
+export const CodeAnalysisJobs = memo(function CodeAnalysisJobs({
   jobs,
   visibleJobs = jobs,
+  existingFiles,
   allowRelease = true,
   onManageWorkspace,
 }: CodeAnalysisJobsProps) {
@@ -40,6 +43,7 @@ export function CodeAnalysisJobs({
           <CodeAnalysisJob
             key={job.job_id}
             jobId={job.job_id}
+            existingFiles={existingFiles}
             allowRelease={canRelease && job === jobs[0]}
             workspaceAction={
               job === currentPreparation && onManageWorkspace ? (
@@ -71,7 +75,7 @@ export function CodeAnalysisJobs({
       )}
     </section>
   );
-}
+});
 
 const preparationOutcomes: Record<string, string> = {
   succeeded: "Preparation completed",
@@ -80,7 +84,11 @@ const preparationOutcomes: Record<string, string> = {
   interrupted: "Preparation interrupted",
 };
 
-function EarlierPreparation({ job }: { job: AnalysisJobView }) {
+const EarlierPreparation = memo(function EarlierPreparation({
+  job,
+}: {
+  job: AnalysisJobView;
+}) {
   const timestamp = job.finished_at ?? job.created_at;
   const date = timestamp ? new Date(timestamp) : null;
   return (
@@ -107,4 +115,4 @@ function EarlierPreparation({ job }: { job: AnalysisJobView }) {
       <CodeAnalysisJobDetails job={job} />
     </li>
   );
-}
+});

@@ -68,10 +68,12 @@ type SubmitReview = (
 /** Keep a batch's reviewed choices mounted while its request waits in the queue. */
 function QueuedReview({
   queued,
+  submitting,
   actions,
   children,
 }: {
   queued: boolean;
+  submitting: boolean;
   actions: ToolApprovalInterruptData["action_requests"];
   children: ReactNode;
 }) {
@@ -80,18 +82,18 @@ function QueuedReview({
   const restoreFocus = useRef(false);
   const wasQueued = useRef(queued);
   // Hiding the panel would drop keyboard focus to <body>; hand it to the
-  // queued status, and back to the panel if the queued decision is cancelled.
+  // queued status, and back to the panel once neither queued nor submitting.
   useLayoutEffect(() => {
-    if (wasQueued.current === queued) return;
-    wasQueued.current = queued;
     const active = document.activeElement;
     const lost = !active || active === document.body;
-    if (queued) {
-      if (lost || panelRef.current?.contains(active)) {
+    if (wasQueued.current !== queued) {
+      wasQueued.current = queued;
+      if (queued && (lost || panelRef.current?.contains(active))) {
         statusRef.current?.focus();
         restoreFocus.current = true;
       }
-    } else if (restoreFocus.current) {
+    }
+    if (!queued && !submitting && restoreFocus.current) {
       restoreFocus.current = false;
       if (lost) {
         panelRef.current
@@ -99,7 +101,7 @@ function QueuedReview({
           ?.focus();
       }
     }
-  }, [queued]);
+  }, [queued, submitting]);
   return (
     <>
       {queued && (
@@ -190,21 +192,28 @@ export function PendingToolApprovals({
   const canReviewTogether =
     groups.length > 1 &&
     new Set(groups.map((group) => group.id)).size === groups.length;
-  const separate = groups.map((group) => (
-    <QueuedReview
-      key={JSON.stringify([group.id, group.interrupt.value])}
-      actions={group.actions}
-      queued={queuedIds.includes(group.id)}
-    >
-      <ReviewPanel
-        group={group}
-        isLoading={submittingIds.includes(group.id)}
-        onSubmit={onSubmit}
-      />
-    </QueuedReview>
-  ));
+  const separate = groups.map((group) => {
+    const submitting = submittingIds.includes(group.id);
+    return (
+      <QueuedReview
+        key={JSON.stringify([group.id, group.interrupt.value])}
+        actions={group.actions}
+        queued={queuedIds.includes(group.id)}
+        submitting={submitting}
+      >
+        <ReviewPanel
+          group={group}
+          isLoading={submitting}
+          onSubmit={onSubmit}
+        />
+      </QueuedReview>
+    );
+  });
   if (!canReviewTogether) return separate;
   const actions = groups.flatMap((group) => group.actions);
+  const reviewTogetherSubmitting = groups.some((group) =>
+    submittingIds.includes(group.id)
+  );
   return (
     <>
       <div className="mt-4 flex justify-end">
@@ -219,6 +228,7 @@ export function PendingToolApprovals({
       {reviewTogether ? (
         <QueuedReview
           queued={groups.every((group) => queuedIds.includes(group.id))}
+          submitting={reviewTogetherSubmitting}
           actions={actions}
         >
           <BatchToolApprovalInterrupt
@@ -228,7 +238,7 @@ export function PendingToolApprovals({
             coveredReads={groups.flatMap((group) => group.coveredReads)}
             actionRequests={actions}
             reviewConfigs={groups.flatMap((group) => group.configs)}
-            isLoading={groups.some((group) => submittingIds.includes(group.id))}
+            isLoading={reviewTogetherSubmitting}
             onResume={({ decisions }) => {
               let offset = 0;
               const resume: ApprovalDecisions = {};

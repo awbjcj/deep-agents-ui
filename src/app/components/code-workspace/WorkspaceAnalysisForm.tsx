@@ -5,19 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  ANALYSIS_ENGINE_LABELS,
   analysisBlockerMessage,
-  type AnalysisEngine,
+  engineIdSchema,
   type EngineCatalog,
 } from "@/lib/code-analysis";
 import type { ResolvedTarget } from "@/lib/code-workspace";
 import { fieldClass, WorkspaceSelect } from "./WorkspaceFields";
 import { AnalysisOptions } from "./AnalysisOptions";
 import type { AnalysisDraft, AnalysisFormDraft, DraftSetter } from "./types";
-
-const engineLabels: Record<AnalysisEngine, string> = {
-  deep_agent: "Deep Agent",
-  copilot: "Copilot",
-};
 
 export function WorkspaceAnalysisForm({
   id,
@@ -153,23 +149,26 @@ export function WorkspaceAnalysisForm({
           id={`${id}-engine`}
           value={draft.engine}
           disabled={disabled || !catalog}
-          onChange={(event) =>
+          onChange={(event) => {
+            const parsed = engineIdSchema.safeParse(event.target.value);
             onDraftChange((previous) => ({
               ...previous,
-              engine: event.target.value as AnalysisEngine | "",
-            }))
-          }
+              engine: parsed.success ? parsed.data : "",
+            }));
+          }}
         >
           <option value="">
             Server default
-            {catalog ? ` · ${engineLabels[catalog.default_engine]}` : ""}
+            {catalog
+              ? ` · ${ANALYSIS_ENGINE_LABELS[catalog.default_engine]}`
+              : ""}
           </option>
           {catalog?.engines.map(({ id, ready }) => (
             <option
               key={id}
               value={id}
             >
-              {engineLabels[id]}
+              {ANALYSIS_ENGINE_LABELS[id]}
               {ready ? "" : " · unavailable"}
             </option>
           ))}

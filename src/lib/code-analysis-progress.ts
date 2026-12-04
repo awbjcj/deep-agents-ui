@@ -1,7 +1,12 @@
 import { z } from "zod";
-import { type AnalysisJobView, shouldPoll } from "./code-analysis";
+import {
+  isFailedJobStatus,
+  shouldPoll,
+  type AnalysisJobView,
+} from "./code-analysis";
 
 const count = z.number().int().nonnegative().max(1_000_000_000);
+
 const preparationSchema = z
   .object({
     completed_entries: count,
@@ -14,6 +19,8 @@ const preparationSchema = z
       value.completed_entries <= value.total_entries &&
       value.target_index <= value.target_count
   );
+export type PreparationProgress = z.infer<typeof preparationSchema>;
+
 const activitySchema = z.object({
   model_calls: count.optional(),
   tool_calls: count.optional(),
@@ -21,15 +28,62 @@ const activitySchema = z.object({
   searched_path_count: count.optional(),
   updated_at: z.string().datetime({ offset: true }).optional(),
 });
+export type AnalysisActivity = z.infer<typeof activitySchema>;
 
-export function preparationProgress(job: AnalysisJobView) {
+export const coverageSummarySchema = z
+  .object({
+    tool_calls: count.optional(),
+    read_range_count: count.optional(),
+    searched_path_count: count.optional(),
+  })
+  .refine(
+    (value) =>
+      value.tool_calls !== undefined ||
+      value.read_range_count !== undefined ||
+      value.searched_path_count !== undefined
+  );
+export type CoverageSummary = z.infer<typeof coverageSummarySchema>;
+
+const preparationCache = new WeakMap<
+  AnalysisJobView,
+  PreparationProgress | null
+>();
+const activityCache = new WeakMap<AnalysisJobView, AnalysisActivity | null>();
+const coverageCache = new WeakMap<AnalysisJobView, CoverageSummary | null>();
+const summaryCache = new WeakMap<AnalysisJobView, string>();
+
+export function preparationProgress(
+  job: AnalysisJobView
+): PreparationProgress | null {
+  if (preparationCache.has(job)) {
+    return preparationCache.get(job) ?? null;
+  }
   const parsed = preparationSchema.safeParse(job.result.preparation);
-  return parsed.success ? parsed.data : null;
+  const value = parsed.success ? parsed.data : null;
+  preparationCache.set(job, value);
+  return value;
 }
 
-export function analysisActivity(job: AnalysisJobView) {
+export function analysisActivity(
+  job: AnalysisJobView
+): AnalysisActivity | null {
+  if (activityCache.has(job)) {
+    return activityCache.get(job) ?? null;
+  }
   const parsed = activitySchema.safeParse(job.result.activity);
-  return parsed.success ? parsed.data : null;
+  const value = parsed.success ? parsed.data : null;
+  activityCache.set(job, value);
+  return value;
+}
+
+export function analysisCoverage(job: AnalysisJobView): CoverageSummary | null {
+  if (coverageCache.has(job)) {
+    return coverageCache.get(job) ?? null;
+  }
+  const parsed = coverageSummarySchema.safeParse(job.result.coverage);
+  const value = parsed.success ? parsed.data : null;
+  coverageCache.set(job, value);
+  return value;
 }
 
 const phases: Record<string, [string, string]> = {
@@ -135,7 +189,7 @@ export function analysisPhase(job: AnalysisJobView): [string, string] {
         : "Stopping analysis",
       "Cancellation was requested. Waiting for current work and cleanup to finish.",
     ];
-  if (job.status === "failed" || job.status === "interrupted")
+  if (isFailedJobStatus(job.status))
     return [
       job.operation === "prepare" ? "Preparation failed" : "Analysis stopped",
       job.operation === "prepare"
@@ -183,45 +237,59 @@ export function analysisPercentage(job: AnalysisJobView): number | null {
 
 /** A short measurement to accompany the current phase on compact surfaces. */
 export function analysisProgressSummary(job: AnalysisJobView): string {
-  if (job.status !== "running") return "";
-  if (job.operation === "prepare") {
-    const progress = preparationProgress(job);
-    if (
-      job.phase === "materializing_source" &&
-      progress &&
-      progress.target_index > 0
-    ) {
-      const { target_index, target_count, completed_entries, total_entries } =
-        progress;
-      return `Target ${target_index} of ${target_count} · ${completed_entries.toLocaleString("en-US")} of ${total_entries.toLocaleString("en-US")} entries`;
+  const cached = summaryCache.get(job);
+  if (cached !== undefined) return cached;
+  let summary = "";
+  if (job.status === "running") {
+    if (job.operation === "prepare") {
+      const progress = preparationProgress(job);
+      if (
+        job.phase === "materializing_source" &&
+        progress &&
+        progress.target_index > 0
+      ) {
+        const { target_index, target_count, completed_entries, total_entries } =
+          progress;
+        summary = `Target ${target_index} of ${target_count} · ${completed_entries.toLocaleString("en-US")} of ${total_entries.toLocaleString("en-US")} entries`;
+      } else {
+        const percentage = analysisPercentage(job);
+        summary =
+          percentage === null ? "" : `${percentage}% of preparation stages`;
+      }
+    } else {
+      const activity = analysisActivity(job);
+      if (activity) {
+        const counts: [number | undefined, string, string][] = [
+          [activity.model_calls, "model call", "model calls"],
+          [activity.tool_calls, "tool call", "tool calls"],
+        ];
+        if (job.phase === "reading_source")
+          counts.unshift([
+            activity.read_range_count,
+            "range read",
+            "ranges read",
+          ]);
+        if (job.phase === "searching_source")
+          counts.unshift([
+            activity.searched_path_count,
+            "path searched",
+            "paths searched",
+          ]);
+        summary = counts
+          .flatMap(([value, singular, plural]) =>
+            value === undefined
+              ? []
+              : [
+                  `${value.toLocaleString("en-US")} ${value === 1 ? singular : plural}`,
+                ]
+          )
+          .slice(0, 2)
+          .join(" · ");
+      }
     }
-    const percentage = analysisPercentage(job);
-    return percentage === null ? "" : `${percentage}% of preparation stages`;
   }
-  const activity = analysisActivity(job);
-  if (!activity) return "";
-  const counts: [number | undefined, string, string][] = [
-    [activity.model_calls, "model call", "model calls"],
-    [activity.tool_calls, "tool call", "tool calls"],
-  ];
-  if (job.phase === "reading_source")
-    counts.unshift([activity.read_range_count, "range read", "ranges read"]);
-  if (job.phase === "searching_source")
-    counts.unshift([
-      activity.searched_path_count,
-      "path searched",
-      "paths searched",
-    ]);
-  return counts
-    .flatMap(([value, singular, plural]) =>
-      value === undefined
-        ? []
-        : [
-            `${value.toLocaleString("en-US")} ${value === 1 ? singular : plural}`,
-          ]
-    )
-    .slice(0, 2)
-    .join(" · ");
+  summaryCache.set(job, summary);
+  return summary;
 }
 
 export function analysisElapsed(

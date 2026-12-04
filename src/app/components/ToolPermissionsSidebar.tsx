@@ -179,6 +179,7 @@ export function ToolPermissionsSidebar() {
       if (draftGeneration.current === submittedGeneration) {
         applyDraft(response.selected_tool_ids);
       }
+      setError(null);
       setPolicyResolved(true);
       setPolicyReviewRequired(false);
       setSavedNotice("Tool choices saved.");

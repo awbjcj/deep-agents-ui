@@ -31,7 +31,10 @@ import { WelcomeState } from "./WelcomeState";
 import { TaskOutcomeStatus } from "./TaskOutcomeStatus";
 import { CodeAnalysisJobs } from "./CodeAnalysisJobs";
 import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
-import { groupAnalysisJobs } from "@/lib/code-analysis-timeline";
+import {
+  EMPTY_JOB_GROUPS,
+  groupAnalysisJobs,
+} from "@/lib/code-analysis-timeline";
 import { RepositoryWorkspace } from "./RepositoryWorkspace";
 import {
   isLatestTaskOutcome,
@@ -154,6 +157,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       canUseCodeAnalyzer(user) &&
       assistant?.graph_id === CODE_ANALYZER_AGENT_ID;
     const [workspaceOpen, setWorkspaceOpen] = useState(false);
+    const openWorkspace = useCallback(() => setWorkspaceOpen(true), []);
     const [workspaceRelease, setWorkspaceRelease] = useState<{
       threadId: string;
       available: boolean;
@@ -312,24 +316,50 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       analysisRefresh,
       processedMessages.at(-1)?.stableKey
     );
-    const jobsByRow = useMemo(
-      () => groupAnalysisJobs(processedMessages, jobs, anchors),
-      [processedMessages, jobs, anchors]
-    );
+    const jobsByRowRef =
+      useRef<ReadonlyMap<string, typeof jobs>>(EMPTY_JOB_GROUPS);
+    const jobsByRow = useMemo(() => {
+      const next = groupAnalysisJobs(processedMessages, jobs, anchors);
+      if (next.size === 0) {
+        jobsByRowRef.current = EMPTY_JOB_GROUPS;
+        return EMPTY_JOB_GROUPS;
+      }
+      const prev = jobsByRowRef.current;
+      const stabilized = new Map<string, typeof jobs>();
+      let allSame = next.size === prev.size;
+      for (const [rowKey, group] of next) {
+        const prevGroup = prev.get(rowKey);
+        if (
+          prevGroup &&
+          prevGroup.length === group.length &&
+          prevGroup.every((job, index) => job === group[index])
+        ) {
+          stabilized.set(rowKey, prevGroup);
+        } else {
+          stabilized.set(rowKey, group);
+          allSame = false;
+        }
+      }
+      if (allSame) return prev;
+      jobsByRowRef.current = stabilized;
+      return stabilized;
+    }, [processedMessages, jobs, anchors]);
     function renderJobs(key: string) {
       const group = jobsByRow.get(key);
       if (!group) return null;
       return (
         <CodeAnalysisJobs
+          key={`jobs:${key}`}
           jobs={jobs}
           visibleJobs={group}
+          existingFiles={files}
           allowRelease={
             !showRepositoryWorkspace ||
             workspaceRelease?.threadId !== threadId ||
             !workspaceRelease?.available
           }
           onManageWorkspace={
-            showRepositoryWorkspace ? () => setWorkspaceOpen(true) : undefined
+            showRepositoryWorkspace ? openWorkspace : undefined
           }
         />
       );
@@ -457,51 +487,52 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                     stopFollowing={stopScroll}
                     renderRows={(start) =>
                       processedMessages.map((data, index) => {
-                        if (
+                        const hidden =
                           index < start ||
-                          isTaskOutcomeNotice(data.message, taskVerification)
-                        ) {
-                          return jobsByRow.has(data.stableKey) ? (
-                            <Fragment key={data.stableKey}>
-                              {renderJobs(data.stableKey)}
-                            </Fragment>
-                          ) : null;
+                          isTaskOutcomeNotice(data.message, taskVerification);
+                        if (hidden && !jobsByRow.has(data.stableKey)) {
+                          return null;
                         }
-                        const messageUi = data.message.id
-                          ? uiByMessageId.get(data.message.id)
-                          : undefined;
+                        const messageUi =
+                          !hidden && data.message.id
+                            ? uiByMessageId.get(data.message.id)
+                            : undefined;
                         return (
                           <Fragment key={data.stableKey}>
-                            <ChatMessage
-                              onUseEvidence={addEvidence}
-                              message={data.message}
-                              toolCalls={data.toolCalls}
-                              subagentStreams={
-                                data.toolCalls.some(
-                                  (call) => call.name === "task"
-                                )
-                                  ? subagents
-                                  : undefined
-                              }
-                              isLoading={isLoading}
-                              isStreaming={
-                                isLoading &&
-                                index === processedMessages.length - 1
-                              }
-                              ui={messageUi}
-                              stream={messageUi?.length ? stream : undefined}
-                              graphId={assistant?.graph_id}
-                              threadRatings={threadRatings}
-                              ratingToolContext={ratingToolsByMessage.get(
-                                data.stableKey
-                              )}
-                              files={files}
-                              sourceImageAttachments={sourceImageAttachments}
-                              rubricCheckNumber={checkNumbers.get(
-                                data.stableKey
-                              )}
-                            />
-                            {index === candidateIndex && outcomeStatus}
+                            {!hidden && (
+                              <ChatMessage
+                                onUseEvidence={addEvidence}
+                                message={data.message}
+                                toolCalls={data.toolCalls}
+                                subagentStreams={
+                                  data.toolCalls.some(
+                                    (call) => call.name === "task"
+                                  )
+                                    ? subagents
+                                    : undefined
+                                }
+                                isLoading={isLoading}
+                                isStreaming={
+                                  isLoading &&
+                                  index === processedMessages.length - 1
+                                }
+                                ui={messageUi}
+                                stream={messageUi?.length ? stream : undefined}
+                                graphId={assistant?.graph_id}
+                                threadRatings={threadRatings}
+                                ratingToolContext={ratingToolsByMessage.get(
+                                  data.stableKey
+                                )}
+                                files={files}
+                                sourceImageAttachments={sourceImageAttachments}
+                                rubricCheckNumber={checkNumbers.get(
+                                  data.stableKey
+                                )}
+                              />
+                            )}
+                            {!hidden &&
+                              index === candidateIndex &&
+                              outcomeStatus}
                             {renderJobs(data.stableKey)}
                           </Fragment>
                         );

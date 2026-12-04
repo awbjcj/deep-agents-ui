@@ -12,9 +12,11 @@ import { SavedSetting } from "@/app/components/settings/SavedSetting";
 
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { GitBranch, Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+
+import { isAbortError } from "@/lib/code-analysis";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,25 +50,51 @@ export function ScmCredentials() {
       Object.values(values).some((value) => !!value.token || !!value.username)
   );
 
-  const load = useCallback(async (signal?: AbortSignal) => {
+  const mountedRef = useRef(true);
+  const loadAbortRef = useRef<AbortController | null>(null);
+  const loadRequestIdRef = useRef(0);
+
+  const load = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const requestId = ++loadRequestIdRef.current;
+
     setLoading(true);
     setLoadError(false);
     try {
-      const next = await listScmServers(signal);
-      if (!signal?.aborted) setServers(next);
+      const next = await listScmServers(controller.signal);
+      if (
+        controller.signal.aborted ||
+        requestId !== loadRequestIdRef.current ||
+        !mountedRef.current
+      ) {
+        return;
+      }
+      setServers(next);
     } catch (error) {
-      if ((error as DOMException | undefined)?.name !== "AbortError") {
-        if (!signal?.aborted) setLoadError(true);
+      if (
+        !isAbortError(error) &&
+        !controller.signal.aborted &&
+        requestId === loadRequestIdRef.current &&
+        mountedRef.current
+      ) {
+        setLoadError(true);
       }
     } finally {
-      if (!signal?.aborted) setLoading(false);
+      if (requestId === loadRequestIdRef.current && mountedRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
+    mountedRef.current = true;
+    void load();
+    return () => {
+      mountedRef.current = false;
+      loadAbortRef.current?.abort();
+    };
   }, [load]);
 
   const setValue = (
@@ -87,6 +115,7 @@ export function ScmCredentials() {
     try {
       setPending({ serverId, action: "save" });
       const saved = await saveScmCredential(serverId, value, server.provider);
+      if (!mountedRef.current) return;
       // Clear the submitted fields and preserve drafts for other servers.
       setValues((current) => ({
         ...current,
@@ -126,11 +155,15 @@ export function ScmCredentials() {
       );
       toast.success("SCM credential saved");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to save SCM credential"
-      );
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to save SCM credential"
+        );
+      }
     } finally {
-      setPending(null);
+      if (mountedRef.current) setPending(null);
     }
   };
 
@@ -138,6 +171,7 @@ export function ScmCredentials() {
     setPending({ serverId, action: "remove" });
     try {
       await deleteScmCredential(serverId);
+      if (!mountedRef.current) return;
       connection.record(`scm:${serverId}`, null);
       setValues((current) => ({
         ...current,
@@ -159,13 +193,15 @@ export function ScmCredentials() {
       );
       toast.success("SCM credential removed");
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to remove SCM credential"
-      );
+      if (mountedRef.current) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Failed to remove SCM credential"
+        );
+      }
     } finally {
-      setPending(null);
+      if (mountedRef.current) setPending(null);
     }
   };
 
