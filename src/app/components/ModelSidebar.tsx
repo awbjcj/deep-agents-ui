@@ -1,6 +1,7 @@
 "use client";
 
 import { SettingsContent, SettingsFooter } from "./settings/SettingsLayout";
+import { ModelPresetDialog } from "./ModelPresetDialog";
 
 import {
   SettingsLoading,
@@ -11,14 +12,7 @@ import { navigateRadioGroup } from "@/lib/radio-navigation";
 
 import { useSettingsDraft } from "@/app/components/settings/useSettingsDrafts";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Brain,
   CheckCircle,
@@ -67,59 +61,28 @@ import {
   type UserModelSelection,
 } from "@/lib/auth";
 
-type PresetOption =
-  | {
-      kind: "preset";
-      value: ModelPreset;
-      label: string;
-      icon: ComponentType<{ className?: string }>;
-    }
-  | {
-      kind: "custom";
-      label: string;
-      icon: ComponentType<{ className?: string }>;
-    };
-
-const PRESET_OPTIONS: PresetOption[] = [
-  {
-    kind: "preset",
-    value: "economy",
-    label: "Economy",
-    icon: Leaf,
-  },
-  {
-    kind: "preset",
-    value: "balanced",
-    label: "Balanced",
-    icon: Scale,
-  },
-  {
-    kind: "preset",
-    value: "deep_work",
-    label: "Deep Work",
-    icon: Brain,
-  },
-  {
-    kind: "custom",
-    label: "Custom",
-    icon: SlidersHorizontal,
-  },
-];
-
-const PRESET_LABELS: Record<ModelPreset, string> = {
-  economy: "Economy",
-  balanced: "Balanced",
-  deep_work: "Deep Work",
+const NAMED_PRESETS = {
+  economy: { label: "Economy", icon: Leaf },
+  balanced: { label: "Balanced", icon: Scale },
+  deep_work: { label: "Deep Work", icon: Brain },
 };
 
-const PRESET_VALUES: ModelPreset[] = ["economy", "balanced", "deep_work"];
+const PRESET_VALUES = Object.keys(NAMED_PRESETS) as ModelPreset[];
+const NAMED_PRESET_OPTIONS = PRESET_VALUES.map((value) => ({
+  value,
+  ...NAMED_PRESETS[value],
+}));
+const PRESET_OPTIONS = [
+  ...NAMED_PRESET_OPTIONS,
+  { value: "custom" as const, label: "Custom", icon: SlidersHorizontal },
+];
 
 type DraftState = ModelDraft;
 
-function isPreset(v: string | null | undefined): v is ModelPreset {
-  return (
-    v !== null && v !== undefined && PRESET_VALUES.includes(v as ModelPreset)
-  );
+function activePresetFrom(selection: UserModelSelection): ModelPreset | null {
+  if (selection.active_preset !== undefined) return selection.active_preset;
+  // Older servers label raw updates with the last built-in preset.
+  return PRESET_VALUES.includes(selection.preset) ? selection.preset : null;
 }
 
 function modelKey(provider: string, model: string): string {
@@ -153,16 +116,16 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   const [allowed, setAllowed] = useState<ModelEntry[]>([]);
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [activePreset, setActivePreset] = useState<ModelPreset | null>(null);
-  const [serverCustom, setServerCustom] = useState(false);
   const [customManuallySelected, setCustomManuallySelected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingPreset, setPendingPreset] = useState<ModelPreset | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [managePresetsOpen, setManagePresetsOpen] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const autosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failedDraftRef = useRef<DraftState | null>(null);
   const externalChangeSeqRef = useRef(0);
 
@@ -180,13 +143,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         if (externalChangeSeq !== externalChangeSeqRef.current) return;
         setSelection(current);
         setDraft(draftFromEffective(current.effective));
-        if (isPreset(current.preset)) {
-          setActivePreset(current.preset);
-          setServerCustom(false);
-        } else {
-          setActivePreset(null);
-          setServerCustom(true);
-        }
+        setActivePreset(activePresetFrom(current));
       })
       .catch(() => {
         if (mounted) setLoadFailed(true);
@@ -216,7 +173,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
 
   const dirty =
     draft !== null && baseline !== null && !draftsEqual(draft, baseline);
-  const isCustom = serverCustom || dirty || customManuallySelected;
+  const isCustom = activePreset === null || dirty || customManuallySelected;
   useSettingsDraft(dirty || isSaving || pendingPreset !== null);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -230,13 +187,8 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
       externalChangeSeqRef.current += 1;
       setSelection(next);
       setDraft(draftFromEffective(next.effective));
-      if (isPreset(next.preset)) {
-        setActivePreset(next.preset);
-        setServerCustom(false);
-      } else {
-        setActivePreset(null);
-        setServerCustom(true);
-      }
+      setActivePreset(activePresetFrom(next));
+      setSaveMessage(null);
     }
     window.addEventListener(MODEL_SELECTION_CHANGED_EVENT, onExternalChange);
     return () =>
@@ -246,51 +198,60 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
       );
   }, []);
 
-  const handleSave = useCallback(
-    (silent = false) => {
-      if (!draft || !dirty || !draft.provider || !draft.model) return;
-      if (autosaveTimerRef.current) {
-        clearTimeout(autosaveTimerRef.current);
-        autosaveTimerRef.current = null;
-      }
-      failedDraftRef.current = null;
-      setIsSaving(true);
-      apiSetUserModel({
-        provider: draft.provider,
-        model: draft.model,
-        effort: draft.effort,
-        thinking: draft.thinking,
-        max_tokens: draft.max_tokens,
-        task_budget: draft.task_budget ?? null,
+  const beginSave = useCallback(() => {
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    if (autosaveTimerRef.current) {
+      clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = null;
+    }
+    setIsSaving(true);
+    return true;
+  }, []);
+
+  const endSave = useCallback(() => {
+    savingRef.current = false;
+    setIsSaving(false);
+  }, []);
+
+  const handleSave = useCallback(() => {
+    if (!draft || !dirty || !draft.provider || !draft.model || !beginSave())
+      return;
+    failedDraftRef.current = null;
+    apiSetUserModel({
+      provider: draft.provider,
+      model: draft.model,
+      effort: draft.effort,
+      thinking: draft.thinking,
+      max_tokens: draft.max_tokens,
+      task_budget: draft.task_budget ?? null,
+    })
+      .then((result) => {
+        setSelection(result);
+        setDraft(draftFromEffective(result.effective));
+        setActivePreset(null);
+        setCustomManuallySelected(false);
+        setSaveMessage("Model settings saved.");
       })
-        .then((result) => {
-          setSelection(result);
-          setDraft(draftFromEffective(result.effective));
-          setActivePreset(null);
-          setServerCustom(true);
-          setCustomManuallySelected(false);
-          setSaved(true);
-          if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-          savedTimerRef.current = setTimeout(() => {
-            setSaved(false);
-            savedTimerRef.current = null;
-          }, 2000);
-          if (!silent) toast.success("Custom model settings saved");
-        })
-        .catch((err) => {
-          failedDraftRef.current = draft;
-          toast.error(err instanceof Error ? err.message : "Failed to save");
-        })
-        .finally(() => setIsSaving(false));
-    },
-    [draft, dirty]
-  );
+      .catch((err) => {
+        failedDraftRef.current = draft;
+        toast.error(err instanceof Error ? err.message : "Failed to save");
+      })
+      .finally(endSave);
+  }, [draft, dirty, beginSave, endSave]);
 
   // Auto-save the custom configuration a beat after the user stops tweaking
   // controls, mirroring the connectivity panel's debounced autosave. The
   // manual Save button (frozen at the bottom) still commits immediately.
   useEffect(() => {
-    if (isLoading || isSaving || !dirty || !draft?.provider || !draft?.model) {
+    if (
+      isLoading ||
+      isSaving ||
+      managePresetsOpen ||
+      !dirty ||
+      !draft?.provider ||
+      !draft?.model
+    ) {
       return;
     }
     // Retry a failed draft only after another edit or an explicit Save.
@@ -299,7 +260,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     autosaveTimerRef.current = setTimeout(() => {
       autosaveTimerRef.current = null;
-      handleSave(true);
+      handleSave();
     }, 800);
     return () => {
       if (autosaveTimerRef.current) {
@@ -307,7 +268,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         autosaveTimerRef.current = null;
       }
     };
-  }, [draft, dirty, isLoading, isSaving, handleSave]);
+  }, [draft, dirty, isLoading, isSaving, managePresetsOpen, handleSave]);
 
   useEffect(() => {
     return () => {
@@ -315,25 +276,19 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         clearTimeout(autosaveTimerRef.current);
         autosaveTimerRef.current = null;
       }
-      if (savedTimerRef.current) {
-        clearTimeout(savedTimerRef.current);
-        savedTimerRef.current = null;
-      }
     };
   }, []);
 
   function applyPreset(preset: ModelPreset) {
-    if (isSaving) return;
-    setIsSaving(true);
+    if (!beginSave()) return;
     setPendingPreset(preset);
     apiSetUserModel({ preset })
       .then((result) => {
         setSelection(result);
         setDraft(draftFromEffective(result.effective));
-        setActivePreset(isPreset(result.preset) ? result.preset : preset);
-        setServerCustom(false);
+        setActivePreset(activePresetFrom(result));
         setCustomManuallySelected(false);
-        toast.success(`Preset set to ${PRESET_LABELS[preset]}`);
+        setSaveMessage(`${NAMED_PRESETS[preset].label} applied.`);
       })
       .catch((err) =>
         toast.error(
@@ -341,14 +296,41 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         )
       )
       .finally(() => {
-        setIsSaving(false);
+        endSave();
         setPendingPreset(null);
       });
   }
 
+  async function updatePreset(preset: ModelPreset, action: "save" | "reset") {
+    if (!draft || (action === "save" && !currentModelEntry) || !beginSave())
+      return;
+    try {
+      const result = await apiSetUserModel(
+        action === "save"
+          ? { ...draft, preset, preset_action: "save" }
+          : { preset, preset_action: "reset" }
+      );
+      setSelection(result);
+      setActivePreset(activePresetFrom(result));
+      if (action === "save" || preset === activePreset) {
+        failedDraftRef.current = null;
+        setDraft(draftFromEffective(result.effective));
+        setCustomManuallySelected(false);
+      }
+      setManagePresetsOpen(false);
+      setSaveMessage(
+        action === "save"
+          ? `${NAMED_PRESETS[preset].label} saved and applied.`
+          : `${NAMED_PRESETS[preset].label} restored to default.`
+      );
+    } finally {
+      endSave();
+    }
+  }
+
   function updateDraft(patch: Partial<DraftState>) {
     failedDraftRef.current = null;
-    setSaved(false);
+    setSaveMessage(null);
     setDraft((d) => (d ? nextModelDraft(allowed, d, patch) : d));
   }
 
@@ -360,7 +342,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
     );
     if (!entry) return;
     failedDraftRef.current = null;
-    setSaved(false);
+    setSaveMessage(null);
     setDraft((d) => (d ? switchModelDraft(allowed, d, entry) : d));
   }
 
@@ -393,47 +375,58 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
             </>
           ) : (
             <>
-              <section className="space-y-3">
-                <h3
-                  id="model-preset-heading"
-                  className="text-sm font-semibold"
-                >
-                  Model preset
-                </h3>
+              <section className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <h3
+                    id="model-preset-heading"
+                    className="text-sm font-semibold"
+                  >
+                    Model preset
+                  </h3>
+                  {selection?.custom_presets && (
+                    <ModelPresetDialog
+                      presets={NAMED_PRESET_OPTIONS}
+                      customized={selection.custom_presets}
+                      activePreset={activePreset}
+                      draft={draft}
+                      canSave={!!currentModelEntry}
+                      open={managePresetsOpen}
+                      busy={isSaving}
+                      onOpenChange={setManagePresetsOpen}
+                      onUpdate={updatePreset}
+                    />
+                  )}
+                </div>
                 <div
                   role="radiogroup"
                   onKeyDown={navigateRadioGroup}
                   aria-labelledby="model-preset-heading"
-                  className="grid grid-cols-2 gap-2"
+                  className="grid grid-cols-2 gap-2 @3xl/panel:grid-cols-4"
                 >
-                  {PRESET_OPTIONS.map((option) => {
+                  {PRESET_OPTIONS.map(({ value, label, icon: Icon }) => {
                     const active =
-                      option.kind === "custom"
+                      value === "custom"
                         ? isCustom
-                        : !isCustom && activePreset === option.value;
-                    const loading =
-                      option.kind === "preset" &&
-                      pendingPreset === option.value;
-                    const handleClick =
-                      option.kind === "custom"
-                        ? () => setCustomManuallySelected(true)
-                        : () => applyPreset(option.value);
-                    const Icon = option.icon;
-                    const key =
-                      option.kind === "custom" ? "custom" : option.value;
+                        : !isCustom && activePreset === value;
+                    const loading = pendingPreset === value;
                     return (
                       <button
-                        key={key}
+                        key={value}
                         type="button"
                         role="radio"
                         aria-checked={active}
+                        aria-disabled={isSaving}
                         tabIndex={active ? 0 : -1}
-                        onClick={handleClick}
-                        disabled={isSaving}
+                        onClick={() => {
+                          if (isSaving) return;
+                          if (value === "custom")
+                            setCustomManuallySelected(true);
+                          else applyPreset(value);
+                        }}
                         className={[
-                          "group min-h-touch relative flex items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-left text-sm transition-colors duration-150",
+                          "min-h-touch pointer-press:scale-[0.97] flex items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none",
                           "focus-visible:ring-primary/40 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-offset-transparent focus-visible:outline-none",
-                          "disabled:cursor-not-allowed disabled:opacity-50",
+                          "aria-disabled:cursor-wait aria-disabled:opacity-50",
                           active
                             ? "bg-primary/10 text-primary"
                             : "bg-muted/40 hover:bg-muted/70",
@@ -441,39 +434,35 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                       >
                         <span
                           className={[
-                            "inline-flex h-4 w-4 items-center justify-center transition-colors",
-                            active
-                              ? "text-primary"
-                              : "text-(--color-text-tertiary) group-hover:text-(--color-primary)",
+                            "inline-flex size-4 shrink-0 items-center justify-center",
+                            active ? "text-primary" : "text-muted-foreground",
                           ].join(" ")}
                         >
                           {loading ? (
                             <Loader2
-                              className="h-3.5 w-3.5 animate-spin"
+                              className="size-3.5 animate-spin motion-reduce:animate-none"
                               aria-hidden="true"
                             />
                           ) : (
-                            <Icon className="h-3.5 w-3.5" />
+                            <Icon
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
                           )}
                         </span>
                         <span className="text-foreground min-w-0 flex-1 text-sm leading-tight font-medium wrap-break-word">
-                          {option.label}
+                          {label}
                         </span>
-                        {active && (
-                          <CheckCircle
-                            className="text-primary size-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
+                        <CheckCircle
+                          className={`text-primary size-4 shrink-0 ${active ? "" : "invisible"}`}
+                          aria-hidden="true"
+                        />
                       </button>
                     );
                   })}
                 </div>
               </section>
 
-              <div className="border-border border-t pt-4">
-                <RunLimitSettings />
-              </div>
               <section className="space-y-2">
                 <Label htmlFor="model-select">Model</Label>
                 <Select
@@ -563,6 +552,9 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                     </button>
                   </div>
                 )}
+              <div className="border-border border-t pt-4">
+                <RunLimitSettings />
+              </div>
             </>
           )}
           <RequestActions
@@ -573,40 +565,35 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
       </ScrollArea>
       {!isLoading && draft && allowed.length > 0 && (
         <SettingsFooter>
-          <p
-            role="status"
-            className="text-muted-foreground m-0 text-xs @max-[18rem]/panel:sr-only"
-          >
-            {isSaving
-              ? "Saving model preferences…"
-              : dirty
-                ? "Changes pending. Save to retry now."
-                : saved
-                  ? "Model preferences saved."
-                  : "Model preferences save automatically. Save step limits separately."}
-          </p>
-          <Button
-            onClick={() => handleSave()}
-            disabled={isSaving || !dirty || !draft.provider || !draft.model}
-            className="min-h-touch h-auto w-full whitespace-normal"
-          >
-            {isSaving ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : saved ? (
-              <>
-                <CheckCircle className="mr-2 h-4 w-4" />
-                Saved
-              </>
-            ) : (
-              <>
-                <Save className="mr-2 h-4 w-4" />
-                Save custom settings
-              </>
-            )}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p
+              role="status"
+              className="text-muted-foreground m-0 min-w-0 flex-1 text-xs leading-snug"
+            >
+              {isSaving
+                ? "Saving model settings…"
+                : dirty
+                  ? "Changes pending."
+                  : (saveMessage ?? "Model settings save automatically.")}
+            </p>
+            <Button
+              onClick={handleSave}
+              disabled={isSaving || !dirty || !draft.provider || !draft.model}
+              variant={dirty ? "default" : "outline"}
+              size="sm"
+              className="min-h-touch h-auto max-w-full whitespace-normal"
+            >
+              {isSaving ? (
+                <Loader2
+                  className="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Save aria-hidden="true" />
+              )}
+              Save custom settings
+            </Button>
+          </div>
         </SettingsFooter>
       )}
     </div>

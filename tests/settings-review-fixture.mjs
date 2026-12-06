@@ -23,7 +23,14 @@ export function settingsReviewFixture({
     supports_thinking: false,
     thinking_required: false,
   }));
-  let model = { ...selected, preset: "balanced", effective: selected };
+  const savedPresets = {};
+  let model = {
+    ...selected,
+    preset: "balanced",
+    active_preset: "balanced",
+    custom_presets: [],
+    effective: selected,
+  };
   let connection = {
     run_mode: "gateway",
     run_mode_source: "admin",
@@ -154,12 +161,27 @@ export function settingsReviewFixture({
             { detail: "Model settings are temporarily unavailable." },
             503
           );
-        if (payload)
+        if (payload) {
+          const { preset, preset_action, ...controls } = payload;
+          const existing = model.effective;
+          if (preset_action === "save") savedPresets[preset] = controls;
+          if (preset_action === "reset") delete savedPresets[preset];
+          const active =
+            preset_action === "reset" ? model.active_preset : (preset ?? null);
+          const effective =
+            preset_action === "reset" && preset !== active
+              ? existing
+              : preset
+                ? (savedPresets[preset] ?? selected)
+                : { ...selected, ...controls };
           model = {
-            ...model,
-            ...payload,
-            effective: { ...selected, ...payload },
+            ...effective,
+            preset: active ?? model.preset,
+            active_preset: active,
+            custom_presets: Object.keys(savedPresets),
+            effective,
           };
+        }
         return json(model);
       }
       if (path === "/api/user/token-usage") return json(usage);
