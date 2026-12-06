@@ -783,8 +783,28 @@ export interface EffectiveModelSelection {
 
 export interface UserModelSelection extends EffectiveModelSelection {
   preset: ModelPreset;
+  active_preset?: ModelPreset | null;
+  custom_presets?: ModelPreset[];
   effective: EffectiveModelSelection;
 }
+
+type RawModelSelectionRequest = {
+  provider: string;
+  model: string;
+  effort?: string | null;
+  thinking?: boolean | null;
+  max_tokens?: number | null;
+  task_budget?: number | null;
+};
+
+type UserModelSelectionRequest =
+  | { preset: ModelPreset; preset_action?: "reset" }
+  | RawModelSelectionRequest
+  | (RawModelSelectionRequest & {
+      preset: ModelPreset;
+      preset_action: "save";
+      max_tokens: number;
+    });
 
 /**
  * Fired with the saved `UserModelSelection` as `detail` after any successful
@@ -800,35 +820,15 @@ export async function apiGetUserModel(): Promise<UserModelSelection> {
   return res.json();
 }
 
-export async function apiSetUserModel(payload: {
-  preset: ModelPreset;
-}): Promise<UserModelSelection>;
-export async function apiSetUserModel(payload: {
-  provider: string;
-  model: string;
-  effort?: string | null;
-  thinking?: boolean | null;
-  max_tokens?: number | null;
-  task_budget?: number | null;
-}): Promise<UserModelSelection>;
+export async function apiSetUserModel(
+  payload: UserModelSelectionRequest
+): Promise<UserModelSelection>;
 export async function apiSetUserModel(
   provider: string,
   model: string
 ): Promise<UserModelSelection>;
 export async function apiSetUserModel(
-  payloadOrProvider:
-    | string
-    | {
-        preset: ModelPreset;
-      }
-    | {
-        provider: string;
-        model: string;
-        effort?: string | null;
-        thinking?: boolean | null;
-        max_tokens?: number | null;
-        task_budget?: number | null;
-      },
+  payloadOrProvider: string | UserModelSelectionRequest,
   model?: string
 ): Promise<UserModelSelection> {
   const payload =
@@ -847,7 +847,7 @@ export async function apiSetUserModel(
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(
-      (data as { detail?: string }).detail || "Failed to set user model"
+      extractErrorMessage(data.detail, "Failed to set user model")
     );
   }
   const selection: UserModelSelection = await res.json();

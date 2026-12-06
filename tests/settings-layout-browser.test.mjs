@@ -548,6 +548,139 @@ test(
     );
 
     await t.test(
+      "model presets save the current draft and support keyboard restore",
+      async () => {
+        const { page, context, pageErrors } = await authenticatedPage(
+          browser,
+          server,
+          settingsReviewFixture({ modelCount: 2 }),
+          "admin"
+        );
+        try {
+          await page.setViewportSize({ width: 375, height: 720 });
+          const workspace = page.locator("#right-panel");
+          async function openModels() {
+            await page
+              .getByRole("button", { name: "Workspace", exact: true })
+              .click();
+            await workspace
+              .getByRole("tab", { name: "Models", exact: true })
+              .click();
+          }
+          await openModels();
+          const model = workspace.getByRole("combobox", { name: "Model" });
+          await model.click();
+          await page.getByRole("option", { name: /Review Model 2/ }).click();
+          const effort = workspace.getByRole("slider", {
+            name: "Reasoning effort",
+          });
+          await effort.press("End");
+          const cap = workspace.getByRole("slider", { name: "Output cap" });
+          await cap.press("ArrowRight");
+          const manage = workspace.getByRole("button", {
+            name: "Manage presets",
+          });
+          const dialog = page.getByRole("dialog", {
+            name: "Manage model presets",
+          });
+          await manage.press("Enter");
+          const current = dialog.getByRole("group", {
+            name: "Current settings",
+          });
+          await current.getByText("Review Model 2", { exact: true }).waitFor();
+          await current.getByText(/High effort.*8,192 output tokens/).waitFor();
+          const bounds = await dialog.boundingBox();
+          assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 375);
+          await dialog
+            .getByRole("button", { name: "Save current as Economy" })
+            .click();
+          await dialog.waitFor({ state: "hidden" });
+          const economy = workspace.getByRole("radio", {
+            name: "Economy",
+            exact: true,
+          });
+          await economy
+            .and(workspace.locator('[aria-checked="true"]'))
+            .waitFor();
+
+          await page.reload();
+          await openModels();
+          await economy
+            .and(workspace.locator('[aria-checked="true"]'))
+            .waitFor();
+          await model.getByText("Review Model 2").waitFor();
+          assert.equal(await effort.getAttribute("aria-valuetext"), "High");
+          assert.equal(
+            await cap.getAttribute("aria-valuetext"),
+            "8,192 tokens"
+          );
+
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          await manage.press("Enter");
+          const restore = dialog.getByRole("button", {
+            name: "Reset Economy to default",
+          });
+          const save = dialog.getByRole("button", {
+            name: "Save current as Economy",
+          });
+          const [restoreBox, saveBox] = await Promise.all([
+            restore.boundingBox(),
+            save.boundingBox(),
+          ]);
+          assert.ok(
+            restoreBox && saveBox && Math.abs(restoreBox.y - saveBox.y) < 1
+          );
+          await restore.press("Enter");
+          const cancel = dialog.getByRole("button", {
+            name: "Cancel",
+            exact: true,
+          });
+          await cancel.and(dialog.locator(":focus")).waitFor();
+          await page.keyboard.press("Enter");
+          await restore.and(dialog.locator(":focus")).waitFor();
+          await page.keyboard.press("Enter");
+          await page.keyboard.press("Tab");
+          assert.equal(
+            await dialog
+              .getByRole("button", { name: "Restore default", exact: true })
+              .evaluate((button) => button === document.activeElement),
+            true
+          );
+          await page.keyboard.press("Enter");
+          await dialog.waitFor({ state: "hidden" });
+          await manage.and(workspace.locator(":focus")).waitFor();
+          await model.getByText("GPT-5").waitFor();
+          await page.setViewportSize({ width: 720, height: 375 });
+          await page.evaluate(() => {
+            localStorage.setItem("vsda_theme", "dark");
+          });
+          await page.reload();
+          await openModels();
+          await manage.press("Enter");
+          await dialog.waitFor();
+          assert.equal(
+            await page
+              .locator("html")
+              .evaluate((html) => html.classList.contains("dark")),
+            true
+          );
+          const landscape = await dialog.boundingBox();
+          assert.ok(
+            landscape &&
+              landscape.y >= 0 &&
+              landscape.y + landscape.height <= 375
+          );
+          assert.equal(await restore.count(), 0);
+          await page.keyboard.press("Escape");
+          await manage.and(workspace.locator(":focus")).waitFor();
+          assert.deepEqual(pageErrors, []);
+        } finally {
+          await context.close();
+        }
+      }
+    );
+
+    await t.test(
       "failed settings reads offer recovery and never appear as empty configuration",
       async () => {
         const policy = settingsReviewFixture();
