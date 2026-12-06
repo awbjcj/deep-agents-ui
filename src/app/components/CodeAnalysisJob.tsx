@@ -97,13 +97,17 @@ function AnalysisJobSession({
 
   const title =
     job?.operation === "prepare" ? "Workspace preparation" : "Code analysis";
+  const licenseBlocked =
+    failed && job?.error_code === "plastic_license_invalid";
   const statusLabel = error
     ? job
       ? "Updates delayed"
       : "Unavailable"
-    : job
-      ? (statuses[job.status] ?? "In progress")
-      : "Loading";
+    : licenseBlocked
+      ? "Plastic SCM license expired"
+      : job
+        ? (statuses[job.status] ?? "In progress")
+        : "Loading";
   const liveStatus = error
     ? `${title}: ${statusLabel}.`
     : job

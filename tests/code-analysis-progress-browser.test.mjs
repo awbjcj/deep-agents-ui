@@ -75,6 +75,7 @@ test(
     let offline = false,
       polls = 0,
       cancelCalls = 0,
+      retryCalls = 0,
       delayNext = false,
       releaseDelayed;
     const server = createServer(async (req, res) => {
@@ -85,6 +86,16 @@ test(
           return;
         }
         res.setHeader("Content-Type", "application/json");
+        if (
+          req.url.endsWith("/retry-plastic-license") &&
+          req.method === "POST"
+        ) {
+          retryCalls++;
+          res.end(
+            JSON.stringify({ ...job, job_id: "replacement", status: "queued" })
+          );
+          return;
+        }
         if (req.url.endsWith("/cancel")) {
           cancelCalls++;
           job = { ...job, status: "cancel_requested", phase: "cancelling" };
@@ -294,6 +305,35 @@ test(
       releaseDelayed();
       await page.getByText("Completed", { exact: true }).waitFor();
       assert.deepEqual(await accessibilityViolations(), []);
+
+      job = {
+        ...job,
+        job_id: "license-failure",
+        status: "failed",
+        phase: "failed",
+        report_id: null,
+        error_code: "plastic_license_invalid",
+        error_message: "Your Plastic SCM license is invalid or expired.",
+      };
+      await page.evaluate(() => window.showJob("license-failure"));
+      await summary.filter({ hasText: "Plastic SCM license expired" }).click();
+      const renew = page.getByRole("link", {
+        name: "Renew Plastic SCM license",
+      });
+      assert.match(await renew.getAttribute("href"), /get-plastic-license/);
+      await renew.evaluate((link) => {
+        link.addEventListener("click", (event) => event.preventDefault(), {
+          once: true,
+        });
+        link.click();
+        window.dispatchEvent(new Event("blur"));
+        window.dispatchEvent(new Event("focus"));
+      });
+      await page
+        .getByRole("button", { name: "Retry after renewal" })
+        .waitFor({ state: "hidden" });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      assert.equal(retryCalls, 1);
       assert.equal(errors.length, 0, errors.join("\n"));
     } finally {
       releaseDelayed?.();
