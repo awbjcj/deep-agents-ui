@@ -10,12 +10,14 @@ import {
 import {
   cancelTrackedAnalysisJob,
   getJobSnapshot,
+  getThreadJobsSnapshot,
   isWorkspaceReleased,
   markWorkspaceReleased,
   refreshAnalysisJob,
   resetAnalysisJobStoreForTests,
   seedAnalysisJob,
   subscribeJob,
+  subscribeThreadJobs,
   subscribeWorkspaceReleased,
 } from "../src/lib/code-analysis/job-store.ts";
 import { listWorkspaceSource } from "../src/lib/code-workspace.ts";
@@ -62,6 +64,40 @@ async function flushMicrotasks(turns = 6) {
     await new Promise((resolve) => setImmediate(resolve));
   }
 }
+
+test("thread discovery keeps the license failure visible alongside a large prepared analysis", async (t) => {
+  t.after(resetAnalysisJobStoreForTests);
+  const thread_id = "thread-with-dependencies";
+  t.mock.method(globalThis, "fetch", async () =>
+    jsonResponse([
+      {
+        job_id: "license-failure",
+        thread_id,
+        status: "failed",
+        error_code: "plastic_license_invalid",
+      },
+      {
+        job_id: "earlier-analysis",
+        thread_id,
+        status: "failed",
+        payload: {
+          target_handles: Array.from({ length: 21 }, (_, i) => `target-${i}`),
+        },
+      },
+    ])
+  );
+  const unsubscribe = subscribeThreadJobs(thread_id, {
+    listener: () => {},
+    isLoading: false,
+    getLatestMessageKey: () => "",
+  });
+  t.after(unsubscribe);
+  await flushMicrotasks();
+  const snapshot = getThreadJobsSnapshot(thread_id);
+  assert.equal(snapshot.error, null);
+  assert.equal(snapshot.jobs[0].error_code, "plastic_license_invalid");
+  assert.equal(snapshot.jobs[1].payload.target_handles.length, 21);
+});
 
 test("AnalysisApiError classifies HTTP statuses and retry overrides deterministically", () => {
   for (const status of [401, 403, 404, 422]) {

@@ -3,6 +3,7 @@ import {
   cancelAnalysisJob,
   getAnalysisJob,
   getRecentAnalysisJobs,
+  retryPlasticLicenseJob,
   type AnalysisJobView,
 } from "../code-analysis";
 import { analysisPhase } from "../code-analysis-progress";
@@ -733,6 +734,15 @@ async function discoverThread(entry: ThreadEntry): Promise<void> {
 /** Seed a newly created or fetched job snapshot into the shared store. */
 export function seedAnalysisJob(job: AnalysisJobView): AnalysisJobView {
   return seedJobInternal(job, Date.now());
+}
+
+/** Discover the replacement even when terminal jobs have stopped polling. */
+export async function retryLicenseBlockedAnalysis(
+  jobId: string
+): Promise<void> {
+  const replacement = seedAnalysisJob(await retryPlasticLicenseJob(jobId));
+  const thread = replacement.thread_id && threads.get(replacement.thread_id);
+  if (thread) await discoverThread(thread);
 }
 
 /** Subscribe to a single job's shared polling lifecycle. */

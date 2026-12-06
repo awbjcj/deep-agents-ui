@@ -423,7 +423,10 @@ export const analysisJobSchema = z.object({
   progress: z.number().int().min(0).max(100).default(0),
   result: analysisResultSchema,
   payload: z
-    .object({ target_handles: z.array(z.string().min(1)).max(20).optional() })
+    .object({
+      target_handles: z.array(z.string().min(1)).optional(),
+      workspace_handle: z.string().nullable().optional(),
+    })
     .optional(),
   report_id: z.string().nullable().optional().default(null),
   error_code: z.string().nullable().optional().default(null),
@@ -702,6 +705,16 @@ export async function getAnalysisJob(
       cache: "no-store",
       fallbackError: "Failed to load code-analysis job",
     }
+  );
+}
+
+export async function retryPlasticLicenseJob(
+  jobId: string
+): Promise<AnalysisJobView> {
+  return apiJson(
+    `/code-analysis/jobs/${encodeURIComponent(jobId)}/retry-plastic-license`,
+    analysisJobSchema,
+    { method: "POST", fallbackError: "Couldn’t retry code analysis" }
   );
 }
 
