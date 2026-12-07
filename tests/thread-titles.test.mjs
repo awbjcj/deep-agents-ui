@@ -205,7 +205,10 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
       firstType: "human",
       firstContent: "Request",
       secondType: "ai",
-      secondContent: "Answer",
+      secondContent: [
+        { type: "reasoning", reasoning: "Internal reasoning" },
+        { type: "text", text: "Answer" },
+      ],
     },
   };
   const legacy = {
@@ -263,4 +266,61 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
     description: "Later answer",
     titled: false,
   });
+});
+
+test("sidebar finds reply text after tool calls and recovers missing projections", async () => {
+  const request = { type: "human", content: "Request" };
+  const toolCall = { type: "ai", content: "" };
+  const reply = {
+    type: "ai",
+    content: [
+      { type: "reasoning", reasoning: "Internal reasoning" },
+      { type: "text", text: "Answer from the transcript" },
+    ],
+  };
+  const rows = [
+    {
+      thread_id: "tool-call",
+      extracted: {
+        firstType: "human",
+        firstContent: request.content,
+        secondType: "ai",
+        secondContent: toolCall.content,
+      },
+    },
+    {
+      thread_id: "missing-projection",
+      extracted: { firstType: null, secondType: null },
+      values: {},
+    },
+    {
+      thread_id: "unanswered",
+      extracted: { firstType: "human", firstContent: request.content },
+    },
+  ];
+  const histories = new Map([
+    [
+      "tool-call",
+      [request, toolCall, { type: "tool", content: "Tool result" }, reply],
+    ],
+    ["missing-projection", [request, reply]],
+    ["unanswered", [request, toolCall]],
+  ]);
+  const client = {
+    threads: {
+      async search({ ids }) {
+        if (!ids) return rows;
+        return ids.map((id) => ({
+          thread_id: id,
+          values: { messages: histories.get(id) },
+        }));
+      },
+    },
+  };
+
+  const summaries = await searchThreadSummaries(client, {});
+  assert.deepEqual(
+    summaries.map((summary) => deriveMeta(summary).description),
+    ["Answer from the transcript", "Answer from the transcript", ""]
+  );
 });

@@ -2,7 +2,9 @@ import { Message } from "@langchain/langgraph-sdk";
 
 export { cn } from "@/lib/utils";
 
-export function extractStringFromMessageContent(message: Message): string {
+export function extractStringFromMessageContent(message: {
+  content?: unknown;
+}): string {
   return typeof message.content === "string"
     ? message.content
     : Array.isArray(message.content)
