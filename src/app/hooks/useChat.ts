@@ -57,7 +57,6 @@ import {
   useNotifications,
   type StreamNotificationEvent,
 } from "@/app/hooks/useNotifications";
-import { useQueryState } from "nuqs";
 import {
   clearStreamReconnectState,
   detachStream,
@@ -163,6 +162,9 @@ function liveSourceAttachmentRecords(
 
 export function useChat({
   activeAssistant,
+  threadId,
+  setThreadId,
+  onThreadUnavailable,
   onHistoryRevalidate,
   thread,
   userId,
@@ -170,13 +172,15 @@ export function useChat({
   analysisEngine,
 }: {
   activeAssistant: Assistant | null;
+  threadId: string | null;
+  setThreadId: (id: string) => void;
+  onThreadUnavailable: (id: string) => void;
   onHistoryRevalidate?: () => void;
   thread?: UseStreamThread<StateType>;
   userId?: string;
   username?: string;
   analysisEngine?: "deep_agent" | "copilot";
 }) {
-  const [threadId, setThreadId] = useQueryState("threadId");
   const client = useClient();
   const deploymentUrl = useDeploymentUrl();
   const { user } = useAuth();
@@ -227,7 +231,7 @@ export function useChat({
     (id: string) => {
       threadIdRef.current = id;
       setCreatedThread({ accountId: userId, id });
-      void setThreadId(id);
+      setThreadId(id);
     },
     [setThreadId, userId]
   );
@@ -428,7 +432,7 @@ export function useChat({
     (error: unknown, failedThreadId: string) => {
       if (threadIdRef.current !== failedThreadId) return;
       if (error instanceof ThreadUnavailableError) {
-        void setThreadId(null);
+        onThreadUnavailable(failedThreadId);
         return;
       }
       if (!reportedHistoryErrorsRef.current.has(failedThreadId)) {
@@ -439,7 +443,7 @@ export function useChat({
         });
       }
     },
-    [setThreadId]
+    [onThreadUnavailable]
   );
 
   const recoverableThread = useRecoverableThread<StateType>({
@@ -1823,7 +1827,6 @@ export function useChat({
   return useMemo(
     () => ({
       threadId,
-      createdThreadId,
       stream,
       todos,
       files,
@@ -1862,7 +1865,6 @@ export function useChat({
     }),
     [
       threadId,
-      createdThreadId,
       stream,
       todos,
       files,
