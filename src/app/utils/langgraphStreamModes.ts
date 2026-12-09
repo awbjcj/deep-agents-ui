@@ -1,6 +1,15 @@
-import type { Client, StreamMode } from "@langchain/langgraph-sdk";
+import type { Client, Run, StreamMode } from "@langchain/langgraph-sdk";
 
 type StreamModeRequest = StreamMode | StreamMode[] | undefined;
+type RunStreamPayload = NonNullable<Parameters<Client["runs"]["stream"]>[2]>;
+
+const APPROVAL_STREAM_IDLE_MS = 5000;
+const TERMINAL_RUN_STATUSES = new Set<Run["status"]>([
+  "success",
+  "interrupted",
+  "error",
+  "timeout",
+]);
 
 /** Local-only guard checked when the SDK actually starts a queued stream. */
 export const APPROVAL_DISPATCH_GUARD: unique symbol =
@@ -62,27 +71,128 @@ async function* preserveTranscript(
       part.event === "values" &&
       values &&
       typeof values === "object" &&
-      !Array.isArray(values) &&
-      !("__interrupt__" in values) &&
-      (!("messages" in values) ||
-        !Array.isArray(values.messages) ||
-        values.messages.length === 0)
+      !Array.isArray(values)
     ) {
-      // The SDK replaces all state for root values events. Apply snapshots
-      // without a transcript through its merge callback instead.
-      const { messages: _messages, ...patch } = values as Record<
+      const { __interrupt__: interrupts, ...snapshot } = values as Record<
         string,
         unknown
       >;
-      yield {
-        ...part,
-        event: "custom",
-        data: { [PARTIAL_STREAM_VALUES]: patch },
-      };
+      const { messages, ...patch } = snapshot;
+      const hasTranscript = Array.isArray(messages) && messages.length > 0;
+      const hasInterrupts = "__interrupt__" in values;
+      // A reconnect can begin with an interrupt-only frame. Seed the SDK
+      // from its current or persisted values before it applies interrupts.
+      if (hasTranscript) {
+        yield hasInterrupts ? { ...part, data: snapshot } : part;
+      } else {
+        yield {
+          ...part,
+          event: "custom",
+          data: { [PARTIAL_STREAM_VALUES]: patch },
+        };
+      }
+      if (hasInterrupts) yield { ...part, data: { __interrupt__: interrupts } };
     } else {
       yield part;
     }
   }
+}
+
+async function* streamApproval(
+  runs: Client["runs"],
+  threadId: string | null,
+  assistantId: string,
+  payload: RunStreamPayload,
+  guard: ApprovalDispatchGuard
+) {
+  guard.signal.throwIfAborted();
+  guard.onDispatch();
+  const request = new AbortController();
+  const signal = payload.signal
+    ? AbortSignal.any([payload.signal, request.signal])
+    : request.signal;
+  let accepted = false;
+  let lastEventAt = performance.now();
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  let terminalStatus: Run["status"] | undefined;
+  const acknowledge = () => {
+    if (accepted) return;
+    accepted = true;
+    guard.onAccepted?.();
+  };
+
+  // A live connection can outlast the run. Check the accepted run after a
+  // quiet period so the caller can verify the saved checkpoint.
+  const scheduleStatusCheck = (
+    id: string,
+    runId: string,
+    delay = APPROVAL_STREAM_IDLE_MS
+  ) => {
+    statusTimer = setTimeout(async () => {
+      if (signal.aborted) return;
+      const checkedAfter = lastEventAt;
+      const remaining =
+        APPROVAL_STREAM_IDLE_MS - (performance.now() - checkedAfter);
+      if (remaining > 0) {
+        scheduleStatusCheck(id, runId, remaining);
+        return;
+      }
+      const run = await runs
+        .get(id, runId, {
+          signal: AbortSignal.any([
+            signal,
+            AbortSignal.timeout(APPROVAL_STREAM_IDLE_MS),
+          ]),
+        })
+        .catch(() => undefined);
+      if (signal.aborted) return;
+      if (
+        run &&
+        lastEventAt === checkedAfter &&
+        TERMINAL_RUN_STATUSES.has(run.status)
+      ) {
+        terminalStatus = run.status;
+        request.abort();
+      } else {
+        scheduleStatusCheck(id, runId);
+      }
+    }, delay);
+  };
+
+  const options: RunStreamPayload = {
+    ...payload,
+    signal,
+    // Proxies can omit Content-Location and delay the first event.
+    onConnected: (info) => {
+      acknowledge();
+      return payload.onConnected?.(info);
+    },
+    onRunCreated: (run) => {
+      payload.onRunCreated?.(run);
+      acknowledge();
+      const id = threadId ?? run.thread_id;
+      if (id && statusTimer === undefined) scheduleStatusCheck(id, run.run_id);
+    },
+  };
+  try {
+    const stream =
+      threadId === null
+        ? runs.stream(null, assistantId, options)
+        : runs.stream(threadId, assistantId, options);
+    for await (const event of preserveTranscript(stream)) {
+      lastEventAt = performance.now();
+      if (event.event !== "error") acknowledge();
+      yield event;
+      if (event.event === "end") return;
+    }
+  } catch (error) {
+    if (!terminalStatus) throw error;
+  } finally {
+    clearTimeout(statusTimer);
+    request.abort();
+  }
+  if (terminalStatus === "error" || terminalStatus === "timeout")
+    throw new Error(`Approval run finished with status ${terminalStatus}.`);
 }
 
 export function createStreamModeCompatibilityClient<TClient extends Client>(
@@ -91,7 +201,11 @@ export function createStreamModeCompatibilityClient<TClient extends Client>(
   const runs = new Proxy(client.runs as any, {
     get(target, prop, receiver) {
       if (prop === "stream") {
-        return (threadId: unknown, assistantId: unknown, payload?: any) => {
+        return (
+          threadId: string | null,
+          assistantId: string,
+          payload?: any
+        ) => {
           const guard: ApprovalDispatchGuard | undefined =
             payload?.metadata?.[APPROVAL_DISPATCH_GUARD];
           if (!guard)
@@ -104,42 +218,13 @@ export function createStreamModeCompatibilityClient<TClient extends Client>(
             );
           const metadata = { ...payload.metadata };
           delete metadata[APPROVAL_DISPATCH_GUARD];
-          const cleanPayload = filterPayloadStreamMode({
-            ...payload,
-            metadata,
-          });
-          return (async function* () {
-            if (guard.signal.aborted)
-              throw new DOMException("Approval cancelled", "AbortError");
-            guard.onDispatch();
-            let accepted = false;
-            const acknowledge = () => {
-              if (accepted) return;
-              accepted = true;
-              guard.onAccepted?.();
-            };
-            const onRunCreated = cleanPayload.onRunCreated;
-            for await (const event of preserveTranscript(
-              target.stream(threadId, assistantId, {
-                ...cleanPayload,
-                // The SDK validates the SSE response before onConnected. Proxies
-                // can omit Content-Location and delay the first event.
-                onConnected: (...args: unknown[]) => {
-                  acknowledge();
-                  return cleanPayload.onConnected?.(...args);
-                },
-                onRunCreated: (...args: unknown[]) => {
-                  onRunCreated?.(...args);
-                  acknowledge();
-                },
-              })
-            )) {
-              // Some proxies omit run metadata; a streamed event also proves
-              // that the server accepted the request. Errors alone do not.
-              if (event?.event !== "error") acknowledge();
-              yield event;
-            }
-          })();
+          return streamApproval(
+            target,
+            threadId,
+            assistantId,
+            filterPayloadStreamMode({ ...payload, metadata }),
+            guard
+          );
         };
       }
 

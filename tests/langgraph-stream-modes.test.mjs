@@ -50,17 +50,17 @@ test("filters unsupported stream modes before creating runs", async () => {
   ]);
 });
 
-test("only root snapshots without messages are merged into current stream state", async () => {
-  const authoritative = [
-    { event: "values", data: { messages: [{ id: "prompt" }] } },
-    { event: "values", data: { __interrupt__: [] } },
-    { event: "values|tools:worker", data: { messages: [] } },
-  ];
+test("root interrupt frames preserve the transcript and still use the SDK interrupt handler", async () => {
+  const messages = [{ id: "prompt" }];
+  const interrupt = { __interrupt__: [{ id: "review" }] };
+  const subagent = { event: "values|tools:worker", data: { messages: [] } };
   const client = createStreamModeCompatibilityClient({
     runs: {
       async *stream() {
         yield { event: "values", data: { messages: [], todos: [] } };
-        yield* authoritative;
+        yield { event: "values", data: interrupt };
+        yield { event: "values", data: { messages, ...interrupt } };
+        yield subagent;
       },
     },
   });
@@ -69,7 +69,11 @@ test("only root snapshots without messages are merged into current stream state"
     parts.push(part);
   assert.deepEqual(parts, [
     { event: "custom", data: { [PARTIAL_STREAM_VALUES]: { todos: [] } } },
-    ...authoritative,
+    { event: "custom", data: { [PARTIAL_STREAM_VALUES]: {} } },
+    { event: "values", data: interrupt },
+    { event: "values", data: { messages } },
+    { event: "values", data: interrupt },
+    subagent,
   ]);
 });
 
