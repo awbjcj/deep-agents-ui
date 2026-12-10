@@ -664,8 +664,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             onSelectFile={selectFile}
             onKeyDown={handleKeyDown}
           />
-          <div className="mx-2 mb-2 flex flex-wrap items-center gap-2 p-1 max-[430px]:gap-x-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:gap-x-1">
+          <div className="pointer-coarse:[&_button]:min-h-touch pointer-coarse:[&_button]:min-w-touch mx-1 mb-1 flex flex-wrap items-center gap-1 p-1 sm:mx-2 sm:mb-2 sm:gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -723,7 +723,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             <ComposerShortcuts
               action={isLoading || hasQueue ? delivery : "send"}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {showDelivery && (
                 <>
                   {isLoading && (

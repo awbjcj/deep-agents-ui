@@ -95,7 +95,7 @@ export function ScheduledTaskEditor({
     >
       <DialogContent
         motion={false}
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl sm:p-0 [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
         showCloseButton={false}
         onInteractOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
@@ -103,7 +103,7 @@ export function ScheduledTaskEditor({
           returnFocus();
         }}
       >
-        <DialogHeader className="border-border border-b px-5 py-4 text-left sm:px-6">
+        <DialogHeader className="border-border shrink-0 border-b px-4 py-4 text-left sm:px-6 [@media(max-height:480px)]:py-2">
           <DialogTitle>
             {task ? "Edit scheduled task" : "Schedule a task"}
           </DialogTitle>
@@ -115,7 +115,7 @@ export function ScheduledTaskEditor({
           onSubmit={save}
           className="flex min-h-0 flex-col"
         >
-          <div className="min-h-0 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6 [@media(max-height:480px)]:py-3">
             <fieldset
               disabled={busy}
               className="min-w-0 space-y-5"
@@ -208,7 +208,7 @@ export function ScheduledTaskEditor({
               )}
             </fieldset>
           </div>
-          <footer className="border-border bg-background shrink-0 space-y-3 border-t px-5 py-4 sm:px-6">
+          <footer className="border-border bg-background shrink-0 space-y-3 border-t px-4 py-4 sm:px-6 [@media(max-height:480px)]:py-2">
             {error && (
               <p
                 ref={errorRef}
@@ -247,7 +247,7 @@ export function ScheduledTaskEditor({
                 </div>
               </div>
             ) : (
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"

@@ -73,13 +73,13 @@ export function TaskHistory({
     >
       <DialogContent
         motion={false}
-        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
+        className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl sm:p-0 [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           returnFocus();
         }}
       >
-        <DialogHeader className="border-border border-b px-5 py-5 text-left">
+        <DialogHeader className="border-border shrink-0 border-b px-4 py-4 text-left sm:px-6 [@media(max-height:480px)]:py-2">
           <DialogTitle>Execution history</DialogTitle>
           <DialogDescription className="wrap-break-word">
             {task.name}
@@ -87,7 +87,7 @@ export function TaskHistory({
         </DialogHeader>
         <section
           aria-label="Execution history"
-          className="min-h-0 overflow-y-auto px-5"
+          className="min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6"
         >
           {(error || actionError) && (
             <div className="py-4">

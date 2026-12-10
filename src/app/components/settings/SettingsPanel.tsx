@@ -39,6 +39,8 @@ export function SettingsPanel<Id extends string>({
     const node = panel.current;
     if (!node) return;
     const updateLayout = ({ width, height }: DOMRectReadOnly) => {
+      // Reserve vertical space for the form and its actions below a two-column grid.
+      const narrowGridHeight = 56 + 16 + Math.ceil(tabs.length / 2) * 48 + 144;
       // A single-column rail needs room for every destination.
       if (
         (idPrefix === "workspace" || expanded) &&
@@ -46,8 +48,7 @@ export function SettingsPanel<Id extends string>({
         height >= 80 + tabs.length * 48
       ) {
         setLayout("rail");
-      } else if (width < 480 && height < 620) {
-        // Wrapped destinations can leave no scrollable room above a form footer.
+      } else if (width < 480 && height < narrowGridHeight) {
         setLayout("strip");
       } else {
         setLayout(width >= 480 && height <= 440 ? "side-grid" : "grid");

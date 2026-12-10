@@ -412,7 +412,13 @@ function makePolicyFixture() {
   };
 }
 
-async function authenticatedPage(browser, fixture, policy, role) {
+async function authenticatedPage(
+  browser,
+  fixture,
+  policy,
+  role,
+  contextOptions = {}
+) {
   const account = {
     user_id: `${role}-account`,
     username: `${role}-fixture`,
@@ -421,6 +427,7 @@ async function authenticatedPage(browser, fixture, policy, role) {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     colorScheme: "light",
+    ...contextOptions,
   });
   const page = await context.newPage();
   const pageErrors = [];

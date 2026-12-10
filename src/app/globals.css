@@ -947,7 +947,6 @@
    focal dot, flat surfaces only. */
 .welcome-mark {
   position: relative;
-  display: inline-flex;
   width: 3rem;
   height: 3rem;
   align-items: center;
