@@ -74,8 +74,16 @@ function AnalysisJobSession({
   workspaceAction?: ReactNode;
   existingFiles?: Readonly<Record<string, unknown>>;
 }) {
-  const { job, error, checkedAt, stages, cancel, refresh } =
-    useCodeAnalysisJob(jobId);
+  const {
+    job,
+    error,
+    retrying,
+    replacementId,
+    checkedAt,
+    stages,
+    cancel,
+    refresh,
+  } = useCodeAnalysisJob(jobId);
   const reportFile = useAnalysisReportFile(job, existingFiles);
   const [expanded, setExpanded] = useState(false);
   const active = Boolean(job && shouldPoll(job.status));
@@ -100,7 +108,7 @@ function AnalysisJobSession({
   const licenseBlocked =
     failed && job?.error_code === "plastic_license_invalid";
   const statusLabel = error
-    ? job
+    ? retrying
       ? "Updates delayed"
       : "Unavailable"
     : licenseBlocked
@@ -263,9 +271,14 @@ function AnalysisJobSession({
           {error && (
             <Alert>
               <WifiOff aria-hidden="true" />
-              <AlertTitle>Reconnecting</AlertTitle>
+              <AlertTitle>
+                {retrying ? "Reconnecting" : "Status unavailable"}
+              </AlertTitle>
               <AlertDescription>
-                {error}. Retrying automatically.
+                {error}
+                {retrying
+                  ? " Retrying automatically."
+                  : " Select Refresh to try again."}
                 {job && " Showing the last known job state."}
               </AlertDescription>
             </Alert>
@@ -277,6 +290,7 @@ function AnalysisJobSession({
             job={job}
             cancel={cancel}
             refresh={refresh}
+            retried={replacementId !== null}
             allowRelease={allowRelease}
           />
           {workspaceAction}
@@ -289,7 +303,7 @@ function AnalysisJobSession({
             }
           >
             {error
-              ? "Updates delayed"
+              ? statusLabel
               : active
                 ? "Connected"
                 : job

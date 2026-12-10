@@ -19,11 +19,19 @@ import {
 export function WorkspaceStatus({
   job,
   error,
+  retrying,
+  refresh,
   cancel,
+  retryLicense,
+  retryDisabled,
 }: {
   job: AnalysisJobView;
   error: string | null;
+  retrying: boolean;
+  refresh: () => Promise<void>;
   cancel: () => Promise<void>;
+  retryLicense?: () => Promise<boolean>;
+  retryDisabled: boolean;
 }) {
   const [cancelError, setCancelError] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -41,7 +49,7 @@ export function WorkspaceStatus({
   const percent = job.operation === "prepare" ? analysisPercentage(job) : null;
   return (
     <div className="border-border bg-muted/30 space-y-2 border-b px-4 py-3 text-sm sm:px-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <Icon
             aria-hidden="true"
@@ -64,12 +72,33 @@ export function WorkspaceStatus({
               </p>
             )}
             {error && (
-              <p className="text-muted-foreground mt-1 text-xs">
-                Updates delayed. Reconnecting…
+              <p className="text-muted-foreground mt-1 text-xs wrap-anywhere">
+                {retrying ? "Updates delayed. Reconnecting…" : error}
               </p>
             )}
           </div>
         </div>
+        {error && !retrying && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-touch"
+            onClick={() => void refresh()}
+          >
+            Refresh status
+          </Button>
+        )}
+        {retryLicense && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-touch"
+            disabled={retryDisabled}
+            onClick={() => void retryLicense()}
+          >
+            Retry after renewal
+          </Button>
+        )}
         {active && (
           <Button
             type="button"

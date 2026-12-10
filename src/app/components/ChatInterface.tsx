@@ -31,6 +31,7 @@ import { WelcomeState } from "./WelcomeState";
 import { TaskOutcomeStatus } from "./TaskOutcomeStatus";
 import { CodeAnalysisJobs } from "./CodeAnalysisJobs";
 import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
+import { shouldPoll } from "@/lib/code-analysis";
 import {
   EMPTY_JOB_GROUPS,
   groupAnalysisJobs,
@@ -308,6 +309,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       jobs,
       anchors,
       error: analysisError,
+      retrying: analysisRetrying,
     } = useCodeAnalysisJobs(
       canUseCodeAnalyzer(user) && !isThreadLoading && !historyError
         ? threadId
@@ -556,13 +558,25 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </FileOpenerProvider>
             )}
             {analysisError && (
-              <p
-                role="status"
-                className="text-muted-foreground text-sm"
-              >
-                Analysis progress is temporarily unavailable. Retrying
-                automatically.
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p
+                  role="status"
+                  className="text-muted-foreground text-sm"
+                >
+                  Analysis progress is unavailable.
+                  {analysisRetrying && " Retrying automatically."}
+                </p>
+                {!analysisRetrying && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={refreshAnalysis}
+                  >
+                    Refresh analysis jobs
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -830,6 +844,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                   threadId={analysisThreadId}
                   ensureThreadId={ensureThreadId}
                   chatBusy={isLoading || isThreadLoading || hasPendingApproval}
+                  analysisRunning={jobs.some((job) => shouldPoll(job.status))}
                   open={workspaceOpen}
                   onOpenChange={setWorkspaceOpen}
                   onJobSubmitted={refreshAnalysis}

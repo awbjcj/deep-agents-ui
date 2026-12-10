@@ -13,6 +13,7 @@ export const RepositoryWorkspace = memo(function RepositoryWorkspace({
   accountId,
   ensureThreadId,
   chatBusy,
+  analysisRunning = false,
   open,
   onOpenChange,
   onJobSubmitted,
@@ -22,6 +23,7 @@ export const RepositoryWorkspace = memo(function RepositoryWorkspace({
   accountId: string;
   ensureThreadId: () => Promise<string>;
   chatBusy: boolean;
+  analysisRunning?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onJobSubmitted: () => void;
@@ -30,13 +32,6 @@ export const RepositoryWorkspace = memo(function RepositoryWorkspace({
   const [creating, setCreating] = useState(false);
   const [threadError, setThreadError] = useState(false);
   const scopeKey = threadId ? `${accountId}:${threadId}` : null;
-  const [openedScope, setOpenedScope] = useState<string | null>(
-    open ? scopeKey : null
-  );
-  if (open && scopeKey && openedScope !== scopeKey) {
-    setOpenedScope(scopeKey);
-  }
-  const mountFlow = Boolean(scopeKey && (open || openedScope === scopeKey));
 
   async function createConversation() {
     if (threadId || creating) return;
@@ -67,13 +62,14 @@ export const RepositoryWorkspace = memo(function RepositoryWorkspace({
           <FolderGit2 aria-hidden="true" /> Repository workspace
         </Button>
       </DialogTrigger>
-      {mountFlow && scopeKey && threadId ? (
+      {scopeKey && threadId ? (
         <WorkspaceFlow
           key={scopeKey}
           threadId={threadId}
           accountId={accountId}
           open={open}
           chatBusy={chatBusy}
+          analysisRunning={analysisRunning}
           onJobSubmitted={onJobSubmitted}
           onReleaseAvailabilityChange={onReleaseAvailabilityChange}
         />
