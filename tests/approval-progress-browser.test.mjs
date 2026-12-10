@@ -28,6 +28,7 @@ async function fixture(
   t,
   {
     failAfterAcceptance = false,
+    loseResponseAfterCommit = false,
     singleReview = false,
     delayFirstEvent = false,
     initialHistory,
@@ -132,8 +133,9 @@ async function fixture(
       return;
     }
     streamOpen = false;
+    if (loseResponseAfterCommit) completed = true;
     response.end(
-      failAfterAcceptance
+      failAfterAcceptance || loseResponseAfterCommit
         ? 'event: error\ndata: {"message":"Connection interrupted"}\n\n'
         : "event: end\ndata: {}\n\n"
     );
@@ -425,6 +427,35 @@ test(
       await first.getByRole("button", { name: "Approve" }).isEnabled(),
       true
     );
+  }
+);
+
+test(
+  "a lost approval response recovers the saved reply and leaves sibling decisions pending",
+  options,
+  async (t) => {
+    const h = await fixture(t, { loseResponseAfterCommit: true });
+    const approved = h.page.getByRole("article", {
+      name: "Approval for search_jira_tickets",
+    });
+    const sibling = h.page.getByRole("article", {
+      name: "Approval for send_email",
+    });
+    await approved
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.started;
+    await sibling.getByRole("button", { name: "Approve", exact: true }).click();
+    h.accept();
+    await h.page.getByText("Working after approval").waitFor();
+    h.finish();
+    await h.page.getByText("Weekly summary is ready.").waitFor();
+    await sibling
+      .getByRole("button", { name: "Approve", exact: true })
+      .waitFor();
+    assert.equal(await approved.count(), 0);
+    assert.equal(h.submissions.length, 1);
+    assert.deepEqual(h.pageErrors, []);
   }
 );
 

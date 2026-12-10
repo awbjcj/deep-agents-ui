@@ -6,9 +6,10 @@ import { actionApprovalPermissions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
-import type {
-  ApprovalDecisions,
-  ApprovalInterrupt,
+import {
+  approvalReviewKey,
+  type ApprovalDecisions,
+  type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
 import type {
   ReviewConfig,
@@ -24,7 +25,17 @@ function reviewGroup(
   if (
     !interrupt.id ||
     !Array.isArray(value?.action_requests) ||
-    !value.action_requests.length
+    !value.action_requests.length ||
+    value.action_requests.some(
+      (action) =>
+        typeof action?.name !== "string" ||
+        !action.name.trim() ||
+        !action.args ||
+        typeof action.args !== "object" ||
+        Array.isArray(action.args) ||
+        (action.description != null && typeof action.description !== "string")
+    ) ||
+    (value.review_configs !== undefined && !Array.isArray(value.review_configs))
   ) {
     return null;
   }
@@ -33,9 +44,22 @@ function reviewGroup(
     for (const config of value.review_configs) {
       const actionName = config?.actionName ?? config?.action_name;
       if (actionName) {
+        const allowedDecisions =
+          config.allowedDecisions ?? config.allowed_decisions;
+        if (
+          allowedDecisions !== undefined &&
+          (!Array.isArray(allowedDecisions) ||
+            !allowedDecisions.some(
+              (decision) =>
+                decision === "approve" ||
+                decision === "reject" ||
+                decision === "edit"
+            ))
+        )
+          return null;
         configs.set(actionName, {
           actionName,
-          allowedDecisions: config.allowedDecisions ?? config.allowed_decisions,
+          allowedDecisions,
         });
       }
     }
@@ -53,6 +77,7 @@ function reviewGroup(
   return {
     coveredReads,
     id: interrupt.id,
+    key: approvalReviewKey(interrupt),
     interrupt,
     actions: value.action_requests,
     configs: value.action_requests.map((action) => configs.get(action.name)),
@@ -192,11 +217,19 @@ export function PendingToolApprovals({
   const canReviewTogether =
     groups.length > 1 &&
     new Set(groups.map((group) => group.id)).size === groups.length;
+  const unavailable = groups.length < interrupts.length && (
+    <p
+      role="alert"
+      className="text-destructive mt-4 text-sm"
+    >
+      An approval could not be displayed. Refresh the conversation to try again.
+    </p>
+  );
   const separate = groups.map((group) => {
     const submitting = submittingIds.includes(group.id);
     return (
       <QueuedReview
-        key={JSON.stringify([group.id, group.interrupt.value])}
+        key={group.key}
         actions={group.actions}
         queued={queuedIds.includes(group.id)}
         submitting={submitting}
@@ -209,13 +242,20 @@ export function PendingToolApprovals({
       </QueuedReview>
     );
   });
-  if (!canReviewTogether) return separate;
+  if (!canReviewTogether)
+    return (
+      <>
+        {unavailable}
+        {separate}
+      </>
+    );
   const actions = groups.flatMap((group) => group.actions);
   const reviewTogetherSubmitting = groups.some((group) =>
     submittingIds.includes(group.id)
   );
   return (
     <>
+      {unavailable}
       <div className="mt-4 flex justify-end">
         <Button
           variant="outline"
@@ -232,9 +272,7 @@ export function PendingToolApprovals({
           actions={actions}
         >
           <BatchToolApprovalInterrupt
-            key={JSON.stringify(
-              groups.map(({ id, interrupt }) => [id, interrupt.value])
-            )}
+            key={JSON.stringify(groups.map(({ key }) => key))}
             coveredReads={groups.flatMap((group) => group.coveredReads)}
             actionRequests={actions}
             reviewConfigs={groups.flatMap((group) => group.configs)}
