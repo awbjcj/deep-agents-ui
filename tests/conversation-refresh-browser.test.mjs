@@ -224,21 +224,28 @@ test(
         "closed reasoning should not mount Markdown"
       );
       await page.getByText("Reasoning summary", { exact: true }).click();
-      await page
+      const emphasis = page
         .locator("em")
-        .filter({ hasText: "intentional italics" })
-        .waitFor();
+        .filter({ hasText: "intentional italics" });
+      await emphasis.waitFor();
       await page.evaluate(() => document.fonts.ready);
-      assert(
-        await page.evaluate(() =>
-          [...document.fonts].some(
-            (font) =>
-              font.family === "Formular" &&
-              font.style === "italic" &&
-              font.status === "loaded"
-          )
-        ),
-        "bundled italic face must load"
+      assert.deepEqual(
+        await emphasis.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            fontStyle: style.fontStyle,
+            fontSynthesis: style.fontSynthesis,
+            hasFormularItalicFace: [...document.fonts].some(
+              (font) => font.family === "Formular" && font.style === "italic"
+            ),
+          };
+        }),
+        {
+          fontStyle: "italic",
+          fontSynthesis: "style",
+          hasFormularItalicFace: false,
+        },
+        "Markdown emphasis should use a plain slant of the regular font"
       );
       const evidence = "docs/evidence/conversation-review";
       await mkdir(evidence, { recursive: true });
