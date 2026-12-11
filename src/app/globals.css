@@ -107,30 +107,6 @@
     font-style: normal;
     font-display: swap;
   }
-
-  /* Register the bundled italic faces: font-synthesis is disabled below, so
-   font-style alone cannot render Markdown emphasis with the upright faces. */
-  @font-face {
-    font-family: "Formular";
-    src: url("/fonts/Formular-Italic.woff2") format("woff2");
-    font-weight: 400;
-    font-style: italic;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: "Formular";
-    src: url("/fonts/Formular-MediumItalic.woff2") format("woff2");
-    font-weight: 500;
-    font-style: italic;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: "Formular";
-    src: url("/fonts/Formular-BoldItalic.woff2") format("woff2");
-    font-weight: 600 700;
-    font-style: italic;
-    font-display: swap;
-  }
 }
 
 @layer base {
@@ -634,10 +610,9 @@
     background-color: var(--color-background);
     background-image: var(--color-background-gradient);
     background-attachment: fixed;
-    /* Never let the browser fake bold/italic weights. During the brief window
-     before Formular finishes downloading, synthetic bolding smears glyphs
-     (the "shaded" double-vision look). Falling back cleanly is better. */
-    font-synthesis: none;
+    /* Slant the upright Formular faces for italics. Keep synthetic bold off
+     to avoid smearing glyphs while Formular loads. */
+    font-synthesis: style;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* font-feature-settings: "ss01", "cv11"; */
@@ -947,7 +922,6 @@
    focal dot, flat surfaces only. */
 .welcome-mark {
   position: relative;
-  display: inline-flex;
   width: 3rem;
   height: 3rem;
   align-items: center;

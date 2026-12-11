@@ -133,25 +133,29 @@ export const ChatComposer = React.memo<ChatComposerProps>(
   }) => {
     const [threadId] = useQueryState("threadId");
     const [delivery, setDelivery] = useState<MessageDelivery>("queue");
-    const [submitting, setSubmitting] = useState(false);
-    const submissionRef = useRef(false);
+    const [submittingKeys, setSubmittingKeys] = useState(new Set<string>());
+    const submissions = useRef(new Set<string>());
+    const newThreadKey = `${accountId ?? ""}:new-thread`;
     // Keep unsent text (including selected evidence) with its conversation.
     const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
     useLayoutEffect(() => {
       if (!createdThreadId) return;
-      const source = `${accountId ?? ""}:new-thread`;
       const target = `${accountId ?? ""}:${createdThreadId}`;
       setDrafts((previous) => {
-        if (!Object.hasOwn(previous, source)) return previous;
+        if (!Object.hasOwn(previous, newThreadKey)) return previous;
         const next = {
           ...previous,
-          [target]: previous[target] ?? previous[source],
+          [target]: previous[target] ?? previous[newThreadKey],
         };
-        delete next[source];
+        delete next[newThreadKey];
         return next;
       });
-    }, [accountId, createdThreadId]);
+    }, [accountId, createdThreadId, newThreadKey]);
     const draftKey = `${accountId ?? ""}:${threadId ?? "new-thread"}`;
+    const creatingCurrentThread = !!threadId && threadId === createdThreadId;
+    const submitting =
+      submittingKeys.has(draftKey) ||
+      (creatingCurrentThread && submittingKeys.has(newThreadKey));
     const draft = drafts[draftKey] ?? EMPTY_DRAFT;
     const input = draft.text;
     const skillCatalog = useSkillReferenceCatalog(accountId);
@@ -433,7 +437,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
       async (e?: FormEvent<HTMLFormElement>, override?: MessageDelivery) => {
         if (e) e.preventDefault();
         if (
-          submissionRef.current ||
+          submissions.current.has(draftKey) ||
+          (creatingCurrentThread && submissions.current.has(newThreadKey)) ||
           hasUploading ||
           submitDisabled ||
           skillsPending
@@ -479,8 +484,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             : {}),
         };
 
-        submissionRef.current = true;
-        setSubmitting(true);
+        submissions.current.add(draftKey);
+        setSubmittingKeys(new Set(submissions.current));
         try {
           let accepted;
           if (imageBlocks.length === 0) {
@@ -520,8 +525,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           });
         } finally {
           prepared.release();
-          submissionRef.current = false;
-          setSubmitting(false);
+          submissions.current.delete(draftKey);
+          setSubmittingKeys(new Set(submissions.current));
         }
       },
       [
@@ -536,6 +541,9 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         hasQueue,
         delivery,
         draft,
+        draftKey,
+        creatingCurrentThread,
+        newThreadKey,
       ]
     );
 
@@ -656,8 +664,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             onSelectFile={selectFile}
             onKeyDown={handleKeyDown}
           />
-          <div className="mx-2 mb-2 flex flex-wrap items-center gap-2 p-1 max-[430px]:gap-x-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:gap-x-1">
+          <div className="pointer-coarse:[&_button]:min-h-touch pointer-coarse:[&_button]:min-w-touch mx-1 mb-1 flex flex-wrap items-center gap-1 p-1 sm:mx-2 sm:mb-2 sm:gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -715,7 +723,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             <ComposerShortcuts
               action={isLoading || hasQueue ? delivery : "send"}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {showDelivery && (
                 <>
                   {isLoading && (

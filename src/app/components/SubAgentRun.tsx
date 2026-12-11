@@ -207,7 +207,7 @@ export const SubAgentRun = memo(function SubAgentRun({
           className={cn(
             "flex min-w-0 flex-col gap-0 overflow-hidden p-0 sm:p-0",
             fullscreen
-              ? "inset-0 h-dvh max-h-none max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
+              ? "inset-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
               : "h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] sm:max-w-7xl"
           )}
           onEscapeKeyDown={(event) => {

@@ -79,66 +79,71 @@ export function pendingApprovalInterrupts(
   return [...found.values()];
 }
 
+function reviewValue(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const source = value as Record<string, unknown>;
+  if (!(
+    "actionRequests" in source ||
+    "action_requests" in source ||
+    "reviewConfigs" in source ||
+    "review_configs" in source
+  ))
+    return value;
+  const {
+    actionRequests,
+    action_requests,
+    reviewConfigs,
+    review_configs,
+    ...rest
+  } = source;
+  const canonicalItems = (
+    items: unknown,
+    pairs: readonly [string, string][]
+  ) => {
+    if (!Array.isArray(items)) return items;
+    return items.map((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      const normalized = { ...item } as Record<string, unknown>;
+      for (const [camel, snake] of pairs) {
+        const selected = normalized[camel] ?? normalized[snake];
+        delete normalized[camel];
+        delete normalized[snake];
+        if (selected !== undefined) normalized[snake] = selected;
+      }
+      return normalized;
+    });
+  };
+  return {
+    ...rest,
+    action_requests: canonicalItems(actionRequests ?? action_requests, [
+      ["name", "action_name"],
+    ]),
+    review_configs: canonicalItems(reviewConfigs ?? review_configs, [
+      ["allowedDecisions", "allowed_decisions"],
+      ["actionName", "action_name"],
+    ]),
+  };
+}
+
+/** Stable identity for a review as it moves between streamed and saved snapshots. */
+export function approvalReviewKey(interrupt: ApprovalInterrupt): string {
+  return JSON.stringify(
+    [interrupt.id, reviewValue(interrupt.value)],
+    (_key, item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+      return Object.fromEntries(
+        Object.entries(item).sort(([a], [b]) => a.localeCompare(b))
+      );
+    }
+  );
+}
+
 /** Keep only decisions whose reviewed interrupt is still the same on the server. */
 export function currentApprovalDecisions(
   resume: ApprovalDecisions,
   reviewed: readonly ApprovalInterrupt[],
   current: readonly ApprovalInterrupt[]
 ): ApprovalDecisions {
-  const reviewValue = (value: unknown): unknown => {
-    if (!value || typeof value !== "object" || Array.isArray(value))
-      return value;
-    const source = value as Record<string, unknown>;
-    if (!(
-      "actionRequests" in source ||
-      "action_requests" in source ||
-      "reviewConfigs" in source ||
-      "review_configs" in source
-    ))
-      return value;
-    const {
-      actionRequests,
-      action_requests,
-      reviewConfigs,
-      review_configs,
-      ...rest
-    } = source;
-    const canonicalItems = (
-      items: unknown,
-      pairs: readonly [string, string][]
-    ) => {
-      if (!Array.isArray(items)) return items;
-      return items.map((item) => {
-        if (!item || typeof item !== "object" || Array.isArray(item))
-          return item;
-        const normalized = { ...item } as Record<string, unknown>;
-        for (const [camel, snake] of pairs) {
-          const selected = normalized[camel] ?? normalized[snake];
-          delete normalized[camel];
-          delete normalized[snake];
-          if (selected !== undefined) normalized[snake] = selected;
-        }
-        return normalized;
-      });
-    };
-    return {
-      ...rest,
-      action_requests: canonicalItems(actionRequests ?? action_requests, [
-        ["name", "action_name"],
-      ]),
-      review_configs: canonicalItems(reviewConfigs ?? review_configs, [
-        ["allowedDecisions", "allowed_decisions"],
-        ["actionName", "action_name"],
-      ]),
-    };
-  };
-  const canonical = (value: unknown) =>
-    JSON.stringify(reviewValue(value), (_key, item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-      return Object.fromEntries(
-        Object.entries(item).sort(([a], [b]) => a.localeCompare(b))
-      );
-    });
   const old = new Map(reviewed.map((item) => [item.id, item]));
   const live = new Map(current.map((item) => [item.id, item]));
   return Object.fromEntries(
@@ -146,7 +151,9 @@ export function currentApprovalDecisions(
       const before = old.get(id);
       const after = live.get(id);
       return (
-        before && after && canonical(before.value) === canonical(after.value)
+        before &&
+        after &&
+        approvalReviewKey(before) === approvalReviewKey(after)
       );
     })
   );

@@ -3,6 +3,7 @@ import useSWRInfinite from "swr/infinite";
 import type { Thread, Client } from "@langchain/langgraph-sdk";
 import { useClient } from "@/providers/ClientProvider";
 import { getConfig } from "@/lib/config";
+import { extractStringFromMessageContent } from "@/app/utils/utils";
 
 export interface ThreadItem {
   id: string;
@@ -18,6 +19,7 @@ export interface ThreadItem {
 const DEFAULT_PAGE_SIZE = 20;
 
 const FALLBACK_TITLE_CHARS = 100;
+const RESPONSE_PREVIEW_CHARS = 100;
 // The server names a conversation in the background after its first run
 // finishes (at most ~10 s), so recently finished untitled threads are
 // re-fetched a few times to pick the title up without a manual refresh.
@@ -26,6 +28,15 @@ const TITLE_RECHECK_LIMIT = 3;
 const TITLE_RECHECK_WINDOW_MS = 2 * 60 * 1000;
 
 type TitleRecheck = { updatedAt: number; attempts: number };
+type PreviewMessage = { type?: unknown; content?: unknown };
+
+function getThreadMessages(
+  values: Thread["values"]
+): PreviewMessage[] | undefined {
+  if (values && "messages" in values && Array.isArray(values.messages)) {
+    return values.messages;
+  }
+}
 
 function titleRecheckCount(
   thread: ThreadItem,
@@ -46,11 +57,8 @@ export function deriveMeta(thread: Thread): {
   let description = "";
 
   try {
-    const values = thread.values as {
-      messages?: Array<{ type?: string; content?: unknown }>;
-    };
     const preview = thread.extracted;
-    const messages = values?.messages ?? [
+    const messages = getThreadMessages(thread.values) ?? [
       { type: preview?.firstType, content: preview?.firstContent },
       { type: preview?.secondType, content: preview?.secondContent },
     ];
@@ -72,13 +80,12 @@ export function deriveMeta(thread: Thread): {
             : prefix.slice(0, cut);
       }
     }
-    const firstAi = messages.find((m) => m?.type === "ai");
-    if (firstAi?.content) {
-      const content =
-        typeof firstAi.content === "string"
-          ? firstAi.content
-          : (firstAi.content as Array<{ text?: string }>)[0]?.text || "";
-      description = content.slice(0, 100);
+    for (const message of messages) {
+      if (message?.type !== "ai") continue;
+      const text = extractStringFromMessageContent(message).trim();
+      if (!text) continue;
+      description = text.slice(0, RESPONSE_PREVIEW_CHARS);
+      break;
     }
   } catch {
     title = `Thread ${thread.thread_id.slice(0, 8)}`;
@@ -96,7 +103,7 @@ export function deriveMeta(thread: Thread): {
   };
 }
 
-/** Fetch sidebar fields and preserve previews for unconventional message orders. */
+/** Fetch sidebar fields and batch-load messages when a projection misses the reply. */
 export async function searchThreadSummaries(
   client: Client,
   query: NonNullable<Parameters<Client["threads"]["search"]>[0]>
@@ -111,18 +118,20 @@ export async function searchThreadSummaries(
       secondContent: "values.messages[1].content",
     },
   });
-  const unusual = rows.filter(
+  const needsMessages = rows.filter(
     ({ extracted, values }) =>
-      !values &&
-      (!extracted ||
-        (extracted?.firstType != null && extracted.firstType !== "human") ||
-        (extracted?.secondType != null && extracted.secondType !== "ai"))
+      !getThreadMessages(values) &&
+      (extracted?.firstType !== "human" ||
+        extracted?.secondType !== "ai" ||
+        !extractStringFromMessageContent({
+          content: extracted.secondContent,
+        }).trim())
   );
-  if (!unusual.length) return rows;
+  if (!needsMessages.length) return rows;
   const fullRows = await client.threads.search({
     metadata: query.metadata,
-    ids: unusual.map((row) => row.thread_id),
-    limit: unusual.length,
+    ids: needsMessages.map((row) => row.thread_id),
+    limit: needsMessages.length,
     select: ["thread_id", "values"],
   });
   const valuesById = new Map(

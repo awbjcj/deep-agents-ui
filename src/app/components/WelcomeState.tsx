@@ -88,10 +88,10 @@ export function WelcomeState({
     <section
       aria-labelledby="welcome-title"
       data-agent={welcome.name}
-      className="welcome-state @container/welcome mx-auto flex w-full max-w-[760px] flex-col items-center px-1 py-4 text-center sm:py-12"
+      className="welcome-state @container/welcome mx-auto flex w-full max-w-[760px] flex-col items-center py-4 text-center sm:py-12 [@media(max-height:480px)]:py-1"
     >
       <span
-        className="welcome-mark"
+        className="welcome-mark inline-flex [@media(max-height:480px)]:hidden"
         aria-hidden="true"
       >
         <Mark
@@ -101,11 +101,11 @@ export function WelcomeState({
       </span>
       <h2
         id="welcome-title"
-        className="mt-4 text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance sm:mt-5 sm:text-3xl"
+        className="mt-4 text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance sm:mt-5 sm:text-3xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xl"
       >
         {welcome.headline}
       </h2>
-      <p className="text-muted-foreground mt-2.5 max-w-136 text-sm leading-relaxed font-normal text-balance sm:mt-3">
+      <p className="text-muted-foreground mt-2.5 mb-0 max-w-136 text-sm leading-relaxed font-normal text-balance sm:mt-3">
         {welcome.lede}
       </p>
 

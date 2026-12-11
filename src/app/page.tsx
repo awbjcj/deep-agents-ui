@@ -245,6 +245,8 @@ function HomePageInner({
             ? "threads"
             : null
       : null);
+  const threadsActive =
+    !!sidebar && (!compactLayout || overlayPanel === "threads");
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const isAdmin = user?.role === "admin";
   const {
@@ -336,11 +338,12 @@ function HomePageInner({
         : overlayPanel === "workspace"
           ? "Workspace"
           : "Admin console";
-    const previous = panel?.contains(active)
-      ? document.querySelector<HTMLButtonElement>(
-          `button[aria-label="${triggerLabel}"]`
-        )
-      : active;
+    const previous =
+      active === document.body || panel?.contains(active)
+        ? document.querySelector<HTMLButtonElement>(
+            `button[aria-label="${triggerLabel}"]`
+          )
+        : active;
     if (!panel?.contains(active)) panel?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -553,15 +556,15 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="border-border bg-card/70 sticky top-0 z-40 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-4 border-b px-6 py-2 backdrop-blur-sm max-[430px]:flex-col max-[430px]:items-stretch max-sm:gap-2 max-sm:px-3">
+        <header className="border-border bg-card/70 sticky top-0 z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 backdrop-blur-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-4 lg:px-6">
           {/* Orange accent underline */}
           <div
             className="pointer-events-none absolute -bottom-px left-0 h-[2px] w-24"
             style={{ background: "var(--aptiv-orange)" }}
           />
 
-          <div className="flex min-w-0 items-center gap-4 max-[430px]:justify-between max-sm:gap-2">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="min-h-touch flex min-w-0 items-center gap-1 sm:gap-2 lg:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
               <img
                 src={
                   theme === "dark"
@@ -571,49 +574,53 @@ function HomePageInner({
                 alt="Aptiv"
                 width={76}
                 height={22}
-                className="h-[20px] w-auto shrink-0"
+                className="h-4 w-auto shrink-0 sm:h-5"
               />
               <span
                 className="bg-border h-5 w-px max-lg:hidden"
                 aria-hidden="true"
               />
-              <h1 className="sr-only min-w-0 text-sm font-semibold tracking-tight wrap-break-word max-[430px]:not-sr-only xl:not-sr-only">
+              <h1 className="min-w-0 text-xs leading-tight font-semibold tracking-tight wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
                 VSDA Deep Agent
               </h1>
             </div>
-            {!sidebar && (
-              <HeaderButton
-                variant="ghost"
-                aria-label="Threads"
-                onClick={() => {
-                  if (compactLayout) {
-                    if (!allowSettingsLeave()) return;
-                    setWorkspaceOpen(false);
-                    setAdminOpen(false);
-                    setExpandedPanel(null);
-                  }
-                  void setSidebar("1");
-                }}
-                className="max-lg:size-touch max-lg:p-0"
+            <HeaderButton
+              variant="ghost"
+              aria-label="Threads"
+              aria-pressed={threadsActive}
+              aria-description={
+                interruptCount > 0
+                  ? `${interruptCount} ${interruptCount === 1 ? "thread needs" : "threads need"} a review`
+                  : undefined
+              }
+              onClick={() => {
+                if (threadsActive) {
+                  handleSidebarClose();
+                  return;
+                }
+                if (compactLayout) {
+                  if (!allowSettingsLeave()) return;
+                  setWorkspaceOpen(false);
+                  setAdminOpen(false);
+                  setExpandedPanel(null);
+                }
+                void setSidebar("1");
+              }}
+              className="aria-pressed:bg-primary/10 aria-pressed:text-primary max-lg:size-touch max-lg:p-0"
+            >
+              <span
+                className="relative"
+                aria-hidden="true"
               >
-                <MessagesSquare className="h-4 w-4" />
-                <span className="max-lg:hidden">Threads</span>
+                <MessagesSquare />
                 {interruptCount > 0 && (
-                  <span
-                    className="ml-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold text-white"
-                    style={{ background: "var(--aptiv-orange)" }}
-                  >
-                    {interruptCount}
+                  <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                    {interruptCount > 99 ? "99+" : interruptCount}
                   </span>
                 )}
-              </HeaderButton>
-            )}
-          </div>
-
-          <div
-            ref={sidePanel.headerActionsRef}
-            className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:ml-0 max-[430px]:justify-between max-sm:ml-auto max-sm:gap-1"
-          >
+              </span>
+              <span className="max-lg:hidden">Threads</span>
+            </HeaderButton>
             {personalCopilotConnected && (
               <HeaderButton
                 variant="ghost"
@@ -621,7 +628,7 @@ function HomePageInner({
                 aria-label={`Open Connections. ${personalCopilotBadgeLabel}`}
                 onClick={requestConnectivityFocus}
                 className={cn(
-                  "max-lg:size-touch max-lg:p-0",
+                  "max-xl:size-touch max-xl:p-0",
                   personalCopilotStatus === "active"
                     ? "text-(--color-primary)"
                     : "text-(--color-warning)"
@@ -638,11 +645,17 @@ function HomePageInner({
                     aria-hidden="true"
                   />
                 )}
-                <span className="hidden max-w-48 truncate text-xs font-semibold lg:inline">
+                <span className="hidden max-w-48 truncate text-xs font-semibold xl:inline">
                   {personalCopilotBadgeLabel}
                 </span>
               </HeaderButton>
             )}
+          </div>
+
+          <div
+            ref={sidePanel.headerActionsRef}
+            className="flex min-w-0 flex-wrap items-center justify-between gap-1 sm:ml-auto sm:justify-end md:gap-2"
+          >
             <HeaderButton
               variant="ghost"
               aria-label="Scheduled tasks"
@@ -684,7 +697,7 @@ function HomePageInner({
               aria-hidden="true"
               className="bg-border mx-1 hidden h-6 w-px md:block"
             />
-            <span className="max-sm:hidden">
+            <span className="max-md:hidden">
               <ThemeToggle variant="icon" />
             </span>
             <HeaderButton
@@ -765,7 +778,7 @@ function HomePageInner({
                   iconOnly
                   onClick={() => setAccountDialogOpen(true)}
                   aria-label="Account settings"
-                  className="text-muted-foreground hover:text-foreground max-sm:hidden"
+                  className="text-muted-foreground hover:text-foreground max-md:hidden"
                 >
                   <UserCog className="h-4 w-4" />
                 </HeaderButton>

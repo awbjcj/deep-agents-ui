@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
 import { isActiveJobStatus } from "@/lib/code-analysis";
+import { canRetryPlasticLicense } from "@/lib/code-analysis/status";
 import type { ResolvedTarget } from "@/lib/code-workspace";
 import { PreparedDependencies } from "./PreparedDependencies";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -31,6 +32,7 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
   accountId,
   open,
   chatBusy,
+  analysisRunning,
   onJobSubmitted,
   onReleaseAvailabilityChange,
 }: {
@@ -38,6 +40,7 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
   accountId: string;
   open: boolean;
   chatBusy: boolean;
+  analysisRunning: boolean;
   onJobSubmitted: () => void;
   onReleaseAvailabilityChange?: (threadId: string, available: boolean) => void;
 }) {
@@ -82,7 +85,8 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
     pairs: [],
     checklist: "",
   });
-  const locked = Boolean(state.busy) || state.running || chatBusy;
+  const locked =
+    Boolean(state.busy) || state.running || chatBusy || analysisRunning;
   const formId = `${id}-analysis-form`;
   const selectedEngine = state.catalog?.engines.find(
     ({ id }) => id === (analysisDraft.engine || state.catalog?.default_engine)
@@ -90,6 +94,9 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
   const statusJob =
     state.analysisJob ?? (state.workspaceReady ? null : state.prepareJob);
   const status = state.analysisJob ? state.analysisStatus : state.prepareStatus;
+  const restoration = state.restoration;
+  const restoringAnalysis = restoration?.operation === "analyze";
+  const restorationError = restoration?.status.error;
   const selectTab = (next: WorkspaceTab, focus = false) => {
     setTab(next);
     content.current?.scrollTo({ top: 0 });
@@ -128,6 +135,8 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
   if (state.analysisExpired)
     summary =
       "Your saved copy expired. Select Prepare workspace to load those versions again.";
+  if (analysisRunning && !state.running)
+    summary = "A code analysis job is running in this conversation.";
   if (chatBusy)
     summary =
       "Wait for the agent to finish this reply before changing the code selection.";
@@ -144,7 +153,7 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
           idPrefix={id}
           label="Repository workspace sections"
           activation="manual"
-          className="grid max-w-sm flex-1 grid-cols-2 px-2 [&>button]:min-w-0 [&>button]:flex-col [&>button]:px-1 @[360px]/panel:[&>button]:flex-row [&>button_[data-slot=panel-tab-label]]:whitespace-nowrap"
+          className="grid max-w-sm flex-1 grid-cols-2 px-2 [&>button]:min-w-0 [&>button]:flex-col [&>button]:px-1 @[360px]/panel:[&>button]:flex-row [&>button_[data-slot=panel-tab-label]]:wrap-anywhere [&>button_[data-slot=panel-tab-label]]:whitespace-normal"
         />
         {state.prepareJob && (
           <Button
@@ -170,22 +179,38 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
         tabIndex={0}
         className="focus-visible:ring-ring min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-inset"
       >
-        {state.restoring && (
+        {restoration && (
           <div className="border-border bg-muted/30 space-y-2 border-b px-4 py-3 text-sm sm:px-6">
             <p role="status">
-              {state.prepareStatus.error || state.analysisStatus.error
-                ? "Couldn’t reconnect to the checkout. Retrying…"
-                : "Restoring this conversation’s checkout…"}
+              {restorationError
+                ? `${restorationError}${restoration.status.retrying ? " Retrying…" : ""}`
+                : restoringAnalysis
+                  ? "Restoring this conversation’s analysis…"
+                  : "Restoring this conversation’s checkout…"}
             </p>
-            {(state.prepareStatus.error || state.analysisStatus.error) && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-touch"
-                onClick={state.forgetUnavailable}
-              >
-                Start a new selection
-              </Button>
+            {restorationError && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-touch"
+                  onClick={() => void restoration.status.refresh()}
+                >
+                  Refresh status
+                </Button>
+                {!restoration.status.retrying && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-touch"
+                    onClick={state.forgetUnavailable}
+                  >
+                    {restoringAnalysis
+                      ? "Dismiss unavailable analysis"
+                      : "Start a new selection"}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -254,7 +279,15 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
           key={statusJob.job_id}
           job={statusJob}
           error={status.error}
+          retrying={status.retrying}
+          refresh={status.refresh}
           cancel={status.cancel}
+          retryLicense={
+            canRetryPlasticLicense(statusJob)
+              ? () => state.retry(statusJob.job_id)
+              : undefined
+          }
+          retryDisabled={locked}
         />
       )}
       <WorkspaceFooter
@@ -270,7 +303,12 @@ export const WorkspaceFlow = memo(function WorkspaceFlow({
         confirmRelease={confirmRelease}
         onCancelRelease={() => {
           setConfirmRelease(false);
-          requestAnimationFrame(() => releaseButton.current?.focus());
+          requestAnimationFrame(() =>
+            (
+              releaseButton.current ??
+              document.getElementById(`${id}-tab-${tab}`)
+            )?.focus()
+          );
         }}
       >
         {tab === "analysis" ? (

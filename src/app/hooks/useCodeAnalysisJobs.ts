@@ -83,6 +83,7 @@ export function useCodeAnalysisJobs(
   return {
     jobs: snapshot.jobs,
     error: snapshot.error,
+    retrying: snapshot.retrying,
     anchors: snapshot.anchors,
   };
 }

@@ -32,7 +32,7 @@ import { FileSuggestions, SkillSuggestions } from "./ReferenceSuggestions";
 import { SuggestionPanel } from "./SuggestionPanel";
 
 const textLayout =
-  "w-full whitespace-pre-wrap wrap-break-word px-4 py-4 text-base leading-6";
+  "w-full whitespace-pre-wrap wrap-break-word px-4 py-4 text-base leading-6 [@media(max-height:480px)]:py-3";
 
 export interface ReferenceInsertion {
   text: string;
@@ -359,7 +359,7 @@ export function ReferenceInput({
         placeholder={isLoading ? "Add a follow-up…" : "Enter your message…"}
         className={cn(
           textLayout,
-          "text-foreground placeholder:text-muted-foreground relative block max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0"
+          "text-foreground placeholder:text-muted-foreground relative block max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0 [@media(max-height:480px)]:min-h-14"
         )}
         rows={1}
       />

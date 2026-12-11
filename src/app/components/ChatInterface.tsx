@@ -31,6 +31,7 @@ import { WelcomeState } from "./WelcomeState";
 import { TaskOutcomeStatus } from "./TaskOutcomeStatus";
 import { CodeAnalysisJobs } from "./CodeAnalysisJobs";
 import { useCodeAnalysisJobs } from "@/app/hooks/useCodeAnalysisJobs";
+import { shouldPoll } from "@/lib/code-analysis";
 import {
   EMPTY_JOB_GROUPS,
   groupAnalysisJobs,
@@ -308,6 +309,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       jobs,
       anchors,
       error: analysisError,
+      retrying: analysisRetrying,
     } = useCodeAnalysisJobs(
       canUseCodeAnalyzer(user) && !isThreadLoading && !historyError
         ? threadId
@@ -417,35 +419,32 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     }, [ui]);
 
     return (
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Sticky banner stack lives outside the scroll container so urgent
-          notifications (e.g. expired tokens) stay visible while the user
-          scrolls long conversations. */}
-        <div className="mx-auto w-full max-w-[1120px]">
-          <NotificationBanner />
-        </div>
+      <div className="relative grid min-h-0 min-w-0 flex-1 grid-rows-[fit-content(28%)_minmax(0,1fr)_auto] overflow-hidden [@media(max-height:480px)]:grid-rows-[auto_minmax(0,1fr)_auto]">
+        <NotificationBanner />
         {/* use-stick-to-bottom owns the scroll position. Browser scroll
             anchoring can nudge scrollTop up a pixel on re-render, which the
             hook reads as the user scrolling away, so following stops. */}
+        {/* Only the transcript follows new messages. Welcome prompts start at the top. */}
         <div
-          className="focus-visible:ring-ring flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+          key={showWelcome ? "welcome" : "transcript"}
+          className="focus-visible:ring-ring row-start-2 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
           id="conversation"
           role="region"
           tabIndex={0}
           aria-label="Conversation"
-          ref={scrollRef}
+          ref={showWelcome ? undefined : scrollRef}
           onWheel={(event) => {
             // Mixed x/y overflow prevents the hook's wheel ancestor lookup
             // from recognizing this viewport while a resize is in flight.
-            if (event.deltaY < 0) stopScroll();
+            if (!showWelcome && event.deltaY < 0) stopScroll();
           }}
         >
           <div
             className={cn(
-              "mx-auto w-full max-w-[960px] px-4 pt-4 pb-6 sm:px-6",
+              "mx-auto w-full max-w-[960px] px-3 pt-3 pb-6 sm:px-6 sm:pt-4",
               showWelcome && "flex min-h-full flex-col justify-center"
             )}
-            ref={contentRef}
+            ref={showWelcome ? undefined : contentRef}
           >
             {historyError && (
               <div
@@ -559,18 +558,30 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </FileOpenerProvider>
             )}
             {analysisError && (
-              <p
-                role="status"
-                className="text-muted-foreground text-sm"
-              >
-                Analysis progress is temporarily unavailable. Retrying
-                automatically.
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p
+                  role="status"
+                  className="text-muted-foreground text-sm"
+                >
+                  Analysis progress is unavailable.
+                  {analysisRetrying && " Retrying automatically."}
+                </p>
+                {!analysisRetrying && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={refreshAnalysis}
+                  >
+                    Refresh analysis jobs
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>
 
-        <div className="pointer-events-none relative shrink-0">
+        <div className="pointer-events-none relative row-start-3 min-w-0">
           {!isAtBottom && processedMessages.length > 0 && (
             <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex justify-center pb-3">
               <Button
@@ -597,12 +608,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           )}
           <div
             className={cn(
-              // NOTE: intentionally NOT `overflow-hidden`. The attach menu opens
-              // upward (`bottom-full`) and, in the compact empty-thread state, it
-              // extends past the top edge of this box. Clipping here would hide it
-              // behind the chatbox; instead we round the inner top panel below so
-              // the corners stay clean while the menu can render on top.
-              "border-border bg-card focus-within:border-ring focus-within:ring-ring/20 @container/composer pointer-events-auto mb-3 flex min-w-0 shrink-0 flex-col rounded-2xl border shadow-md shadow-black/4 focus-within:ring-2 sm:mb-5",
+              "border-border bg-card focus-within:border-ring focus-within:ring-ring/20 @container/composer pointer-events-auto mb-3 flex min-w-0 flex-col rounded-2xl border shadow-md shadow-black/4 focus-within:ring-2 sm:mb-5 [@media(max-height:480px)]:mb-2",
               "mx-auto w-[calc(100%-24px)] max-w-[960px] sm:w-[calc(100%-32px)]"
             )}
           >
@@ -838,6 +844,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                   threadId={analysisThreadId}
                   ensureThreadId={ensureThreadId}
                   chatBusy={isLoading || isThreadLoading || hasPendingApproval}
+                  analysisRunning={jobs.some((job) => shouldPoll(job.status))}
                   open={workspaceOpen}
                   onOpenChange={setWorkspaceOpen}
                   onJobSubmitted={refreshAnalysis}

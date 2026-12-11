@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AnalysisJobView } from "../code-analysis";
 
 export const engineIdSchema = z.enum(["deep_agent", "copilot"]);
 export type AnalysisEngine = z.infer<typeof engineIdSchema>;
@@ -31,4 +32,37 @@ export function isFailedJobStatus(status: string): boolean {
 /** Keep polling only while the worker is in a known non-terminal state. */
 export function shouldPoll(status: string): boolean {
   return isActiveJobStatus(status);
+}
+
+export function isOlderJobSnapshot(
+  current: AnalysisJobView,
+  incoming: AnalysisJobView
+) {
+  if (isActiveJobStatus(incoming.status)) {
+    if (
+      isFailedJobStatus(current.status) ||
+      current.status === "succeeded" ||
+      current.status === "cancelled"
+    )
+      return true;
+    if (
+      current.status === "cancel_requested" &&
+      incoming.status !== "cancel_requested"
+    )
+      return true;
+    if (current.status === "running" && incoming.status === "queued")
+      return true;
+  }
+  return (
+    Date.parse(incoming.updated_at ?? "") < Date.parse(current.updated_at ?? "")
+  );
+}
+
+export function canRetryPlasticLicense(job: AnalysisJobView | null) {
+  return (
+    job?.status === "failed" &&
+    job.error_code === "plastic_license_invalid" &&
+    (job.operation === "prepare" || job.operation === "analyze") &&
+    !job.payload?.workspace_handle
+  );
 }
