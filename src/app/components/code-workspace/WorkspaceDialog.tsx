@@ -12,7 +12,7 @@ export function WorkspaceDialog({ children }: { children: ReactNode }) {
   return (
     <DialogContent
       motion={false}
-      className="flex h-[calc(100dvh-2rem)] max-h-192 max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none [&_p]:mb-0"
+      className="flex h-[calc(100dvh-2rem)] max-h-192 w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl sm:p-0 [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none [&_p]:mb-0"
     >
       <DialogHeader className="border-border bg-card shrink-0 border-b px-4 py-4 pr-12 text-left sm:px-6 sm:pr-14">
         <DialogTitle className="flex min-w-0 items-center gap-2 text-base font-semibold">

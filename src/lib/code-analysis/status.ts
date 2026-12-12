@@ -58,6 +58,9 @@ export function isOlderJobSnapshot(
   );
 }
 
+export const PLASTIC_LICENSE_RENEWAL_URL =
+  "https://pep.aptiv.com/projectdb/public/?page=get-plastic-license";
+
 export function canRetryPlasticLicense(job: AnalysisJobView | null) {
   return (
     job?.status === "failed" &&

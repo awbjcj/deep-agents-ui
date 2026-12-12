@@ -219,6 +219,14 @@ test(
           await page
             .getByRole("tab", { name: "Tokens", selected: true })
             .waitFor();
+          // Closing via an action button must not return focus to the notice trigger.
+          await page.waitForTimeout(50);
+          assert.notEqual(
+            await page.evaluate(() =>
+              document.activeElement?.textContent?.trim()
+            ),
+            "4 notifications"
+          );
           assert.deepEqual(pageErrors, []);
         } finally {
           await context.close();

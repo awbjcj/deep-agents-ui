@@ -287,6 +287,18 @@ function HomePageInner({
   // ChatProvider (and every memoized consumer below it) is not torn down and
   // re-created the moment the thread list finishes loading.
   const mutateThreadsRef = useRef<(() => void) | null>(null);
+  const releaseThreadsRef = useRef<((ids: readonly string[]) => void) | null>(
+    null
+  );
+  const handleReleaseThreadsReady = useCallback(
+    (fn: (ids: readonly string[]) => void) => {
+      releaseThreadsRef.current = fn;
+    },
+    []
+  );
+  const handleThreadsDeleted = useCallback((ids: readonly string[]) => {
+    releaseThreadsRef.current?.(ids);
+  }, []);
   const handleMutateReady = useCallback((fn: () => void) => {
     mutateThreadsRef.current = fn;
   }, []);
@@ -836,6 +848,7 @@ function HomePageInner({
                 >
                   <ThreadList
                     onThreadSelect={handleThreadSelect}
+                    onThreadsDeleted={handleThreadsDeleted}
                     onMutateReady={handleMutateReady}
                     onClose={handleSidebarClose}
                     onInterruptCountChange={setInterruptCount}
@@ -859,6 +872,7 @@ function HomePageInner({
                 key={user?.user_id ?? "signed-out"}
                 activeAssistant={assistant}
                 onHistoryRevalidate={handleHistoryRevalidate}
+                onReleaseThreadsReady={handleReleaseThreadsReady}
                 userId={user?.user_id}
                 username={user?.username}
                 analysisEngine={config.analysisEngine}

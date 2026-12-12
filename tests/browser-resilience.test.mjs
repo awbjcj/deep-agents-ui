@@ -19,6 +19,8 @@ import {
   readStreamRunId,
   streamRunStorageKey,
 } from "../src/app/utils/threadRecovery.ts";
+import { handlePopoverMenuKeyDown } from "../src/app/utils/popoverMenu.ts";
+import { isThreadUnavailable } from "../src/app/hooks/useRecoverableThread.ts";
 import { clearAuthUser, getAuthUser, saveAuthUser } from "../src/lib/auth.ts";
 import { getConfig, saveAssistantId } from "../src/lib/config.ts";
 
@@ -214,4 +216,83 @@ test("requested run stops are not treated as conversation failures", () => {
   assert.equal(isRunCancellation(named("StreamError")), false);
   assert.equal(isRunCancellation(new TypeError("Failed to fetch")), false);
   assert.equal(isRunCancellation({ name: "UserInterrupt" }), false);
+});
+
+test("popover menu keyboard navigation wraps cleanly and guards empty menus", () => {
+  const focused = [];
+  const makeItem = (name) => ({
+    name,
+    getClientRects: () => [{ width: 100, height: 32 }],
+    focus: () => focused.push(name),
+  });
+  const items = [makeItem("first"), makeItem("second"), makeItem("third")];
+  const menu = {
+    querySelectorAll: () => items,
+  };
+  const previousDocument = globalThis.document;
+  try {
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: { activeElement: menu },
+    });
+    let prevented = 0;
+    let closed = 0;
+    const key = (k, target = menu) =>
+      handlePopoverMenuKeyDown(
+        {
+          key: k,
+          currentTarget: target,
+          preventDefault: () => {
+            prevented += 1;
+          },
+        },
+        () => {
+          closed += 1;
+        }
+      );
+
+    // ArrowUp from the menu container jumps directly to the last item.
+    key("ArrowUp");
+    assert.deepEqual(focused, ["third"]);
+    // ArrowDown from the container jumps to the first item.
+    key("ArrowDown");
+    assert.deepEqual(focused, ["third", "first"]);
+    assert.equal(prevented, 2);
+
+    // Empty menu must not throw or preventDefault.
+    key("ArrowDown", { querySelectorAll: () => [] });
+    assert.equal(prevented, 2);
+
+    key("Tab");
+    assert.equal(closed, 1);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        value: previousDocument,
+      });
+  }
+});
+
+test("thread unavailability confirms 403/404 against the thread search API", async () => {
+  const makeClient = (result) => ({
+    threads: {
+      search: async () => result,
+    },
+  });
+  assert.equal(
+    await isThreadUnavailable(makeClient([]), "gone", { status: 404 }),
+    true
+  );
+  assert.equal(
+    await isThreadUnavailable(makeClient([{ thread_id: "alive" }]), "alive", {
+      status: 404,
+    }),
+    false
+  );
+  assert.equal(
+    await isThreadUnavailable(makeClient([]), "t1", { status: 500 }),
+    false
+  );
 });

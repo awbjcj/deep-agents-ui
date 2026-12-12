@@ -198,7 +198,7 @@ export function ResponseJobs({
       )}
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl"
+        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl sm:p-0"
         onCloseAutoFocus={(event) => {
           if (!hasJobs && onEmptyClose) {
             event.preventDefault();

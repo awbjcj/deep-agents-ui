@@ -567,6 +567,12 @@ export function useChat({
     cancelQueued: cancelQueuedApprovals,
   } = useApprovalSubmission(approvalScope, client);
   const [approvalSnapshotVersion, setApprovalSnapshotVersion] = useState(0);
+  const [recoveredStreamError, setRecoveredStreamError] =
+    useState<unknown>(null);
+  const activeStreamError =
+    stream.error && stream.error !== recoveredStreamError
+      ? stream.error
+      : undefined;
   // The SDK also reports a breakpoint when a checkpoint lists next nodes
   // without an interrupt. Only explicit interrupts need review controls.
   const reviewInterrupts = stream.interrupts.filter(
@@ -577,7 +583,7 @@ export function useChat({
     approvalSubmittingIds,
     JSON.stringify([approvalScope, approvalSnapshotVersion]),
     client,
-    Boolean(stream.error),
+    Boolean(activeStreamError),
     acceptedApprovalIds
   );
   const pendingApprovalsRef = useRef(pendingApprovals);
@@ -586,6 +592,7 @@ export function useChat({
   approvalInFlightRef.current = isApprovalSubmitting;
   useEffect(() => {
     setLiveContextUpdate(null);
+    setRecoveredStreamError(null);
   }, [threadId]);
   useEffect(() => {
     if (stream.isLoading && !stream.interrupts.length) return;
@@ -606,6 +613,7 @@ export function useChat({
     threadLoading: stream.isThreadLoading || threadId !== streamThreadId,
     paused: pendingApprovals.length > 0,
     blockJoin: isApprovalSubmitting,
+    onThreadUnavailable,
     joinStream: (runId) => streamRef.current.joinStream(runId),
     refreshThread: async (isCurrent) => {
       if (!threadId) return;
@@ -656,7 +664,7 @@ export function useChat({
       !!activeAssistant &&
       threadId === streamThreadId &&
       !stream.isThreadLoading &&
-      !stream.error &&
+      !activeStreamError &&
       !historyError &&
       pendingApprovals.length === 0 &&
       !isApprovalSubmitting,
@@ -1668,7 +1676,13 @@ export function useChat({
                   resolved = ids.every(
                     (id) => !pending.some((review) => review.id === id)
                   );
-                  if (resolved) await publishHead(latest, pending);
+                  if (resolved) {
+                    await publishHead(latest, pending);
+                    if (!latest.tasks?.some((task) => Boolean(task.error))) {
+                      setRecoveredStreamError(streamError);
+                    }
+                    onHistoryRevalidate?.();
+                  }
                 }
                 if (!stillCurrent()) return dispatchedIds;
               }
@@ -1745,7 +1759,7 @@ export function useChat({
     // A requested stop is a known outcome, not a conversation failure; the
     // stopped approval stays pending and its own guard covers it.
     failed:
-      (Boolean(stream.error) && !isRunCancellation(stream.error)) ||
+      (Boolean(activeStreamError) && !isRunCancellation(activeStreamError)) ||
       historyError ||
       messageQueue.items.some((item) => item.status === "unknown"),
     pending: reviewInterrupts,

@@ -585,6 +585,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="pointer-coarse:min-h-touch"
                     onClick={refreshAnalysis}
                   >
                     Refresh analysis jobs

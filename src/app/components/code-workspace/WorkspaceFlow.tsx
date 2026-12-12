@@ -15,7 +15,10 @@ import { Button } from "@/components/ui/button";
 import { PanelTabs } from "@/components/ui/panel-tabs";
 import { useRepositoryWorkspace } from "@/app/hooks/useRepositoryWorkspace";
 import { isActiveJobStatus } from "@/lib/code-analysis";
-import { canRetryPlasticLicense } from "@/lib/code-analysis/status";
+import {
+  canRetryPlasticLicense,
+  PLASTIC_LICENSE_RENEWAL_URL,
+} from "@/lib/code-analysis/status";
 import type { ResolvedTarget } from "@/lib/code-workspace";
 import { PreparedDependencies } from "./PreparedDependencies";
 import { WorkspaceDialog } from "./WorkspaceDialog";
@@ -399,7 +402,7 @@ function PlasticLicenseNotice() {
           className="min-h-touch text-foreground h-auto max-w-full px-0 text-left whitespace-normal underline has-[>svg]:px-0"
         >
           <a
-            href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+            href={PLASTIC_LICENSE_RENEWAL_URL}
             target="_blank"
             rel="noopener noreferrer"
           >

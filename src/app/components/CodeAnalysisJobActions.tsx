@@ -24,7 +24,10 @@ import {
   retryLicenseBlockedAnalysis,
   subscribeWorkspaceReleased,
 } from "@/lib/code-analysis/job-store";
-import { canRetryPlasticLicense } from "@/lib/code-analysis/status";
+import {
+  canRetryPlasticLicense,
+  PLASTIC_LICENSE_RENEWAL_URL,
+} from "@/lib/code-analysis/status";
 import { saveBlob } from "@/lib/file-downloads";
 
 const noopUnsubscribe = () => {};
@@ -120,7 +123,7 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
   };
   const stopping = job?.status === "cancel_requested";
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="pointer-coarse:[&_a]:min-h-touch pointer-coarse:[&_button]:min-h-touch flex flex-wrap gap-2">
       {canRetry && !retried && (
         <>
           <Button
@@ -129,7 +132,7 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
             size="sm"
           >
             <a
-              href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+              href={PLASTIC_LICENSE_RENEWAL_URL}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => {

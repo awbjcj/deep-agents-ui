@@ -6,6 +6,7 @@ import {
   memo,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -21,6 +22,7 @@ interface ChatProviderProps {
   children: ReactNode;
   activeAssistant: Assistant | null;
   onHistoryRevalidate?: () => void;
+  onReleaseThreadsReady?: (release: (ids: readonly string[]) => void) => void;
   thread?: UseStreamThread<StateType>;
   userId?: string;
   username?: string;
@@ -76,7 +78,11 @@ const ChatSession = memo(function ChatSession({
   return null;
 });
 
-export function ChatProvider({ children, ...options }: ChatProviderProps) {
+export function ChatProvider({
+  children,
+  onReleaseThreadsReady,
+  ...options
+}: ChatProviderProps) {
   const [threadId, setThreadId] = useQueryState("threadId");
   const client = useClient();
   const assistantId = options.activeAssistant?.assistant_id;
@@ -153,17 +159,29 @@ export function ChatProvider({ children, ...options }: ChatProviderProps) {
     []
   );
 
+  const releaseThreads = useCallback((ids: readonly string[]) => {
+    if (!ids.length) return;
+    setSessions((previous) => {
+      let retained: Map<string, number> | null = null;
+      for (const id of ids) {
+        if (!previous.retained.has(id)) continue;
+        retained ??= new Map(previous.retained);
+        retained.delete(id);
+      }
+      return retained ? { ...previous, retained } : previous;
+    });
+  }, []);
+
+  useEffect(() => {
+    onReleaseThreadsReady?.(releaseThreads);
+  }, [onReleaseThreadsReady, releaseThreads]);
+
   const handleThreadUnavailable = useCallback(
     (id: string) => {
-      setSessions((previous) => {
-        if (!previous.retained.has(id)) return previous;
-        const retained = new Map(previous.retained);
-        retained.delete(id);
-        return { ...previous, retained };
-      });
+      releaseThreads([id]);
       if (currentThreadId.current === id) void setThreadId(null);
     },
-    [setThreadId]
+    [releaseThreads, setThreadId]
   );
   const selectedKey =
     (threadId ? sessions.retained.get(threadId) : undefined) ??

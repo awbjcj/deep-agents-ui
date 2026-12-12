@@ -30,11 +30,16 @@ const TITLE_RECHECK_WINDOW_MS = 2 * 60 * 1000;
 type TitleRecheck = { updatedAt: number; attempts: number };
 type PreviewMessage = { type?: unknown; content?: unknown };
 
-function getThreadMessages(
-  values: Thread["values"]
-): PreviewMessage[] | undefined {
-  if (values && "messages" in values && Array.isArray(values.messages)) {
-    return values.messages;
+function getThreadMessages(thread: Thread): PreviewMessage[] | undefined {
+  if (
+    thread.values &&
+    "messages" in thread.values &&
+    Array.isArray(thread.values.messages)
+  ) {
+    return thread.values.messages;
+  }
+  if (Array.isArray(thread.extracted?.messages)) {
+    return thread.extracted.messages;
   }
 }
 
@@ -58,16 +63,13 @@ export function deriveMeta(thread: Thread): {
 
   try {
     const preview = thread.extracted;
-    const messages = getThreadMessages(thread.values) ?? [
+    const messages = getThreadMessages(thread) ?? [
       { type: preview?.firstType, content: preview?.firstContent },
       { type: preview?.secondType, content: preview?.secondContent },
     ];
     const firstHuman = messages.find((m) => m?.type === "human");
     if (firstHuman?.content) {
-      const content =
-        typeof firstHuman.content === "string"
-          ? firstHuman.content
-          : (firstHuman.content as Array<{ text?: string }>)[0]?.text || "";
+      const content = extractStringFromMessageContent(firstHuman);
       const normalized = content.replace(/\s+/g, " ").trim();
       if (normalized.length <= FALLBACK_TITLE_CHARS) {
         title = normalized || title;
@@ -118,29 +120,54 @@ export async function searchThreadSummaries(
       secondContent: "values.messages[1].content",
     },
   });
-  const needsMessages = rows.filter(
-    ({ extracted, values }) =>
-      !getThreadMessages(values) &&
-      (extracted?.firstType !== "human" ||
-        extracted?.secondType !== "ai" ||
-        !extractStringFromMessageContent({
-          content: extracted.secondContent,
-        }).trim())
-  );
-  if (!needsMessages.length) return rows;
-  const fullRows = await client.threads.search({
-    metadata: query.metadata,
-    ids: needsMessages.map((row) => row.thread_id),
-    limit: needsMessages.length,
-    select: ["thread_id", "values"],
+  const needsMessages = rows.filter((row) => {
+    if (getThreadMessages(row)) return false;
+    const { extracted } = row;
+    // A single-human draft has no second message yet; fetching full history is wasted.
+    if (extracted?.firstType === "human" && extracted?.secondType == null) {
+      return false;
+    }
+    return (
+      extracted?.firstType !== "human" ||
+      extracted?.secondType !== "ai" ||
+      !extractStringFromMessageContent({
+        content: extracted.secondContent,
+      }).trim()
+    );
   });
-  const valuesById = new Map(
-    fullRows.map((row) => [row.thread_id, row.values])
-  );
-  return rows.map((row) => ({
-    ...row,
-    values: valuesById.get(row.thread_id) ?? row.values,
-  }));
+  if (!needsMessages.length) return rows;
+  // Prefer extracting only values.messages when the server supports extract so
+  // large values.files / base64 source_image_attachments are not transferred.
+  const supportsExtract = rows.some((row) => row.extracted != null);
+  let detailRows: Thread[];
+  try {
+    detailRows = await client.threads.search({
+      metadata: query.metadata,
+      ids: needsMessages.map((row) => row.thread_id),
+      limit: needsMessages.length,
+      ...(supportsExtract
+        ? {
+            select: ["thread_id"],
+            extract: { messages: "values.messages" },
+          }
+        : { select: ["thread_id", "values"] }),
+    });
+  } catch {
+    // Keep valid metadata and titles when secondary preview enrichment fails.
+    return rows;
+  }
+  const detailsById = new Map(detailRows.map((row) => [row.thread_id, row]));
+  return rows.map((row) => {
+    const detail = detailsById.get(row.thread_id);
+    if (!detail) return row;
+    return {
+      ...row,
+      values: detail.values ?? row.values,
+      extracted: detail.extracted
+        ? { ...row.extracted, ...detail.extracted }
+        : row.extracted,
+    };
+  });
 }
 
 /** Return recently finished, untitled threads whose title may still arrive. */

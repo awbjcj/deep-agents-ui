@@ -190,6 +190,7 @@ function SelectionControl({
 
 interface ThreadListProps {
   onThreadSelect: (id: string | null) => void;
+  onThreadsDeleted?: (ids: readonly string[]) => void;
   onMutateReady?: (mutate: () => void) => void;
   onClose?: () => void;
   onInterruptCountChange?: (count: number) => void;
@@ -198,6 +199,7 @@ interface ThreadListProps {
 
 export function ThreadList({
   onThreadSelect,
+  onThreadsDeleted,
   onMutateReady,
   onClose,
   onInterruptCountChange,
@@ -404,6 +406,7 @@ export function ThreadList({
     const nextThread = flattened[idx + 1] ?? flattened[idx - 1] ?? null;
     try {
       await client.threads.delete(deleteTargetId);
+      onThreadsDeleted?.([deleteTargetId]);
       if (isCurrentThread) {
         onThreadSelect(nextThread?.id ?? null);
       }
@@ -421,6 +424,7 @@ export function ThreadList({
     flattened,
     client,
     onThreadSelect,
+    onThreadsDeleted,
     refreshAfterDelete,
   ]);
 
@@ -431,6 +435,9 @@ export function ThreadList({
     setIsBatchDeleting(true);
     try {
       const result = await deleteThreadsBatch(client, { threadIds });
+      if (result.deletedCount === result.requestedCount) {
+        onThreadsDeleted?.(result.threadIds);
+      }
       if (
         result.deletedCount === result.requestedCount &&
         currentThreadId &&
@@ -474,6 +481,7 @@ export function ThreadList({
     currentThreadId,
     flattened,
     onThreadSelect,
+    onThreadsDeleted,
     selectedIds,
     selectedThreads,
     refreshAfterDelete,

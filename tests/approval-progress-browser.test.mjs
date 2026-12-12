@@ -455,6 +455,12 @@ test(
       .waitFor();
     assert.equal(await approved.count(), 0);
     assert.equal(h.submissions.length, 1);
+    // Recovering a committed checkpoint clears the stream error so automatic modes stay usable.
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.page
+      .getByRole("combobox", { name: /^Approval mode: Allow reads/ })
+      .waitFor();
     assert.deepEqual(h.pageErrors, []);
   }
 );

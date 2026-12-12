@@ -1,28 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link2, Paperclip, Upload } from "lucide-react";
+import {
+  focusableMenuItems,
+  handlePopoverMenuKeyDown,
+} from "@/app/utils/popoverMenu";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
 import { ComposerMenuOption } from "./ComposerMenuOption";
-import { PRESS_FEEDBACK } from "./composerMenuStyles";
 
 const ITEM =
   "group flex w-full rounded-lg px-2 py-2 text-left outline-none transition-colors duration-150 hover:bg-primary/5 focus-visible:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent motion-reduce:transition-none";
 const TILE =
   "bg-primary/10 text-(--color-primary) group-hover:bg-primary/15 group-focus-visible:bg-primary/15 group-disabled:bg-primary/10";
-
-const enabledItems = (menu: HTMLElement | null) =>
-  Array.from(
-    menu?.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)'
-    ) ?? []
-  );
 
 /**
  * Composer attach button and its viewport-bounded menu.
@@ -58,29 +53,6 @@ export function AttachMenu({
     if (disabled) setOpen(false);
   }, [disabled]);
 
-  function onMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Tab") {
-      close();
-      return;
-    }
-    const list = enabledItems(menu.current);
-    if (!list.length) return;
-    const index = list.indexOf(document.activeElement as HTMLButtonElement);
-    const next =
-      event.key === "ArrowDown"
-        ? (index + 1) % list.length
-        : event.key === "ArrowUp"
-          ? (index - 1 + list.length) % list.length
-          : event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? list.length - 1
-              : -1;
-    if (next < 0) return;
-    event.preventDefault();
-    list[next].focus();
-  }
-
   return (
     <Popover
       open={open}
@@ -94,10 +66,7 @@ export function AttachMenu({
           size="icon"
           aria-label="Attach files"
           aria-haspopup="menu"
-          className={cn(
-            "text-muted-foreground hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground dark:aria-expanded:bg-accent/60 h-9 w-9 rounded-lg",
-            PRESS_FEEDBACK
-          )}
+          className="text-muted-foreground hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground dark:aria-expanded:bg-accent/60 h-9 w-9 rounded-lg"
           disabled={disabled}
           title={disabledReason}
         >
@@ -116,14 +85,14 @@ export function AttachMenu({
         collisionPadding={8}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          enabledItems(menu.current)[0]?.focus();
+          focusableMenuItems(menu.current)[0]?.focus();
         }}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           close();
         }}
-        onKeyDown={onMenuKeyDown}
+        onKeyDown={(event) => handlePopoverMenuKeyDown(event, close)}
         className="w-64 max-w-(--radix-popover-content-available-width) overscroll-contain p-1"
       >
         <button

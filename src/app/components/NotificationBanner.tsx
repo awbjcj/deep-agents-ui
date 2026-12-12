@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -190,6 +190,7 @@ function NotificationCard({
 }
 
 export function NotificationBanner() {
+  const actionOpenedRef = useRef(false);
   const shortViewport = useSyncExternalStore(
     subscribeToShortViewport,
     () => window.matchMedia(SHORT_CHAT_VIEWPORT).matches,
@@ -217,6 +218,7 @@ export function NotificationBanner() {
   }
 
   function openNotice(notice: UserNotification) {
+    actionOpenedRef.current = true;
     const requestId = notice.action_params?.request_id;
     if (notice.action_target === "account_requests" && requestId) {
       requestAccountRequestsFocus(requestId);
@@ -267,6 +269,12 @@ export function NotificationBanner() {
             align="start"
             collisionPadding={8}
             aria-label="Notifications"
+            onCloseAutoFocus={(event) => {
+              if (actionOpenedRef.current) {
+                actionOpenedRef.current = false;
+                event.preventDefault();
+              }
+            }}
             className="@container/notices w-96 max-w-(--radix-popover-content-available-width) space-y-2 overscroll-contain p-2"
           >
             {cards}
