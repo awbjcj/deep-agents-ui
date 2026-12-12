@@ -20,7 +20,7 @@ export function ComposerShortcuts({
 
   return (
     <div className="@container flex min-w-9 flex-1 items-center">
-      <span className="text-muted-foreground hidden text-xs whitespace-nowrap @xs:inline">
+      <span className="text-muted-foreground hidden text-xs whitespace-nowrap @[23rem]:inline">
         {hint}
       </span>
       <Tooltip
@@ -34,7 +34,7 @@ export function ComposerShortcuts({
             size="icon"
             aria-label="Message shortcuts"
             onClick={() => setOpen(true)}
-            className="text-muted-foreground hover:text-foreground h-9 w-9 rounded-lg transition-none @xs:hidden"
+            className="text-muted-foreground hover:text-foreground h-9 w-9 rounded-lg transition-none @[23rem]:hidden"
           >
             <Info
               className="h-3.5 w-3.5"

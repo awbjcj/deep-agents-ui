@@ -419,7 +419,16 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     }, [ui]);
 
     return (
-      <div className="relative grid min-h-0 min-w-0 flex-1 grid-rows-[fit-content(28%)_minmax(0,1fr)_auto] overflow-hidden [@media(max-height:480px)]:grid-rows-[auto_minmax(0,1fr)_auto]">
+      <div
+        className={cn(
+          "relative grid min-h-0 min-w-0 flex-1 overflow-hidden",
+          // In empty chats, equal spacers center the prompts and composer together.
+          // Only the prompt row shrinks and scrolls when the keyboard opens.
+          showWelcome
+            ? "grid-rows-[fit-content(28%)_1fr_minmax(0,max-content)_auto_1fr] [@media(max-height:480px)]:grid-rows-[auto_0_minmax(0,1fr)_auto_0]"
+            : "grid-rows-[fit-content(28%)_minmax(0,1fr)_auto] [@media(max-height:480px)]:grid-rows-[auto_minmax(0,1fr)_auto]"
+        )}
+      >
         <NotificationBanner />
         {/* use-stick-to-bottom owns the scroll position. Browser scroll
             anchoring can nudge scrollTop up a pixel on re-render, which the
@@ -427,7 +436,10 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         {/* Only the transcript follows new messages. Welcome prompts start at the top. */}
         <div
           key={showWelcome ? "welcome" : "transcript"}
-          className="focus-visible:ring-ring row-start-2 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+          className={cn(
+            "focus-visible:ring-ring min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+            showWelcome ? "row-start-3" : "row-start-2"
+          )}
           id="conversation"
           role="region"
           tabIndex={0}
@@ -441,8 +453,10 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         >
           <div
             className={cn(
-              "mx-auto w-full max-w-[960px] px-3 pt-3 pb-6 sm:px-6 sm:pt-4",
-              showWelcome && "flex min-h-full flex-col justify-center"
+              "mx-auto w-full px-3 pt-3 sm:pt-4",
+              showWelcome
+                ? "max-w-[62rem] pb-4 sm:px-4 sm:pb-5"
+                : "max-w-[960px] pb-6 sm:px-6"
             )}
             ref={showWelcome ? undefined : contentRef}
           >
@@ -581,7 +595,12 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           </div>
         </div>
 
-        <div className="pointer-events-none relative row-start-3 min-w-0">
+        <div
+          className={cn(
+            "pointer-events-none relative min-w-0",
+            showWelcome ? "row-start-4" : "row-start-3"
+          )}
+        >
           {!isAtBottom && processedMessages.length > 0 && (
             <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 flex justify-center pb-3">
               <Button
@@ -606,14 +625,9 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </Button>
             </div>
           )}
-          <div
-            className={cn(
-              "border-border bg-card focus-within:border-ring focus-within:ring-ring/20 @container/composer pointer-events-auto mb-3 flex min-w-0 flex-col rounded-2xl border shadow-md shadow-black/4 focus-within:ring-2 sm:mb-5 [@media(max-height:480px)]:mb-2",
-              "mx-auto w-[calc(100%-24px)] max-w-[960px] sm:w-[calc(100%-32px)]"
-            )}
-          >
+          <div className="border-border bg-card focus-within:border-ring focus-within:ring-ring/20 @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-[960px] min-w-0 flex-col rounded-lg border shadow-sm focus-within:ring-2 sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
             {(hasTasks || hasFiles) && (
-              <div className="border-border bg-muted/30 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-2xl border-b empty:hidden">
+              <div className="border-border bg-muted/30 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-lg border-b empty:hidden">
                 {!metaOpen && (
                   <>
                     {(() => {

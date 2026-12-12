@@ -88,7 +88,7 @@ export function WelcomeState({
     <section
       aria-labelledby="welcome-title"
       data-agent={welcome.name}
-      className="welcome-state @container/welcome mx-auto flex w-full max-w-[760px] flex-col items-center py-4 text-center sm:py-12 [@media(max-height:480px)]:py-1"
+      className="welcome-state @container/welcome mx-auto flex w-full flex-col items-center text-center"
     >
       <span
         className="welcome-mark inline-flex [@media(max-height:480px)]:hidden"
@@ -101,15 +101,15 @@ export function WelcomeState({
       </span>
       <h2
         id="welcome-title"
-        className="mt-4 text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance sm:mt-5 sm:text-3xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xl"
+        className="mt-3 text-2xl leading-tight font-semibold text-balance wrap-anywhere @lg/welcome:mt-4 @lg/welcome:text-3xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xl"
       >
         {welcome.headline}
       </h2>
-      <p className="text-muted-foreground mt-2.5 mb-0 max-w-136 text-sm leading-relaxed font-normal text-balance sm:mt-3">
+      <p className="text-muted-foreground mt-2 mb-0 max-w-136 text-sm leading-relaxed font-normal text-balance">
         {welcome.lede}
       </p>
 
-      <div className="mt-5 grid w-full max-w-160 gap-2 text-left @lg/welcome:mt-7 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
+      <div className="mt-5 grid w-full auto-rows-fr gap-2 text-left @lg/welcome:mt-7 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
         {welcome.prompts.map(({ title, prompt, icon }) => {
           const Icon = ICONS[icon];
           return (
@@ -117,13 +117,13 @@ export function WelcomeState({
               key={title}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="starter-card group/starter bg-card/70 focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none sm:p-3"
+              className="starter-card group/starter bg-card border-border focus-visible:ring-ring min-h-touch flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2 text-left focus-visible:ring-2 focus-visible:outline-none @lg/welcome:px-4 @lg/welcome:py-3"
             >
               <span
-                className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--color-primary)"
+                className="flex size-6 shrink-0 items-center justify-center text-(--color-primary)"
                 aria-hidden="true"
               >
-                <Icon size={16} />
+                <Icon size={18} />
               </span>
               <span className="text-foreground min-w-0 flex-1 text-sm font-medium wrap-anywhere">
                 {title}

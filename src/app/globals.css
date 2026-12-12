@@ -141,17 +141,6 @@
     --color-warning: #d97706;
     --color-error: #dc2626;
     --color-background: #f7f7f6;
-    --color-background-gradient:
-      radial-gradient(
-        circle at 0% 0%,
-        rgba(183, 209, 207, 0.35) 0%,
-        transparent 50%
-      ),
-      radial-gradient(
-        circle at 100% 100%,
-        rgba(47, 104, 104, 0.08) 0%,
-        transparent 55%
-      );
     --color-subagent-hover: #e6f0ef;
     --color-surface: #ffffff;
     --color-surface-alt: #f0f1ee;
@@ -417,17 +406,6 @@
     --color-warning: #fbbf24;
     --color-error: #f87171;
     --color-background: #0a0a0a;
-    --color-background-gradient:
-      radial-gradient(
-        circle at 0% 0%,
-        rgba(47, 104, 104, 0.18) 0%,
-        transparent 50%
-      ),
-      radial-gradient(
-        circle at 100% 100%,
-        rgba(248, 64, 24, 0.06) 0%,
-        transparent 55%
-      );
     --color-subagent-hover: #1a2928;
     --color-surface: #171717;
     --color-surface-alt: #202020;
@@ -608,14 +586,11 @@
     line-height: 1.55;
     color: var(--color-text-primary);
     background-color: var(--color-background);
-    background-image: var(--color-background-gradient);
-    background-attachment: fixed;
     /* Slant the upright Formular faces for italics. Keep synthetic bold off
      to avoid smearing glyphs while Formular loads. */
     font-synthesis: style;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    /* font-feature-settings: "ss01", "cv11"; */
   }
 
   body {
@@ -631,7 +606,7 @@
     font-family: var(--font-family-heading);
     font-weight: 700;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: normal;
     color: var(--color-text-primary);
   }
 
@@ -642,7 +617,6 @@
 
   h1 {
     font-size: var(--font-size-3xl);
-    letter-spacing: -0.03em;
   }
   h2 {
     font-size: var(--font-size-2xl);
@@ -918,41 +892,22 @@
 }
 
 /* ─── New-conversation welcome ─────────────────────────────────────── */
-/* The mark echoes the sign-in depth field: a teal node with one orange
-   focal dot, flat surfaces only. */
 .welcome-mark {
-  position: relative;
-  width: 3rem;
-  height: 3rem;
+  width: 2.75rem;
+  height: 2.75rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.875rem;
+  border-radius: 0.5rem;
   color: var(--color-primary);
   background: color-mix(
     in srgb,
     var(--color-primary) 10%,
     var(--color-surface)
   );
-  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 10px 28px -14px color-mix(in srgb, var(--color-primary) 55%, transparent);
-}
-
-.welcome-mark::after {
-  content: "";
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--aptiv-orange);
-  box-shadow: 0 0 0 2px var(--color-background);
 }
 
 .starter-card {
-  transition-property: background-color, transform;
+  transition-property: background-color, border-color, transform;
   transition-duration: 100ms;
   transition-timing-function: var(--ease-out);
 }
@@ -970,7 +925,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .starter-card:hover {
-    background-color: hsl(var(--primary) / 0.06);
+    border-color: var(--color-primary);
+    background-color: var(--color-user-message-bg);
   }
 }
 
@@ -1005,7 +961,6 @@
     0 1px 0 rgba(255, 255, 255, 0.9) inset,
     0 8px 20px -10px rgba(20, 48, 40, 0.16),
     0 32px 80px -24px rgba(20, 48, 40, 0.24);
-  --shadow-card-hover: 0 40px 96px -24px rgba(20, 48, 40, 0.2);
 
   /* Depth field: mineral slate in light, deep green-black in dark. */
   --depth-ground: linear-gradient(145deg, #f3f5f2, #e7eeea 65%, #dce8e2);
@@ -1057,7 +1012,6 @@
   --shadow-card:
     0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.5),
     0 32px 80px -16px rgba(0, 0, 0, 0.65);
-  --shadow-card-hover: 0 40px 96px -24px rgba(0, 0, 0, 0.45);
 
   --depth-ground: linear-gradient(145deg, #080f11, #102422 65%, #132c28);
   --depth-line: #659e91;
@@ -1283,10 +1237,9 @@
 
 .auth-brand__headline {
   margin: 0;
-  font-size: clamp(2rem, 2.6vw, 2.75rem);
+  font-size: 2.25rem;
   font-weight: 700;
   line-height: 1.1;
-  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -1440,27 +1393,8 @@
   padding: 2rem 1.5rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   box-shadow: var(--shadow-card);
-}
-
-/* Fade an additional shadow so the form stays still while users point or type. */
-.auth-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  box-shadow: var(--shadow-card-hover);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 160ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .auth-card:hover::before {
-    opacity: 1;
-  }
 }
 
 @media (min-width: 480px) {
@@ -1486,7 +1420,6 @@
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 

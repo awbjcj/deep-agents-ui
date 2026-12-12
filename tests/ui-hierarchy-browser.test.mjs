@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
+import { loadPlaywright } from "./browser-fixtures.mjs";
 import { DEFAULT_SKILL_LIMITS } from "../src/lib/skill-drafts.ts";
 import {
   authenticatedPage,
@@ -14,8 +15,8 @@ test(
   "auth and workspace layouts keep one title, direct actions, and usable notices",
   { skip: process.env.UI_HIERARCHY_BROWSER_TEST !== "1", timeout: 60_000 },
   async (t) => {
-    const { chromium } = await import(
-      process.env.CHAT_PLAYWRIGHT_MODULE ?? "playwright"
+    const { chromium } = await loadPlaywright(
+      process.env.CHAT_PLAYWRIGHT_MODULE
     );
     const server = await staticServer();
     t.after(() => server.close());

@@ -151,7 +151,7 @@ test(
       jobs = [{ id: "job", model: "test-model", status: "completed" }];
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await background.waitFor();
-      for (const width of [320, 768, 1024, 1440]) {
+      for (const width of [320, 768, 800, 808, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const boxes = await Promise.all(
           [attachment, approvalMode, background].map((control) =>
@@ -181,6 +181,10 @@ test(
         const sendBox = await page
           .getByRole("button", { name: "Send message", exact: true })
           .boundingBox();
+        assert.ok(
+          hintBox.x + hintBox.width <= sendBox.x,
+          `Shortcuts and Send do not overlap at ${width}px`
+        );
         assert.ok(
           Math.abs(sendBox.y + sendBox.height / 2 - centers[0]) < 2,
           `Send stays on the controls row at ${width}px`
@@ -216,9 +220,12 @@ test(
         .waitFor();
       await page.keyboard.press("Escape");
       await background.waitFor({ state: "hidden" });
-      assert.equal(
-        await input.evaluate((el) => el === document.activeElement),
-        true
+      // Radix restores focus after the exiting dialog unmounts.
+      await dialog.waitFor({ state: "detached" });
+      await page.waitForFunction(
+        (el) => el === document.activeElement,
+        await input.elementHandle(),
+        { timeout: 2000 }
       );
       assert.equal(await approvalMode.isVisible(), true);
       assert.deepEqual(pageErrors, []);

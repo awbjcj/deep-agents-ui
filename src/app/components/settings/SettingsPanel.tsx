@@ -31,7 +31,7 @@ export function SettingsPanel<Id extends string>({
   onToggleExpanded?: () => void;
   children: ReactNode;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const [layout, setLayout] = useState<"strip" | "grid" | "side-grid" | "rail">(
     "grid"
   );
@@ -64,14 +64,12 @@ export function SettingsPanel<Id extends string>({
   const section = tabs.find((tab) => tab.id === active);
 
   return (
-    <div
+    <section
       ref={panel}
       className="bg-background @container/panel absolute inset-0 flex min-w-0 flex-col"
     >
       <header className="border-border bg-card flex min-h-14 shrink-0 items-center justify-between gap-3 border-b px-4 @lg/panel:px-6">
-        <h2 className="text-lg leading-tight font-semibold tracking-tight">
-          {title}
-        </h2>
+        <h2 className="text-lg leading-tight font-semibold">{title}</h2>
         <div className="flex shrink-0 items-center gap-1">
           {onToggleExpanded && (
             <Button
@@ -154,6 +152,6 @@ export function SettingsPanel<Id extends string>({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

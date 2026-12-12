@@ -28,6 +28,7 @@ test(
           import { ChatMessage } from "./src/app/components/ChatMessage";
           import { ResponseDetails } from "./src/app/components/ResponseDetails";
           import { ToolCallBox } from "./src/app/components/ToolCallBox";
+          import { PendingToolApprovals } from "./src/app/components/PendingToolApproval";
           import { FileOpenerProvider } from "./src/app/components/FileOpener";
           import { reconcileConversation } from "./src/app/hooks/internal/conversationProjection";
           const artifactStream = { client: { "~ui": { getComponent: async () => "" } } };
@@ -107,7 +108,12 @@ test(
               </FileOpenerProvider>
               <ToolCallBox toolCall={{ id: "report", name: "publish_workspace_file", args: {}, status: "completed", result: "Created conversation files:\\n[report.json](" + reportPath + ")\\nBytes: 15; SHA-256: " + "a".repeat(64) }} files={artifactFiles} />
               {reconcileConversation(null, [orphan, ...(callArrived ? [matchingCall] : []), subagentCall, subagentResult, mediaCall, mediaResult], false).map(row => <ChatMessage {...row} key={row.stableKey} files={{}} sourceImageAttachments={{}} />)}
-              <ToolCallBox toolCall={{ id: "approval", name: "update_ticket", args: { title: "Reviewed" }, status: "interrupted" }} actionRequest={approval} onResume={decision => window.decision = decision} uiComponent={{ id: "approval-artifact", name: "example" }} stream={artifactStream} graphId="fixture" />
+              <ToolCallBox toolCall={{ id: "approval", name: "update_ticket", args: { title: "Reviewed" }, status: "interrupted" }} uiComponent={{ id: "approval-artifact", name: "example" }} stream={artifactStream} graphId="fixture" />
+              <PendingToolApprovals
+                interrupts={approval ? [{ id: "review", value: { action_requests: [approval] } }] : []}
+                submittingIds={[]}
+                onSubmit={decisions => window.decision = decisions}
+              />
               <ResponseDetails message={{ type: "ai", content: "No citations" }} />
             </main>;
           }
@@ -603,20 +609,29 @@ test(
             });
         }
         await page.evaluate(() => window.requestApproval());
-        const approve = page.getByRole("button", {
+        const review = page.getByLabel("Approval for update_ticket", {
+          exact: true,
+        });
+        const approve = review.getByRole("button", {
           name: "Approve",
           exact: true,
         });
         await approve.waitFor();
         assert.equal(
-          await page
-            .getByRole("button", { name: "update_ticket", exact: true })
+          await review
+            .getByRole("button", { name: "Hide arguments", exact: true })
             .getAttribute("aria-expanded"),
           "true"
         );
+        assert.match(
+          await review
+            .getByRole("region", { name: "Action arguments" })
+            .innerText(),
+          /Reviewed/
+        );
         await approve.click();
         assert.deepEqual(await page.evaluate(() => window.decision), {
-          decisions: [{ type: "approve" }],
+          review: { decisions: [{ type: "approve" }] },
         });
       }
       assert.deepEqual(errors, []);

@@ -83,7 +83,7 @@ test(
             })}`
           );
           const switcher = page.getByRole("button", {
-            name: "Switch agent",
+            name: `Switch agent: ${KNOWLEDGE_BASE_ASSISTANT_ID.replace(/^VSDA /, "")}`,
             exact: true,
           });
           await switcher
@@ -222,7 +222,10 @@ test(
           .getByRole("button", { name: /Schedule a Teams meeting/ })
           .waitFor();
         await page
-          .getByRole("button", { name: "Switch agent", exact: true })
+          .getByRole("button", {
+            name: `Switch agent: ${OUTLOOK_ASSISTANT_ID.replace(/^VSDA /, "")}`,
+            exact: true,
+          })
           .click();
         const dialog = page.getByRole("dialog", { name: "Choose an agent" });
         await dialog

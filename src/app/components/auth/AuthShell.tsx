@@ -28,7 +28,7 @@ export function AuthShell({ title, login, children }: AuthShellProps) {
       <AuthBrandPanel />
 
       <div className="auth-panel">
-        <div className="auth-panel__top">
+        <header className="auth-panel__top">
           <span
             className="auth-panel__brand"
             translate="no"
@@ -50,7 +50,7 @@ export function AuthShell({ title, login, children }: AuthShellProps) {
             <span>VSDA Deep Agent</span>
           </span>
           <AuthThemeToggle />
-        </div>
+        </header>
 
         <main
           id="main-content"

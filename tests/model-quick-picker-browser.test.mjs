@@ -111,9 +111,17 @@ test(
       await approval.waitFor();
       await page
         .getByRole("button", {
-          name: "Model: Claude Sonnet 5.5, Medium effort, 8,192 max output tokens",
+          name: "Model: Claude Sonnet 5.5 Medium · 8K",
         })
         .waitFor();
+      assert.equal(
+        await trigger.getAttribute("aria-description"),
+        "Medium effort, 8,192 max output tokens"
+      );
+      assert.equal(
+        await trigger.textContent(),
+        "Claude Sonnet 5.5 Medium · 8K"
+      );
 
       // Sits between the approval mode and the skills/files instructions.
       const [approvalBox, triggerBox, hintBox] = await Promise.all(
@@ -239,9 +247,13 @@ test(
       );
       await page
         .getByRole("button", {
-          name: "Model: GPT-6, Medium effort, 24,576 max output tokens",
+          name: "Model: GPT-6 Medium · 24K",
         })
         .waitFor();
+      assert.equal(
+        await trigger.getAttribute("aria-description"),
+        "Medium effort, 24,576 max output tokens"
+      );
       await expectEventually(() =>
         assert.deepEqual(puts.at(-1), {
           provider: "openai",
@@ -368,7 +380,7 @@ test(
       );
       const trigger = page.getByRole("button", { name: /^Model: / });
       await page
-        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5,/ })
+        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5\b/ })
         .waitFor();
 
       // The open-time refresh reads the old selection, but answers only after
@@ -383,7 +395,7 @@ test(
       await list.waitFor({ state: "hidden" });
       await expectEventually(() => assert.equal(effective.model, "gpt-6"));
       await page.waitForTimeout(2000);
-      await page.getByRole("button", { name: /^Model: GPT-6,/ }).waitFor();
+      await page.getByRole("button", { name: /^Model: GPT-6\b/ }).waitFor();
       assert.equal(
         await page.getByRole("button", { name: /^Model: Claude/ }).count(),
         0,
@@ -537,7 +549,7 @@ test(
       const { page } = first;
       const trigger = page.getByRole("button", { name: /^Model: / });
       await page
-        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5,/ })
+        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5\b/ })
         .waitFor();
       const pickerRead = delayNextGet();
       await trigger.click();
@@ -551,9 +563,9 @@ test(
       await modelSelect.click();
       await page.getByRole("option", { name: /GPT-6/ }).click();
       await page.getByRole("button", { name: "Save custom settings" }).click();
-      await page.getByRole("button", { name: /^Model: GPT-6,/ }).waitFor();
+      await page.getByRole("button", { name: /^Model: GPT-6\b/ }).waitFor();
       await releaseRead(page, pickerRead);
-      assert.match(await trigger.getAttribute("aria-label"), /^Model: GPT-6,/);
+      assert.match(await trigger.getAttribute("aria-label"), /^Model: GPT-6\b/);
 
       // Hold the next refresh too, so it cannot mask a stale draft before edit.
       await page.getByRole("button", { name: "Close workspace panel" }).click();
@@ -580,7 +592,7 @@ test(
       const otherPage = second.page;
       const otherTrigger = otherPage.getByRole("button", { name: /^Model: / });
       await otherPage
-        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5,/ })
+        .getByRole("button", { name: /^Model: Claude Sonnet 5\.5\b/ })
         .waitFor();
       await otherPage
         .getByRole("button", { name: "Workspace", exact: true })
@@ -597,7 +609,9 @@ test(
       await otherTrigger.click();
       await otherPage.getByRole("option", { name: /GPT-6/ }).click();
       await otherPage.keyboard.press("Escape");
-      await otherPage.getByRole("button", { name: /^Model: GPT-6,/ }).waitFor();
+      await otherPage
+        .getByRole("button", { name: /^Model: GPT-6\b/ })
+        .waitFor();
       await expectEventually(() => assert.equal(effective.model, "gpt-6"));
       await otherPage.waitForFunction(() =>
         window.modelEvents.includes("gpt-6")

@@ -511,6 +511,7 @@ function HomePageInner({
   const agentName = canonicalAssistantId(
     assistant?.graph_id || assistant?.name || config.assistantId
   );
+  const agentLabel = agentName.replace(/^VSDA /, "");
 
   return (
     <>
@@ -556,7 +557,7 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="border-border bg-card/70 sticky top-0 z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 backdrop-blur-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-4 lg:px-6">
+        <header className="border-border bg-card relative z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-4 lg:px-6">
           {/* Orange accent underline */}
           <div
             className="pointer-events-none absolute -bottom-px left-0 h-[2px] w-24"
@@ -580,7 +581,7 @@ function HomePageInner({
                 className="bg-border h-5 w-px max-lg:hidden"
                 aria-hidden="true"
               />
-              <h1 className="min-w-0 text-xs leading-tight font-semibold tracking-tight wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
+              <h1 className="min-w-0 text-xs leading-tight font-semibold wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
                 VSDA Deep Agent
               </h1>
             </div>
@@ -674,7 +675,8 @@ function HomePageInner({
                 <HeaderButton
                   type="button"
                   onClick={() => setConfigDialogOpen(true)}
-                  aria-label="Switch agent"
+                  aria-label={`Switch agent: ${agentLabel}`}
+                  aria-haspopup="dialog"
                   className="max-xl:size-touch max-xl:p-0"
                 >
                   <Bot
@@ -682,7 +684,7 @@ function HomePageInner({
                     aria-hidden="true"
                   />
                   <span className="hidden max-w-44 truncate font-medium xl:inline">
-                    {agentName.replace(/^VSDA /, "")}
+                    {agentLabel}
                   </span>
                   <ChevronDown
                     className="text-muted-foreground hidden h-3.5 w-3.5 xl:block"
@@ -1102,8 +1104,11 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<LoadingScreen />}>
-      <HomePageContent />
-    </Suspense>
+    <>
+      <title>VSDA Deep Agent</title>
+      <Suspense fallback={<LoadingScreen />}>
+        <HomePageContent />
+      </Suspense>
+    </>
   );
 }

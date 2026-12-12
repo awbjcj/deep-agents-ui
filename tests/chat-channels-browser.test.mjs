@@ -48,6 +48,10 @@ async function bundleFixture() {
       {
         name: "unrelated-panel-fixtures",
         setup(build) {
+          build.onLoad({ filter: /useNotifications\.ts$/ }, () => ({
+            contents:
+              "export const useNotifications = () => ({ connectivityFocusNonce: 0 });",
+          }));
           build.onResolve({ filter: /^next\/link$/ }, () => ({
             path: "link",
             namespace: "fixture",

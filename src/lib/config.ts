@@ -49,7 +49,9 @@ export function getConfig(): StandaloneConfig | null {
 
   return {
     deploymentUrl,
-    assistantId: canonicalAssistantId(parsed?.assistantId || ""),
+    assistantId: canonicalAssistantId(
+      typeof parsed?.assistantId === "string" ? parsed.assistantId.trim() : ""
+    ),
     langsmithApiKey: getLangsmithApiKey() || undefined,
     analysisEngine:
       parsed?.analysisEngine === "deep_agent" ||
@@ -80,7 +82,7 @@ export function saveConfig(config: StandaloneConfig): void {
   );
 }
 
-function safeParse(json: string): Record<string, string> | null {
+function safeParse(json: string): Record<string, unknown> | null {
   try {
     return JSON.parse(json);
   } catch {

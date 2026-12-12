@@ -30,7 +30,8 @@ test(
           );
         try {
           await page.emulateMedia({ reducedMotion: "reduce" });
-          for (const width of [320, 390, 430, 768, 1024, 1440]) {
+          assert.equal(await page.title(), "VSDA Deep Agent");
+          for (const width of [320, 390, 430, 768, 800, 808, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             for (const theme of ["light", "dark"]) {
               await page.evaluate(
@@ -42,6 +43,17 @@ test(
                 .getByRole("button", { name: "Workspace", exact: true })
                 .waitFor();
               await page.evaluate(() => document.fonts.ready);
+              const hint = page.getByText(/^\$ skills · @ files/);
+              if (await hint.isVisible()) {
+                const shortcuts = await hint.boundingBox();
+                const send = await page
+                  .getByRole("button", { name: "Send message", exact: true })
+                  .boundingBox();
+                assert.ok(
+                  shortcuts.x + shortcuts.width <= send.x,
+                  `Composer shortcuts overlap Send at ${width}px`
+                );
+              }
               const controls = await page
                 .locator("header")
                 .first()
