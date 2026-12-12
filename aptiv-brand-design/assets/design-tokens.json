@@ -131,28 +131,56 @@
       "description": "25% Light Slate Blue on white, rounded to sRGB."
     },
     "vsda-teal": {
-      "value": "#2F6868",
-      "description": "VSDA light primary action, from globals.css."
+      "value": "#006F68",
+      "description": "VSDA primary action on light surfaces."
     },
     "vsda-hover": {
-      "value": "#255555",
+      "value": "#005A55",
       "description": "VSDA hover."
     },
     "vsda-deep": {
-      "value": "#1C3C3C",
-      "description": "VSDA active and header."
+      "value": "#004541",
+      "description": "VSDA pressed action."
+    },
+    "vsda-mint": {
+      "value": "#67E0D0",
+      "description": "Lightened Turquoise for actions on dark surfaces."
+    },
+    "vsda-mint-hover": {
+      "value": "#95EDE0",
+      "description": "VSDA dark action hover."
+    },
+    "ink": {
+      "value": "#17252E",
+      "description": "VSDA text and dark labels on light fields."
     },
     "ink-muted": {
-      "value": "#53555F",
+      "value": "#50616B",
       "description": "Local UI secondary text on light fields."
     },
     "gray-line": {
-      "value": "#72747C",
+      "value": "#78888F",
       "description": "Local UI high-contrast control outline."
     },
+    "mist": {
+      "value": "#F8FAFB",
+      "description": "VSDA light canvas."
+    },
+    "fog": {
+      "value": "#E8EFF1",
+      "description": "Cool neutral for inactive controls."
+    },
+    "graphite": {
+      "value": "#10151D",
+      "description": "VSDA dark canvas."
+    },
     "coal": {
-      "value": "#191A1E",
+      "value": "#1B232E",
       "description": "Local UI raised dark surface."
+    },
+    "deep-slate": {
+      "value": "#283440",
+      "description": "Subtle dark surface for controls and navigation."
     },
     "soft-red": {
       "value": "#FFADB0",
@@ -211,11 +239,11 @@
       "description": "Square editorial corners."
     },
     "rounded": {
-      "value": "0.375rem",
+      "value": "0.625rem",
       "description": "Local control radius."
     },
     "panel": {
-      "value": "0.5rem",
+      "value": "0.875rem",
       "description": "Local panel radius."
     },
     "fast": {
@@ -231,8 +259,12 @@
       "description": "Local motion easing."
     },
     "lift": {
-      "value": "0 8px 24px rgb(0 0 0 / 0.14)",
+      "value": "0 16px 52px -12px rgb(12 36 51 / 0.18), 0 2px 8px rgb(12 36 51 / 0.06)",
       "description": "Local overlay elevation only."
+    },
+    "lift-dark": {
+      "value": "0 16px 52px -12px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.18)",
+      "description": "Local dark overlay elevation."
     },
     "grid": {
       "value": "12",
@@ -360,10 +392,10 @@
     }
   },
   "semantic": {
-    "canvas": "{primitive.white}",
+    "canvas": "{primitive.mist}",
     "surface": "{primitive.white}",
     "subtle": "{primitive.slate-25}",
-    "text": "{primitive.black}",
+    "text": "{primitive.ink}",
     "muted": "{primitive.ink-muted}",
     "divider": "{primitive.light-gray}",
     "line": "{primitive.gray-line}",
@@ -379,7 +411,7 @@
     "success": "{primitive.dark-turquoise}",
     "caution": "{primitive.deep-gold}",
     "info": "{primitive.night}",
-    "disabled": "{primitive.light-gray}",
+    "disabled": "{primitive.fog}",
     "disabled-label": "{primitive.ink-muted}",
     "series-1": "{primitive.night}",
     "series-2": "{primitive.dark-turquoise}",
@@ -429,25 +461,26 @@
     "screen-light": "{primitive.scrim-white}"
   },
   "dark": {
-    "canvas": "{primitive.black}",
+    "canvas": "{primitive.graphite}",
     "surface": "{primitive.coal}",
-    "subtle": "{primitive.night}",
-    "text": "{primitive.white}",
+    "subtle": "{primitive.deep-slate}",
+    "text": "{primitive.mist}",
     "muted": "{primitive.slate}",
     "divider": "{primitive.night}",
     "line": "{primitive.dark-gray}",
     "inverse": "{primitive.white}",
     "inverse-text": "{primitive.black}",
     "focus": "{primitive.sky}",
-    "action": "{primitive.slate}",
-    "action-hover": "{primitive.white}",
+    "action": "{primitive.vsda-mint}",
+    "action-hover": "{primitive.vsda-mint-hover}",
     "action-active": "{primitive.turquoise}",
     "action-label": "{primitive.black}",
     "error": "{primitive.soft-red}",
     "success": "{primitive.kiwi}",
     "caution": "{primitive.sun}",
     "info": "{primitive.sky}",
-    "disabled": "{primitive.night}",
+    "disabled": "{primitive.deep-slate}",
+    "shadow-overlay": "{primitive.lift-dark}",
     "disabled-label": "{primitive.slate}",
     "series-1": "{primitive.light-gray}",
     "series-2": "{primitive.turquoise}",

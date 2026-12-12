@@ -193,7 +193,8 @@ export function OutputTokenControl({
       </div>
       {value !== 0 && (
         <div className="settings-surface @container/cap px-2 py-1">
-          <div className="flex items-center gap-1">
+          {/* At large text sizes, keep the scale full width above the step buttons. */}
+          <div className="flex items-center gap-1 @max-[14rem]/cap:grid @max-[14rem]/cap:grid-cols-2 @max-[14rem]/cap:justify-items-center">
             <Button
               type="button"
               variant="ghost"
@@ -205,7 +206,7 @@ export function OutputTokenControl({
             >
               <Minus aria-hidden="true" />
             </Button>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 @max-[14rem]/cap:col-span-2 @max-[14rem]/cap:row-start-1 @max-[14rem]/cap:w-full">
               <input
                 id={id}
                 type="range"

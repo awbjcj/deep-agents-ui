@@ -71,7 +71,7 @@ export function ThreadRow({
       className={cn(
         "relative min-w-0 rounded-md",
         current || selected
-          ? "text-foreground bg-(--conversation-surface)"
+          ? "text-foreground bg-(--feature-surface)"
           : "hover:bg-accent/60"
       )}
     >

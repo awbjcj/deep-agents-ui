@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { LayoutPanelLeft, Maximize2, Minimize2, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PanelTabs, type PanelTabDef } from "@/components/ui/panel-tabs";
 import { panelTabPanelProps } from "@/components/ui/panel-tabs-utils";
@@ -62,14 +62,24 @@ export function SettingsPanel<Id extends string>({
     return () => observer.disconnect();
   }, [expanded, idPrefix, tabs.length]);
   const section = tabs.find((tab) => tab.id === active);
+  const PanelIcon = idPrefix === "workspace" ? LayoutPanelLeft : Shield;
 
   return (
     <section
       ref={panel}
-      className="settings-panel bg-muted @container/panel absolute inset-0 flex min-w-0 flex-col"
+      data-accent={idPrefix === "workspace" ? "workspace" : "agent"}
+      className="settings-panel bg-background @container/panel absolute inset-0 flex min-w-0 flex-col"
     >
       <header className="border-border bg-card flex min-h-14 shrink-0 items-center justify-between gap-3 border-b px-4 @lg/panel:px-6">
-        <h2 className="text-xl leading-tight font-bold">{title}</h2>
+        <h2 className="flex items-center gap-3 text-xl leading-tight font-bold">
+          <span className="section-symbol">
+            <PanelIcon
+              size={18}
+              aria-hidden="true"
+            />
+          </span>
+          {title}
+        </h2>
         <div className="flex shrink-0 items-center gap-1">
           {onToggleExpanded && (
             <Button

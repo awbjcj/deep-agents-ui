@@ -35,7 +35,7 @@ const supportsContentSizing =
   typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 const textLayout =
-  "w-full whitespace-pre-wrap wrap-break-word px-4 py-4 text-base leading-6 [@media(max-height:640px)]:py-3";
+  "w-full whitespace-pre-wrap wrap-break-word px-4 py-4 text-base leading-6 sm:px-5 sm:pt-5 [@media(max-height:640px)]:py-3";
 
 export interface ReferenceInsertion {
   text: string;
@@ -355,7 +355,9 @@ export function ReferenceInput({
         aria-controls={mode ? listId : undefined}
         aria-activedescendant={activeId}
         aria-describedby={`${id}-hint`}
-        placeholder={isLoading ? "Add a follow-up…" : "Enter your message…"}
+        placeholder={
+          isLoading ? "Add a follow-up…" : "Ask a question or start a task…"
+        }
         className={cn(
           textLayout,
           "text-foreground placeholder:text-muted-foreground relative block field-sizing-content max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0 [@media(max-height:640px)]:min-h-14"

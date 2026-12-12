@@ -75,13 +75,13 @@ export function AccountMenu({
           className={cn(
             "min-h-touch gap-2 pr-3 pl-2",
             toolbar &&
-              "h-touch min-w-touch max-md:size-touch rounded-lg border-0 bg-transparent px-2 shadow-none max-md:gap-0 max-md:p-0",
+              "h-touch min-w-touch max-md:size-touch rounded-full border-0 bg-transparent px-2 shadow-none max-md:gap-0 max-md:p-0",
             open && "bg-accent text-accent-foreground ring-border ring-1"
           )}
         >
           <span
             aria-hidden="true"
-            className="bg-primary text-primary-foreground flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold"
+            className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
           >
             {initial}
           </span>

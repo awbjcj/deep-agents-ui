@@ -71,7 +71,7 @@ export default {
       borderRadius: {
         lg: "var(--radius)",
         md: "var(--aptiv-radius)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: "var(--radius-sm)",
         xs: "3px",
       },
       boxShadow: {
@@ -300,6 +300,10 @@ export default {
       typography: {
         playground: {
           css: {
+            "--tw-prose-bullets": "var(--aptiv-action)",
+            "--tw-prose-counters": "var(--aptiv-action)",
+            "--tw-prose-invert-bullets": "var(--aptiv-action)",
+            "--tw-prose-invert-counters": "var(--aptiv-action)",
             "h1, h2, h3, h4, h5, h6": {
               fontWeight: "bold",
             },
@@ -330,7 +334,7 @@ export default {
               listStyleType: "decimal !important",
             },
             a: {
-              color: "#287977",
+              color: "var(--aptiv-link-fg)",
               textDecoration: "underline",
               "&:hover": {
                 textDecoration: "underline",
@@ -341,17 +345,18 @@ export default {
               borderCollapse: "collapse",
               th: {
                 padding: "0.5rem",
-                border: "1px solid var(--gray-100)",
+                border: "1px solid var(--border)",
+                backgroundColor: "var(--muted)",
                 fontWeight: "bold",
                 textAlign: "left",
               },
               td: {
                 padding: "0.5rem",
-                border: "1px solid var(--gray-100)",
+                border: "1px solid var(--border)",
               },
             },
             blockquote: {
-              borderLeft: "2px solid var(--gray-100)",
+              borderLeft: "3px solid var(--aptiv-action)",
               paddingLeft: "1rem",
               marginLeft: "0",
               fontStyle: "italic",

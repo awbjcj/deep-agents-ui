@@ -423,7 +423,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 className={cn(
                   "mt-4 max-w-full min-w-0 text-base leading-[165%] wrap-break-word",
                   isUser
-                    ? "text-foreground rounded-lg rounded-br-sm bg-(--color-user-message-bg) px-4 py-3"
+                    ? "text-foreground rounded-2xl rounded-br-sm bg-(--color-user-message-bg) px-5 py-3"
                     : "text-foreground font-normal"
                 )}
               >

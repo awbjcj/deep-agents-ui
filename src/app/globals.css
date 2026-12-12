@@ -136,12 +136,12 @@
     --schedule-accent: var(--aptiv-raw-sun);
     --conversation-surface: color-mix(
       in srgb,
-      var(--conversation-accent) 18%,
+      var(--agent-accent) 12%,
       var(--aptiv-surface)
     );
     --workspace-surface: color-mix(
       in srgb,
-      var(--workspace-accent) 14%,
+      var(--workspace-accent) 12%,
       var(--aptiv-surface)
     );
     --schedule-surface: color-mix(
@@ -167,8 +167,8 @@
     --color-surface: var(--aptiv-surface);
     --color-surface-alt: color-mix(
       in srgb,
-      var(--aptiv-subtle) 55%,
-      var(--aptiv-surface)
+      var(--aptiv-subtle) 68%,
+      var(--aptiv-canvas)
     );
     --color-border: color-mix(
       in srgb,
@@ -338,22 +338,22 @@
     --spacing-2xl: 3rem;
 
     /* Borders & shadows */
-    --radius-sm: 0.25rem;
+    --radius-sm: 0.375rem;
     --radius-md: var(--aptiv-radius);
     --radius-lg: var(--aptiv-panel-radius);
-    --radius-xl: var(--aptiv-panel-radius);
+    --radius-xl: 1.125rem;
+    --radius-2xl: 1.375rem;
     --radius-full: 9999px;
 
-    --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.05);
+    --shadow-ink: var(--aptiv-raw-ink);
+    --shadow-sm:
+      0 1px 2px color-mix(in srgb, var(--shadow-ink) 4%, transparent),
+      0 5px 16px -8px color-mix(in srgb, var(--shadow-ink) 9%, transparent);
     --shadow-md:
-      0 4px 6px -1px rgba(10, 10, 10, 0.06),
-      0 2px 4px -1px rgba(10, 10, 10, 0.03);
-    --shadow-lg:
-      0 10px 15px -3px rgba(10, 10, 10, 0.08),
-      0 4px 6px -2px rgba(10, 10, 10, 0.04);
-    --shadow-xl:
-      0 20px 25px -5px rgba(10, 10, 10, 0.1),
-      0 10px 10px -5px rgba(10, 10, 10, 0.05);
+      0 2px 4px color-mix(in srgb, var(--shadow-ink) 4%, transparent),
+      0 12px 32px -12px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
+    --shadow-lg: var(--aptiv-shadow-overlay);
+    --shadow-xl: var(--aptiv-shadow-overlay);
 
     --transition-base: var(--aptiv-motion) var(--aptiv-timing);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -363,7 +363,8 @@
     --sidebar-collapsed-width: 60px;
     --header-height: 64px;
     --panel-width: 40vw;
-    --chat-max-width: 900px;
+    --chat-max-width: 56rem;
+    --composer-radius: 1.5rem;
 
     /* Complete color values keep Tailwind opacity modifiers theme-aware. */
     --radius: var(--aptiv-panel-radius);
@@ -408,6 +409,7 @@
 
   /* ─── Aptiv brand tokens (dark mode) ──────────────────────────────── */
   .dark {
+    --shadow-ink: var(--aptiv-raw-black);
     --text-purple: #dac6f8;
     --bg-purple: #30283d;
     --border-purple: #7d5abf;
@@ -465,7 +467,7 @@
     font-family: var(--font-family-heading);
     font-weight: 700;
     line-height: 1.15;
-    letter-spacing: normal;
+    letter-spacing: -0.015em;
     color: var(--color-text-primary);
   }
 
@@ -728,24 +730,23 @@
   background: var(--aptiv-orange);
 }
 
-/* ─── New-conversation welcome ─────────────────────────────────────── */
-/* Give a prompt and its matching route the same visual identity. */
-:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(1),
+/* Accent families link each prompt with the corresponding route. */
+:is(.starter-card, .workflow-paths path):nth-child(1),
 [data-accent="conversation"] {
   --feature-color: var(--conversation-accent);
 }
 
-:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(2),
+:is(.starter-card, .workflow-paths path):nth-child(2),
 [data-accent="workspace"] {
   --feature-color: var(--workspace-accent);
 }
 
-:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(3),
+:is(.starter-card, .workflow-paths path):nth-child(3),
 [data-accent="agent"] {
   --feature-color: var(--agent-accent);
 }
 
-:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(4),
+:is(.starter-card, .workflow-paths path):nth-child(4),
 [data-accent="schedule"] {
   --feature-color: var(--schedule-accent);
 }
@@ -754,12 +755,12 @@
 .starter-card {
   --feature-ink: color-mix(
     in srgb,
-    var(--feature-color) 58%,
+    var(--feature-color) 52%,
     var(--aptiv-text)
   );
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 15%,
+    var(--feature-color) 13%,
     var(--aptiv-surface)
   );
 }
@@ -767,72 +768,125 @@
 .dark :is([data-accent], .starter-card) {
   --feature-ink: color-mix(
     in srgb,
-    var(--feature-color) 75%,
+    var(--feature-color) 68%,
     var(--aptiv-text)
   );
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 21%,
+    var(--feature-color) 19%,
     var(--aptiv-surface)
   );
 }
 
-header button[data-accent] svg:first-child,
-.starter-arrow {
+@layer components {
+  .section-symbol {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-md);
+    color: var(--feature-ink);
+    background-color: var(--feature-surface);
+  }
+}
+
+.settings-panel [role="tablist"] [aria-selected="true"] {
+  background: var(--feature-surface);
+}
+
+.settings-panel [role="tablist"] [aria-selected="true"] svg {
   color: var(--feature-ink);
 }
 
-header button[data-accent][aria-pressed="true"] {
+.settings-panel > header,
+.task-page > header,
+.thread-list > :first-child {
+  background-image: linear-gradient(
+    110deg,
+    var(--feature-surface),
+    transparent 75%
+  );
+}
+
+@media (prefers-reduced-transparency: no-preference) {
+  .dialog-scrim {
+    backdrop-filter: blur(5px);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-border: var(--aptiv-line);
+    --color-border-light: var(--aptiv-line);
+  }
+
+  .composer-surface {
+    outline: 1px solid var(--aptiv-line);
+  }
+}
+
+.app-header {
+  box-shadow: 0 1px 0 var(--color-border-light);
+  background-color: var(--card);
+}
+
+.app-header button[data-accent] svg:first-child {
+  color: var(--feature-ink);
+}
+
+.app-header
+  button[data-accent]:is([aria-pressed="true"], [aria-haspopup="dialog"]) {
   background: var(--feature-surface);
   color: var(--aptiv-text);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  header button[data-accent]:hover {
-    background: var(--feature-surface);
+  .app-header button[data-accent]:hover {
+    background: color-mix(in srgb, var(--feature-color) 20%, var(--card));
     color: var(--aptiv-text);
   }
 }
 
-/* Keep the heading, prompts and composer on the same grid, even when
-   the workspace is opened alongside a conversation. */
-.workflow-routes {
-  display: none;
+/* Keep color around the first prompt and out of long reading sessions. */
+.welcome-canvas {
+  background:
+    radial-gradient(
+      ellipse 45% 56% at 33% 31%,
+      color-mix(in srgb, var(--agent-accent) 10%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 43% 60% at 68% 42%,
+      color-mix(in srgb, var(--workspace-accent) 12%, transparent),
+      transparent
+    ),
+    var(--background);
 }
 
-@container welcome (min-width: 42rem) {
-  @media (min-height: 44rem) {
-    .welcome-intro {
-      position: relative;
-    }
+.welcome-intro {
+  text-align: center;
+}
 
-    .welcome-intro > :is(h2, p, .welcome-agent) {
-      padding-inline-end: 30%;
-    }
+.workflow-routes {
+  width: clamp(13rem, 46cqi, 24rem);
+  margin: 0 auto 1rem;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 23%,
+    black 77%,
+    transparent
+  );
+}
 
-    .workflow-routes {
-      position: absolute;
-      display: block;
-      width: 27.5%;
-      right: 0;
-      top: 50%;
-      translate: 0 -50%;
-      color: var(--aptiv-action);
-    }
-  }
+.workflow-paths {
+  stroke-width: 1.15;
 }
 
 .workflow-paths path {
   stroke: var(--feature-color);
-  opacity: 0.85;
-}
-
-.workflow-sources circle {
-  fill: var(--feature-color);
-}
-
-.dark .workflow-routes rect {
-  opacity: 0.35;
+  opacity: 0.82;
 }
 
 .welcome-state:has(.starter-card:first-child:is(:hover, :focus-visible))
@@ -848,57 +902,62 @@ header button[data-accent][aria-pressed="true"] {
   .workflow-routes
   path:nth-child(4) {
   opacity: 1;
-  stroke-width: 4;
+  stroke-width: 2.25;
 }
 
 .welcome-agent {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--aptiv-gap-xs);
-  margin-bottom: var(--aptiv-gap-sm);
+  margin-bottom: var(--aptiv-gap-xs);
   color: var(--aptiv-action);
-  font-size: var(--aptiv-caption);
-  font-weight: var(--aptiv-display-weight);
-  letter-spacing: var(--aptiv-eyebrow-tracking);
-  text-transform: uppercase;
+  font-size: var(--aptiv-label);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
 .welcome-intro h2 {
-  font-size: clamp(1.75rem, 5.25cqi, var(--aptiv-heading-1));
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.75rem, 4.8cqi, 2.625rem);
+  line-height: 1.14;
+  letter-spacing: -0.035em;
 }
 
 .welcome-intro p {
-  font-size: clamp(1rem, 2cqi, var(--aptiv-lead));
-  font-weight: var(--aptiv-body-weight);
+  font-size: clamp(1rem, 2cqi, 1.125rem);
   line-height: var(--aptiv-ui-leading);
 }
 
 .starter-grid {
-  margin-top: clamp(1.25rem, 3.5cqi, 2.25rem);
+  margin-top: clamp(1.25rem, 4cqi, 2.25rem);
 }
 
 .starter-card {
   position: relative;
   isolation: isolate;
-  background: var(--feature-surface);
+  border: 1px solid var(--color-border-light);
+  background: var(--card);
   color: var(--aptiv-text);
+  box-shadow: var(--shadow-sm);
 }
 
 .starter-symbol {
   background: var(--feature-color);
-  color: var(--aptiv-raw-black);
+  color: var(--aptiv-raw-ink);
+}
+
+.starter-arrow {
+  color: var(--aptiv-muted);
 }
 
 .starter-card::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -1px;
   z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--feature-color) 65%, var(--card));
   border-radius: inherit;
-  background: color-mix(in srgb, var(--feature-color) 16%, transparent);
+  background: var(--feature-surface);
   opacity: 0;
 }
 
@@ -907,9 +966,45 @@ header button[data-accent][aria-pressed="true"] {
   outline-offset: -2px;
 }
 
+@container welcome (min-width: 48rem) {
+  @media (min-height: 44rem) {
+    .starter-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .starter-card {
+      flex-direction: column;
+      align-items: start;
+      padding: 1rem;
+      gap: 1rem;
+    }
+
+    .starter-label {
+      max-width: 15ch;
+    }
+
+    .starter-arrow {
+      position: absolute;
+      right: 1rem;
+      top: 1.125rem;
+    }
+  }
+}
+
+@media (max-height: 740px) {
+  .workflow-routes {
+    width: 13rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .starter-grid {
+    margin-top: 1rem;
+  }
+}
+
 @media (max-height: 640px) {
-  .welcome-agent {
-    margin-bottom: var(--aptiv-gap-2xs);
+  .workflow-routes {
+    display: none;
   }
 
   .welcome-intro h2 {
@@ -959,14 +1054,15 @@ header button[data-accent][aria-pressed="true"] {
   }
 
   .starter-card:hover .starter-arrow {
-    color: var(--aptiv-text);
+    color: var(--feature-ink);
   }
 }
 
 .composer-surface {
   position: relative;
-  border: 1px solid
-    color-mix(in srgb, var(--aptiv-line) 58%, var(--aptiv-surface));
+  border: 1px solid color-mix(in srgb, var(--aptiv-line) 38%, var(--card));
+  border-radius: var(--composer-radius);
+  box-shadow: var(--shadow-md);
 }
 
 /* Keep the ring geometry fixed while focus moves between controls. */
@@ -1002,13 +1098,17 @@ header button[data-accent][aria-pressed="true"] {
   }
 }
 
+.composer-keys {
+  font-size: var(--aptiv-caption);
+}
+
 .composer-keys kbd {
-  padding: 1px 4px;
-  border: var(--aptiv-stroke) solid var(--color-border);
+  padding: 2px 4px;
   border-radius: var(--radius-sm);
-  background: var(--aptiv-surface);
-  color: var(--aptiv-text);
+  background: var(--muted);
+  color: var(--color-text-secondary);
   font: inherit;
+  font-weight: 500;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1028,6 +1128,10 @@ header button[data-accent][aria-pressed="true"] {
     .welcome-state:not(:focus-within) .workflow-routes path,
     .starter-card::before {
       transition: opacity var(--aptiv-transition) var(--ease-out);
+    }
+
+    .starter-card:not(:focus-visible) {
+      transition: scale 120ms var(--ease-out);
     }
 
     .starter-arrow {
@@ -1076,11 +1180,27 @@ header button[data-accent][aria-pressed="true"] {
   --focus-ring: 0 0 0 3px
     color-mix(in srgb, var(--aptiv-focus) 23%, transparent);
   --shadow-card: var(--aptiv-shadow-overlay);
-  --depth-ground: var(--conversation-surface);
+  --depth-ground: var(--aptiv-canvas);
   --depth-line: var(--workspace-accent);
   --depth-branch: var(--agent-accent);
   --depth-node: var(--aptiv-action);
   --depth-focus: var(--aptiv-point-color);
+  --auth-field:
+    radial-gradient(
+      ellipse 70% 65% at 14% 20%,
+      color-mix(in srgb, var(--agent-accent) 22%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 62% 62% at 75% 92%,
+      color-mix(in srgb, var(--workspace-accent) 21%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 55% 65% at 97% 7%,
+      color-mix(in srgb, var(--conversation-accent) 18%, transparent),
+      transparent
+    );
   --brand-text: var(--aptiv-text);
   --brand-text-secondary: var(--color-text-secondary);
   --brand-highlight: var(--aptiv-action);
@@ -1156,7 +1276,7 @@ header button[data-accent][aria-pressed="true"] {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  background: var(--depth-ground);
+  background: var(--auth-field), var(--depth-ground);
 }
 
 .depth-field__art {
@@ -1216,14 +1336,9 @@ header button[data-accent][aria-pressed="true"] {
 
 /* One stationary routing field continues under both columns and the raised form. */
 .auth-shell--login {
-  --loop-paper: var(--conversation-surface);
-  --loop-trace: color-mix(in srgb, var(--aptiv-action) 66%, var(--loop-paper));
-  background: var(--loop-paper);
-}
-
-.dark .auth-shell {
-  --depth-ground: var(--aptiv-canvas);
   --loop-paper: var(--aptiv-canvas);
+  --loop-trace: color-mix(in srgb, var(--aptiv-action) 66%, var(--loop-paper));
+  background: var(--auth-field), var(--loop-paper);
 }
 
 .agent-loop {
@@ -1249,7 +1364,7 @@ header button[data-accent][aria-pressed="true"] {
 .agent-loop__trunks {
   stroke: var(--workspace-accent);
   stroke-width: 1.6;
-  opacity: 0.86;
+  opacity: 0.65;
 }
 
 .agent-loop__branches {
@@ -1303,7 +1418,8 @@ header button[data-accent][aria-pressed="true"] {
 
 .auth-brand__headline {
   margin: 0;
-  font-size: clamp(2.25rem, 3.45vw, var(--aptiv-heading-1));
+  font-size: clamp(2.25rem, 3.8vw, 3.75rem);
+  letter-spacing: -0.04em;
   font-weight: 700;
   line-height: 1.1;
   text-wrap: balance;
@@ -1445,7 +1561,8 @@ header button[data-accent][aria-pressed="true"] {
   color: var(--color-text-secondary);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
   cursor: pointer;
   transition:
     color var(--duration) var(--ease-out),
@@ -1488,7 +1605,7 @@ header button[data-accent][aria-pressed="true"] {
   padding: 1.5rem 1.25rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--aptiv-panel-radius);
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-card);
 }
 
@@ -1587,12 +1704,12 @@ header button[data-accent][aria-pressed="true"] {
 
 .auth-field__input {
   width: 100%;
-  height: 2.75rem;
+  height: var(--aptiv-target-large);
   padding: 0 0.875rem;
   font: inherit;
   font-size: 1rem; /* 16px avoids iOS zoom on focus */
   color: var(--color-text-primary);
-  background: var(--color-surface);
+  background: var(--color-background);
   border: 1px solid var(--aptiv-field-border);
   border-radius: var(--aptiv-radius);
 }
@@ -1653,7 +1770,8 @@ header button[data-accent][aria-pressed="true"] {
 
 .auth-field__action {
   position: absolute;
-  top: 0;
+  top: 50%;
+  translate: 0 -50%;
   right: 0;
   display: inline-grid;
   width: 2.75rem;
@@ -2074,7 +2192,7 @@ header button[data-accent][aria-pressed="true"] {
     border: var(--aptiv-stroke) solid var(--color-border-light);
     border-radius: var(--radius-lg);
     background-color: var(--card);
-    box-shadow: none;
+    box-shadow: var(--shadow-sm);
   }
 }
 

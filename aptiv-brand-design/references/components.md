@@ -6,11 +6,11 @@ This kit uses Aptiv imagery and typography with local interaction conventions. T
 
 [JSON](../assets/design-tokens.json) is the editable source. [Generated CSS](../assets/design-tokens.css) uses a scoped selector and variable references so that each `data-aptiv` subtree can select its own theme. Every primitive has a description. The semantic and component keys identify the role, property and optional state. Dark overrides replace semantic references.
 
-| Layer     | Example                 | Purpose                                                                                        |
-| --------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
-| Primitive | `--aptiv-raw-vsda-teal` | Absolute value. Names with a palette group come from the guide or its white neutral.           |
-| Semantic  | `--aptiv-action`        | Reusable intent. Resolves to the product teal in light mode and Light Slate Blue in dark mode. |
-| Component | `--aptiv-button-bg`     | Property on a specific control. Override at the component when needed.                         |
+| Layer     | Example                 | Purpose                                                                                           |
+| --------- | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| Primitive | `--aptiv-raw-vsda-teal` | Absolute value. Names with a palette group come from the guide or its white neutral.              |
+| Semantic  | `--aptiv-action`        | Reusable intent. Resolves to the product teal in light mode and lightened Turquoise in dark mode. |
+| Component | `--aptiv-button-bg`     | Property on a specific control. Override at the component when needed.                            |
 
 Use the raw palette in specimens. Use roles in UI code. The generator rejects broken references, cross-layer mistakes and low-contrast pairings. It checks 4.5 to 1 for normal text and 3 to 1 for focus, meaningful strokes and series against their specified surfaces. Verify real compositions separately, especially photos.
 
@@ -19,7 +19,7 @@ Use the raw palette in specimens. Use roles in UI code. The generator rejects br
 | Type        | Caption 12, label 14, body 16, lead 20, heading 24 / 32 / 48, display 64, cover 96. Sizes are rem-based. Use 1.3 leading in brand copy and 1.5 for longer UI passages.                                                                       |
 | Space       | A 4 px unit yields 4, 8, 12, 16, 20, 24, 32, 40, 44, 48, 64, 80 and 96 px at the default root size. Use 8 for related controls, 16 for field groups, 24 for panels and gutters.                                                              |
 | Layout      | Map the 12-column desktop grid to 8 columns on tablets and 4 on small screens. Stack complex groups, keep reading order and avoid hiding critical actions. The preview stacks the reference column at 66 rem and simplifies grids at 48 rem. |
-| Shape       | Keep artwork square. Local controls use 6 px radius, panels 8 px. Use a 1 px divider and reserve elevation for overlays.                                                                                                                     |
+| Shape       | Keep artwork square. VSDA controls use a 10 px radius and panels use 14 px. Cards have a small shadow and overlays use the theme’s overlay shadow.                                                                                           |
 | Interaction | Standard minimum height 44 px. Use 48 for large fields. Reserve 32 for compact desktop elements with sufficient hit area. Use 150 ms for state changes, 200 ms for disclosure motion and respect reduced motion.                             |
 | Focus       | Visible two-pixel outline and two-pixel offset. Keep focused controls in view and return focus after a dialog.                                                                                                                               |
 
@@ -61,6 +61,6 @@ For shadcn/ui, keep existing Radix behavior, state attributes and accessible nam
 
 ## Production integration
 
-The [application theme](../../src/app/globals.css) imports the generated sheet and the Tailwind bridge. Its shadcn variables alias these roles so the chat, account, workspace, admin and task screens share one palette. [Tailwind](../../tailwind.config.mjs) reads the variables directly. The initial theme script and ThemeProvider set data-aptiv on the document element, including for portalled controls. Actions use product teal with white text in light mode and Light Slate Blue with black text in dark mode.
+The [application theme](../../src/app/globals.css) imports the generated sheet and the Tailwind bridge. Its shadcn variables alias these roles so the chat, account, workspace, admin and task screens share one palette. [Tailwind](../../tailwind.config.mjs) reads the variables directly. The initial theme script and ThemeProvider set data-aptiv on the document element, including for portalled controls. Actions use product teal with white text in light mode and lightened Turquoise with black text in dark mode.
 
 Use the existing [Button](../../src/components/ui/button.tsx), [Popover](../../src/components/ui/popover.tsx) and [Tooltip](../../src/components/ui/tooltip.tsx) for shared behavior. Keep keyboard actions immediate and use the reduced motion preference for transitions. Update the JSON source and regenerate the kit when a role changes.

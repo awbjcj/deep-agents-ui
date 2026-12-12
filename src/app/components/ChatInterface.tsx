@@ -425,7 +425,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           // In empty chats, equal spacers center the prompts and composer together.
           // Only the prompt row shrinks and scrolls when the keyboard opens.
           showWelcome
-            ? "grid-rows-[fit-content(28%)_1fr_minmax(0,max-content)_auto_1fr] [@media(max-height:480px)]:grid-rows-[auto_0_minmax(0,1fr)_auto_0]"
+            ? "welcome-canvas grid-rows-[fit-content(28%)_1fr_minmax(0,max-content)_auto_1fr] [@media(max-height:480px)]:grid-rows-[auto_0_minmax(0,1fr)_auto_0]"
             : "grid-rows-[fit-content(28%)_minmax(0,1fr)_auto] [@media(max-height:480px)]:grid-rows-[auto_minmax(0,1fr)_auto]"
         )}
       >
@@ -455,8 +455,8 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
             className={cn(
               "mx-auto w-full px-3 pt-3 sm:pt-4",
               showWelcome
-                ? "max-w-[62rem] pb-4 sm:px-4 sm:pb-5"
-                : "max-w-[960px] pb-6 sm:px-6"
+                ? "max-w-[calc(var(--chat-max-width)+2rem)] pb-4 sm:px-4 sm:pb-6"
+                : "max-w-[calc(var(--chat-max-width)+2rem)] pb-6 sm:px-6"
             )}
             ref={showWelcome ? undefined : contentRef}
           >
@@ -626,9 +626,9 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </Button>
             </div>
           )}
-          <div className="composer-surface bg-card @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-[960px] min-w-0 flex-col rounded-lg sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
+          <div className="composer-surface bg-card @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-(--chat-max-width) min-w-0 flex-col sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
             {(hasTasks || hasFiles) && (
-              <div className="border-border bg-muted/30 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-lg border-b empty:hidden">
+              <div className="border-border bg-muted/60 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-(--composer-radius) border-b empty:hidden">
                 {!metaOpen && (
                   <>
                     {(() => {

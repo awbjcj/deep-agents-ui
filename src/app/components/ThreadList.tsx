@@ -125,7 +125,10 @@ function LoadingState() {
 function EmptyState({ clearFilter }: { clearFilter?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center">
-      <MessageSquare className="text-aptiv-action mb-3 h-8 w-8" />
+      <MessageSquare
+        className="mb-4 size-14 rounded-2xl bg-(--feature-surface) p-3.5 text-(--feature-ink)"
+        aria-hidden="true"
+      />
       <p
         role="status"
         className="text-sm font-semibold"
@@ -470,10 +473,19 @@ export function ThreadList({
   ]);
 
   return (
-    <div className="thread-list absolute inset-0 flex flex-col">
+    <div
+      data-accent="conversation"
+      className="thread-list absolute inset-0 flex flex-col"
+    >
       {/* Header */}
       <div className="border-border bg-card grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b px-4 pb-3">
-        <h2 className="flex min-h-14 items-center text-xl font-bold">
+        <h2 className="flex min-h-14 items-center gap-3 text-xl font-bold">
+          <span className="section-symbol">
+            <MessageSquare
+              size={18}
+              aria-hidden="true"
+            />
+          </span>
           Threads
         </h2>
         {onClose && (
@@ -611,7 +623,7 @@ export function ThreadList({
                   className="mb-5 first:mt-1"
                 >
                   <div className="mb-1 flex items-center gap-2 px-3">
-                    <h3 className="text-muted-foreground m-0 text-xs font-semibold tracking-[0.14em] uppercase">
+                    <h3 className="text-muted-foreground m-0 text-xs font-medium tracking-normal">
                       {GROUP_LABELS[group]}
                     </h3>
                     <div

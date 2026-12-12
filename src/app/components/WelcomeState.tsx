@@ -96,23 +96,25 @@ export function WelcomeState({
     >
       <div className="welcome-intro">
         <WorkflowRoutes />
-        <div className="welcome-agent">
-          <Mark
-            size={18}
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          {welcome.name === DEFAULT_WELCOME_AGENT
-            ? "New conversation"
-            : welcome.name}
-        </div>
+        {welcome.name !== DEFAULT_WELCOME_AGENT && (
+          <div className="welcome-agent">
+            <Mark
+              size={16}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            {welcome.name}
+          </div>
+        )}
         <h2
           id="welcome-title"
           className="text-balance wrap-anywhere"
         >
           {welcome.headline}
         </h2>
-        <p className="text-secondary mt-2 mb-0 text-pretty">{welcome.lede}</p>
+        <p className="text-muted-foreground mt-3 mb-0 text-balance">
+          {welcome.lede}
+        </p>
       </div>
       <div className="starter-grid grid gap-2 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
         {welcome.prompts.map(({ title, prompt, icon }) => {
@@ -122,16 +124,16 @@ export function WelcomeState({
               key={title}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="starter-card min-h-touch flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left @lg/welcome:py-3 @lg/welcome:pr-4"
+              className="starter-card min-h-touch pointer-press:scale-[0.98] flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left @lg/welcome:p-3"
             >
-              <span className="starter-symbol grid size-8 shrink-0 place-items-center rounded-md @lg/welcome:size-9">
+              <span className="starter-symbol grid size-8 shrink-0 place-items-center rounded-md @lg/welcome:size-10">
                 <Icon
                   size={19}
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
               </span>
-              <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-pretty wrap-anywhere @3xl/welcome:text-base">
+              <span className="starter-label min-w-0 flex-1 text-sm leading-snug font-medium text-balance wrap-anywhere">
                 {title}
               </span>
               <ArrowDownRight

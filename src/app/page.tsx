@@ -568,7 +568,7 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="border-border bg-card relative z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-4">
+        <header className="app-header relative z-40 flex min-h-16 shrink-0 flex-col gap-1 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-4">
           <div className="min-h-touch flex min-w-0 items-center gap-1 lg:gap-2 xl:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
               <AptivLogo />

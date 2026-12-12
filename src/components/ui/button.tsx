@@ -10,11 +10,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-none hover:bg-(--aptiv-button-hover) active:bg-(--aptiv-button-pressed) disabled:bg-(--aptiv-button-disabled) disabled:text-(--aptiv-button-disabled-fg) disabled:opacity-100",
+          "bg-primary text-primary-foreground shadow-sm hover:bg-(--aptiv-button-hover) active:bg-(--aptiv-button-pressed) disabled:bg-(--aptiv-button-disabled) disabled:text-(--aptiv-button-disabled-fg) disabled:opacity-100",
         destructive:
           "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40",
         outline:
-          "border border-border bg-card text-foreground shadow-none hover:border-brand hover:bg-accent hover:text-accent-foreground",
+          "border border-border bg-card text-foreground shadow-sm hover:border-brand hover:bg-accent hover:text-accent-foreground",
         secondary:
           "border border-transparent bg-muted/60 text-secondary-foreground shadow-none hover:bg-muted",
         ghost: "hover:bg-accent hover:text-accent-foreground",

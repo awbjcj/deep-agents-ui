@@ -80,7 +80,7 @@ export function DisclosureCard({
     </>
   );
   const frame = cn(
-    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-lg border border-border/70 bg-muted/60 text-sm text-foreground",
+    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card text-sm text-foreground",
     tone === "warning"
       ? "border-warning/50 bg-warning-primary"
       : "border-transparent",

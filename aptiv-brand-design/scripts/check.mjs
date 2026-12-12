@@ -108,7 +108,7 @@ try {
   await page.fill("#token-query", "button bg");
   assert.deepEqual(
     await page.locator("#token-rows tr:visible td").allTextContents(),
-    ["--aptiv-button-bg", "#2F6868", "#B7D1CF"]
+    ["--aptiv-button-bg", "#006F68", "#67E0D0"]
   );
   await page.fill("#token-query", "");
   await page.selectOption("#layer", "");

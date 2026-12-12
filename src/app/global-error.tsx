@@ -27,8 +27,9 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "Formular, Arial, sans-serif",
-          background: "#edf4f3",
-          color: "#000",
+          colorScheme: "light dark",
+          background: "light-dark(#f8fafb, #10151d)",
+          color: "light-dark(#17252e, #f8fafb)",
           margin: 0,
           padding: 24,
           boxSizing: "border-box",
@@ -57,14 +58,14 @@ export default function GlobalError({
             style={{
               cursor: "pointer",
               border: 0,
-              borderRadius: 6,
+              borderRadius: 10,
               fontFamily: "inherit",
               padding: "9px 20px",
               fontSize: 14,
               fontWeight: 600,
               minHeight: 44,
-              background: "#2f6868",
-              color: "#fff",
+              background: "light-dark(#006f68, #67e0d0)",
+              color: "light-dark(white, black)",
             }}
           >
             Reload app

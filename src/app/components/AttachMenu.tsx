@@ -66,7 +66,7 @@ export function AttachMenu({
           size="icon"
           aria-label="Attach files"
           aria-haspopup="menu"
-          className="text-muted-foreground hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground dark:aria-expanded:bg-accent/60 h-9 w-9 rounded-lg"
+          className="bg-muted text-foreground hover:text-aptiv-action aria-expanded:bg-accent aria-expanded:text-foreground dark:aria-expanded:bg-accent/60 h-9 w-9 rounded-full [&_svg]:size-[18px]"
           disabled={disabled}
           title={disabledReason}
         >

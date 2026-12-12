@@ -43,7 +43,7 @@ import { getAuthUser } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 import { toast } from "sonner";
 import { Client } from "@langchain/langgraph-sdk";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Bot, CheckCircle2, Loader2 } from "lucide-react";
 import {
   ANALYSIS_ENGINE_LABELS,
   analysisBlockerMessage,
@@ -391,9 +391,20 @@ export function ConfigDialog({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-[525px]">
+      <DialogContent
+        data-accent="agent"
+        className="flex max-h-[90dvh] flex-col sm:max-w-[525px]"
+      >
         <DialogHeader className="shrink-0">
-          <DialogTitle>Choose an agent</DialogTitle>
+          <DialogTitle className="flex items-center gap-3">
+            <span className="section-symbol">
+              <Bot
+                size={19}
+                aria-hidden="true"
+              />
+            </span>
+            Choose an agent
+          </DialogTitle>
           <DialogDescription>
             Choose the agent for your next conversation.
           </DialogDescription>
@@ -433,7 +444,7 @@ export function ConfigDialog({
             )}
           </div>
           {selectedAssistant && info && (
-            <div className="bg-muted/50 space-y-3 rounded-md border p-3 text-sm">
+            <div className="space-y-3 rounded-lg bg-(--feature-surface) p-4 text-sm">
               <p className="text-muted-foreground">{info.description}</p>
               <details>
                 <summary className="focus-visible:outline-ring cursor-pointer text-xs font-medium focus-visible:outline focus-visible:outline-2">

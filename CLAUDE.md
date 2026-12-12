@@ -1,5 +1,7 @@
 # VSDA Deep Agent frontend
 
+Before building or changing UI, read [DESIGN.md](DESIGN.md).
+
 Use the Node version in `.nvmrc` and Yarn 1. This is the Next.js root. See
 [README](README.md) for local setup, [CONTEXT](CONTEXT.md) for streaming terms
 and [the workspace guide](docs/architecture/README.md) for account boundaries.

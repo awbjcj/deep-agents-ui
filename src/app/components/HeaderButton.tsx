@@ -22,8 +22,8 @@ export function HeaderButton({
       variant={variant}
       size={iconOnly ? "icon" : "default"}
       className={cn(
-        "h-touch min-w-touch gap-2 rounded-lg border-0 px-3 text-sm shadow-none",
-        "aria-pressed:bg-accent aria-pressed:text-aptiv-action [&_svg]:size-4",
+        "h-touch min-w-touch gap-2 rounded-full border-0 px-3 text-xs shadow-none",
+        "aria-pressed:bg-accent aria-pressed:text-aptiv-action [&_svg]:size-[18px]",
         iconOnly && "size-touch p-0",
         className
       )}

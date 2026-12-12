@@ -123,7 +123,7 @@ function safeImageSrc(value: unknown): string | undefined {
 }
 
 const INLINE_CODE_CLASS =
-  "rounded-sm border border-border/70 bg-secondary px-1.5 py-0.5 font-mono " +
+  "rounded-sm border border-border/70 bg-(--workspace-surface) px-1.5 py-0.5 font-mono " +
   "text-[0.95em] font-medium text-foreground wrap-anywhere";
 
 const CODE_BLOCK_STYLE: React.CSSProperties = {
