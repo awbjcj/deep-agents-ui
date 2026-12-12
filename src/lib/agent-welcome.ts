@@ -60,38 +60,37 @@ export interface AgentWelcome {
 
 export const DEFAULT_WELCOME_AGENT = "VSDA Deep Agent";
 
-// Scope and wording follow the agent catalog in ConfigDialog and the backend
-// Subagent specs; keep the three in step when an agent's abilities change.
+// The agent picker previews the same requests that the welcome cards insert.
 const AGENT_WELCOME: Record<string, AgentWelcome> = {
   [DEFAULT_WELCOME_AGENT]: {
     name: DEFAULT_WELCOME_AGENT,
     icon: "agents",
     headline: "What should your agents work on?",
-    lede: "The supervisor delegates work across your connected tools.",
+    lede: "Bring together tickets, requirements, test results and team updates.",
     prompts: [
       {
-        title: "Triage open Jira tickets",
+        title: "Review a release report",
         prompt:
-          "Summarize the open VSDA Jira tickets for [component], grouped by priority, and flag anything blocked.",
+          "Find the latest Thunder engineering release email in Outlook. Check that its FTP report matches the build, then draft a reply listing failed signals by feature and log.",
+        icon: "mail",
+      },
+      {
+        title: "Answer a Jira comment",
+        prompt:
+          "Read the latest comment on [Jira Problem key]. Check the reported signal values against the Polarion requirements for that build and draft a reply with links.",
         icon: "ticket",
       },
       {
-        title: "Trace requirement coverage",
+        title: "Split the triage queue",
         prompt:
-          "Find the Polarion requirements for [component] and list which ones have no linked test case.",
+          "Group open Jira Problems in [project] by priority and assignee. Suggest how to split unassigned tickets among [engineers] and draft a Teams message with links.",
+        icon: "chat",
+      },
+      {
+        title: "Check a test against the spec",
+        prompt:
+          "Compare [Polarion test case URL] with its linked requirements and the DBC excerpt I attached. Could a setup step or an expected signal value cause a false failure?",
         icon: "requirement",
-      },
-      {
-        title: "Diagnose a failed build",
-        prompt:
-          "Look at the latest failed Jenkins build for [job] and explain the most likely root cause.",
-        icon: "build",
-      },
-      {
-        title: "Search engineering knowledge",
-        prompt:
-          "Search the knowledge base and Confluence for [topic] and summarize the current guidance with sources.",
-        icon: "library",
       },
     ],
   },
@@ -99,30 +98,30 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     name: TASK_AGENT_ID,
     icon: "checklist",
     headline: "Which task should be finished and verified?",
-    lede: "Each requirement gets evidence before the task counts as done.",
+    lede: "Check each part of a task against its sources and see what’s still missing.",
     prompts: [
       {
-        title: "Build verified release notes",
+        title: "Draft tickets for failures",
         prompt:
-          "Build release notes from [ticket list], link every ticket, and flag any without a fix version.",
+          "Review the FTP report I attached for [build]. Match failures to Jira Problems in [project] and draft tickets for new issues. Include the log and failed signals for each.",
         icon: "ticket",
       },
       {
-        title: "Find requirement gaps",
+        title: "Reconcile sprint totals",
         prompt:
-          "Check the Polarion requirements in [project or document] against Jira and list the gaps, with the source for each.",
-        icon: "requirement",
+          "Using [Jira filter or JQL], count Problems triaged by each engineer this sprint. Check the history for handoffs, count each ticket once and link the tickets behind each total.",
+        icon: "report",
       },
       {
-        title: "Run and confirm a build",
+        title: "Verify an FTP 804 import",
         prompt:
-          "Start the Jenkins build for [job] with [parameters], follow it to the end, and report the result you actually saw.",
+          "Did the FTP 804 import in [Jenkins build URL] reach Polarion? Check the console output and the resulting test run. Link both and flag any mismatch in case counts.",
         icon: "build",
       },
       {
-        title: "Audit with evidence",
+        title: "Check triage Stories",
         prompt:
-          "For [topic], collect the evidence from each source and tell me which requirements are met, blocked or need input.",
+          "Can I close [VSDA Story keys]? Check each Story for a linked Problem, a triage comment on that Problem and a complete VSDA Info field. Link any tickets that need work.",
         icon: "checklist",
       },
     ],
@@ -131,30 +130,30 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     name: "VSDA Jira Agent",
     icon: "ticket",
     headline: "What do you need from Jira?",
-    lede: "Search live tickets with JQL and review each query before it runs.",
+    lede: "Check live tickets, release calibrations and triage work.",
     prompts: [
       {
-        title: "Check where a ticket stands",
+        title: "Prepare a ticket update",
         prompt:
-          "Summarize where [TICKET-KEY] stands, what is blocking it, and what changed this week.",
+          "I’m presenting [Problem key] at today’s meeting. Give me three bullets on the latest findings, any blockers and who should follow up.",
         icon: "ticket",
       },
       {
-        title: "Search with JQL",
+        title: "Find my open Problems",
         prompt:
-          "Find my open P1 bugs in the current sprint and group them by component.",
+          "Which open Jira Problems are assigned to me? Put those still in Identified first and show priority, vehicle, last update and a ticket link.",
         icon: "search",
       },
       {
-        title: "See who changed what",
+        title: "Check a calibration value",
         prompt:
-          "Show the change history of [TICKET-KEY]: who changed which field, and when.",
+          "What was the original value of [module and parameter] for [Problem key]? Match the build, ECU and vehicle variant to the FCI release and cite the delivery ticket and CSV file.",
         icon: "history",
       },
       {
-        title: "Grade a triage ticket",
+        title: "Grade triage work",
         prompt:
-          "Grade [TICKET-KEY] for triage completeness and list what is missing.",
+          "Grade the assignee’s triage work on the Problem linked to [VSDA Story key]. Show the proposed VSDA Info and how you calculated completion time. Leave Jira unchanged.",
         icon: "grade",
       },
     ],
@@ -166,27 +165,27 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Catch up on chats. Messages, cards and chat changes wait for your review.",
     prompts: [
       {
-        title: "Catch up on a chat",
+        title: "Catch up on triage",
         prompt:
-          "Catch me up on the last day of the [chat name] chat: decisions, open questions and anything addressed to me.",
+          "I missed yesterday’s triage discussion in [chat name]. Which tickets changed hands, and what did the team ask me to check? Link the messages.",
         icon: "chat",
       },
       {
-        title: "Find a decision",
+        title: "Find the conversion steps",
         prompt:
-          "Find out what the team decided about [topic] and who agreed to it.",
+          "How did we get the RexCAM MF4 logs to convert to MAT last time? Look in [chat name] for the settings that worked and link the discussion.",
         icon: "decision",
       },
       {
-        title: "Send a status update",
+        title: "Follow up on open Stories",
         prompt:
-          "Draft a short status update for [teammate] about [topic] and show it to me before sending.",
-        icon: "send",
+          "Use [paste list of open Stories and assignees] to draft a Teams reminder by owner. Ask them to close completed Stories or share what’s blocking them.",
+        icon: "reply",
       },
       {
-        title: "Draft an Adaptive Card",
+        title: "Draft a sprint review card",
         prompt:
-          "Draft an Adaptive Card that announces [event] with a summary, owner and a link to [URL].",
+          "Turn [paste sprint totals] into a Teams Adaptive Card draft. Show the triage count for each team, the open backlog and a button to open [Jira filter URL].",
         icon: "card",
       },
     ],
@@ -198,26 +197,59 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Catch up on email, find calendar events, and review drafts and meeting changes.",
     prompts: [
       {
-        title: "Summarize new mail",
+        title: "Find the release email",
         prompt:
-          "Summarize what came into my [folder] folder since yesterday and flag anything that needs a reply.",
+          "Find the latest engineering release email for [program]. Which ECU versions does it cover? Link the email and list the test reports and log locations it mentions.",
         icon: "inbox",
       },
       {
-        title: "Draft a reply",
+        title: "Reply with test results",
         prompt:
-          "Draft a reply to the latest email from [sender] about [topic], keeping it short and specific.",
+          "Draft a reply here to the release email for [build]. Use [paste test summary] to highlight failed features, link known tickets and ask who will investigate the rest.",
         icon: "reply",
       },
       {
-        title: "Check your calendar",
-        prompt: "What’s on my Outlook calendar for [date] in [time zone]?",
+        title: "Find time for triage",
+        prompt:
+          "Check my calendar for tomorrow in [time zone]. When do I have 30 minutes free between 9 am and 5 pm to review the new road test issues?",
         icon: "calendar",
       },
       {
         title: "Schedule a Teams meeting",
         prompt:
-          "Schedule a Teams meeting about [topic] with [email addresses] on [date] from [start time] to [end time] in [time zone].",
+          "Schedule a 30-minute Teams meeting with [attendee emails] on [date] at [time and time zone] to review failed tests, assign owners and agree on a retest date.",
+        icon: "schedule",
+      },
+    ],
+  },
+  "VSDA Planner Agent": {
+    name: "VSDA Planner Agent",
+    icon: "checklist",
+    headline: "What needs attention in Planner?",
+    lede: "Check deadlines, find unassigned work and update tasks in your team’s plans.",
+    prompts: [
+      {
+        title: "Plan my week",
+        prompt:
+          "Which tasks in [plan name] are assigned to me and due by Friday? Put overdue work first and include the bucket and due date for each task.",
+        icon: "calendar",
+      },
+      {
+        title: "Find unassigned retests",
+        prompt:
+          "In [plan name], which open retest tasks have no assignee? Group them by bucket and flag any due this week.",
+        icon: "search",
+      },
+      {
+        title: "Prepare a handoff",
+        prompt:
+          "I’m covering for [teammate] next week. Summarize their unfinished tasks in [plan name], including due dates and next steps from the task descriptions.",
+        icon: "checklist",
+      },
+      {
+        title: "Add tasks from a meeting",
+        prompt:
+          "Turn [paste meeting action items] into tasks for [plan name]. Show me the proposed assignees and due dates for review before adding the tasks.",
         icon: "schedule",
       },
     ],
@@ -229,27 +261,28 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Search and quote files you can already access in SharePoint or OneDrive.",
     prompts: [
       {
-        title: "Find the latest version",
+        title: "Find a system test report",
         prompt:
-          "Find the latest version of the [document name] spec or slide deck and tell me where it lives.",
+          "Find the vehicle system test report for [program and build] in SharePoint. If several copies match, show the folders, modification dates and links.",
         icon: "search",
       },
       {
-        title: "Check recent changes",
-        prompt: "Who last changed [file name], and when?",
+        title: "Check the release deck",
+        prompt:
+          "Has [release deck filename] changed since [review date]? Check the current file details and give me the link, last editor and edit time.",
         icon: "history",
       },
       {
-        title: "Quote a document",
+        title: "Quote the pass criteria",
         prompt:
-          "Download [file name] into the chat and summarize its [section] with exact quotes.",
+          "Open [test plan filename] from SharePoint. Quote the pass criteria for [test case] and link the document so I can cite it in the review.",
         icon: "download",
       },
       {
-        title: "Browse by topic",
+        title: "Compare two specs",
         prompt:
-          "List the documents about [topic] modified in the last [number] weeks.",
-        icon: "file",
+          "Compare [old spec filename] and [new spec filename] in SharePoint. Which timing limits changed? Show the old and new values with units and the source sections.",
+        icon: "compare",
       },
     ],
   },
@@ -257,30 +290,30 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     name: KNOWLEDGE_BASE_ASSISTANT_ID,
     icon: "library",
     headline: "What should we look up in the knowledge base?",
-    lede: "Search the document library and the shared LLM Wiki when configured.",
+    lede: "Search indexed reports, release records and the shared LLM Wiki.",
     prompts: [
       {
-        title: "Find similar problems",
+        title: "Find similar road tests",
         prompt:
-          "Find past tickets or work items that look like this problem: [describe the symptom].",
+          "Have we seen lane centering drop out on a straight road with clear lane markings? Find similar reports in the indexed Jira tickets and compare the recorded causes and fixes.",
         icon: "search",
       },
       {
-        title: "Gather documents on a concept",
+        title: "Compare release contents",
         prompt:
-          "Pull together internal documents about [concept], filtered to [source or type] from [date range].",
+          "For [vehicle and variant], compare [old build] and [new build] in the release database. Show which component tags or commits changed and link both records.",
+        icon: "compare",
+      },
+      {
+        title: "Look up a signal value",
+        prompt:
+          "In the indexed interface specs for [vehicle program], what does a value of [raw value] mean for [signal name]? Cite the mapping and the versions it applies to.",
         icon: "library",
       },
       {
-        title: "Spot recurring patterns",
+        title: "Find MAT conversion notes",
         prompt:
-          "Look across documents about [component] and describe the issues that keep coming back.",
-        icon: "pattern",
-      },
-      {
-        title: "Read the LLM Wiki",
-        prompt:
-          "Search the LLM Wiki for [topic] and summarize the most relevant page.",
+          "What do I need to convert RexCAM MF4 logs to MAT? Check the shared LLM Wiki for build-specific settings and cite the pages you used.",
         icon: "wiki",
       },
     ],
@@ -292,27 +325,27 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Look up LiveDocs, work items, and test results. You review each query.",
     prompts: [
       {
-        title: "Summarize a work item",
+        title: "Review a test setup",
         prompt:
-          "Summarize [WORK-ITEM-ID] with its links, comments and attachments.",
+          "Does [test case URL] put the vehicle in the state required by the linked Polarion requirements? List missing preconditions and suggest corrections to the steps.",
         icon: "requirement",
       },
       {
-        title: "Find uncovered requirements",
+        title: "Find feature test cases",
         prompt:
-          "List the requirements in [project] for [component] that have no linked test case.",
+          "Find Ford DAT 2.5 test cases for [feature] in [Polarion project]. Show me the requirements each case verifies and flag any gaps in coverage.",
         icon: "search",
       },
       {
-        title: "Check a test run",
+        title: "Locate failed test steps",
         prompt:
-          "Show the verdicts and failed step results for test run [TEST-RUN-ID].",
+          "For [test run URL], show the first failed step in each failed iteration. Include the test case ID, expected result, recorded result and any attached evidence.",
         icon: "testRun",
       },
       {
-        title: "Draft verification cases",
+        title: "Draft boundary tests",
         prompt:
-          "Draft verification cases for [WORK-ITEM-ID] based on its acceptance criteria.",
+          "Draft test cases for [requirement URL] just below, at and above the threshold. Include setup, steps and expected results, and flag any missing tolerances.",
         icon: "checklist",
       },
     ],
@@ -324,27 +357,27 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Read pages and attachments, or review drafts before publishing.",
     prompts: [
       {
-        title: "Summarize a runbook",
+        title: "Prepare an FTP 804 run",
         prompt:
-          "Find the runbook for [service] and summarize the steps in order.",
+          "How do I run FTP 804 for [program]? Find the Confluence guide, list the required files and settings, and show where to find the report afterward.",
         icon: "page",
       },
       {
-        title: "Map a space",
+        title: "Find the triage procedure",
         prompt:
-          "List the child pages under [space or parent page] with a one-line summary each.",
+          "I’m handing off a Jira Problem. Which checks and comments does the triage guide require? Link the relevant Confluence pages and any comment template.",
         icon: "pageTree",
       },
       {
-        title: "Turn notes into a page",
+        title: "Write up a triage review",
         prompt:
-          "Turn these meeting notes into a formatted wiki page draft: [paste notes].",
-        icon: "card",
+          "Turn [paste meeting notes] into a Confluence draft. Separate decisions from open questions and put each follow-up, owner and due date in a table.",
+        icon: "page",
       },
       {
-        title: "Refresh a component page",
+        title: "Update a runbook",
         prompt:
-          "Check the [component] page against current Jira and Polarion evidence and draft the updates it needs.",
+          "Compare [runbook URL] with [change notice URL] in Confluence. Draft replacements for the affected steps, cite the change notice and leave the live page untouched.",
         icon: "history",
       },
     ],
@@ -358,24 +391,25 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
       {
         title: "Diagnose a failed build",
         prompt:
-          "Read the console output of the last failed build of [job] and point to the error.",
+          "Why did [job name] build [number] fail? Quote the first relevant console error, link the build and tell me what to check before I retry.",
         icon: "build",
       },
       {
-        title: "Check a job's history",
+        title: "Track a queued job",
         prompt:
-          "Show the status and the last [number] builds of [job], with durations.",
+          "Has Jenkins queue item [queue ID] started? If it has, give me the build link and current result. If it’s still waiting, show the queue reason.",
         icon: "history",
       },
       {
-        title: "Explain build parameters",
-        prompt: "Which parameters does [job] take, and what does each one do?",
+        title: "Check Matgen settings",
+        prompt:
+          "I need to convert Thunder MF4 logs. Check the live Matgen parameters for the project choice, DBC folder and stream definitions. Show the defaults without starting a build.",
         icon: "parameters",
       },
       {
-        title: "Trigger a build",
+        title: "Generate an FTP 804 report",
         prompt:
-          "Trigger [job] with [parameters] and follow it through the queue to the result.",
+          "Run FTP 804 for [project] on the MAT files in [Aspera Shares folder URL]. Show me the parameters for approval first. Return the build link and any verified report and JSON paths.",
         icon: "send",
       },
     ],
@@ -387,27 +421,27 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Paste an Aspera Shares link from the recording folder or the Log Location in a Jira ticket to investigate a MAT log.",
     prompts: [
       {
-        title: "Find MAT recordings",
+        title: "Match a Jira recording",
         prompt:
-          "Find the MAT files under [Aspera Shares URL] for [Pre Label or filename].",
+          "The Jira ticket lists [Pre Label] and [Aspera Shares URL]. Find the matching MAT files and flag any raw recordings that still need conversion.",
         icon: "search",
       },
       {
-        title: "Find signal paths",
+        title: "List failed signals",
         prompt:
-          "Find signals for [signal or subsystem] in [MAT filename] at [Aspera Shares URL].",
+          "Read the latest FTP report in [Aspera Shares URL]. For each failure, show the log, feature, signal, measured value and expected limit where available.",
         icon: "file",
       },
       {
-        title: "Plot signals",
+        title: "Plot signals for Jira",
         prompt:
-          "Plot [signal paths or names] from [MAT filename] at [Aspera Shares URL] within [window].",
+          "Plot [requested signals] from [MAT filename] at [Aspera Shares URL] for five seconds on either side of [event time]. Give me a labeled plot and a short Jira comment draft.",
         icon: "pattern",
       },
       {
-        title: "Screen for a scenario",
+        title: "Measure brake response",
         prompt:
-          "Screen [MAT filenames] at [Aspera Shares URL] for intervals matching [conditions and minimum duration].",
+          "In [MAT files] at [Aspera Shares URL], measure the delay from brake request to brake active using 0-to-1 transitions. Flag delays over 500 ms and gaps in the recording.",
         icon: "report",
       },
     ],
@@ -419,27 +453,27 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     lede: "Get file-and-line evidence tied to an exact repository revision.",
     prompts: [
       {
-        title: "Explain a code path",
+        title: "Trace a signal mismatch",
         prompt:
-          "In [repository] at [revision], explain how [feature or function] works, with file and line references.",
+          "In [repository] at [revision], why might [CAN signal] disagree with [internal signal]? Trace the mapping and any overrides. Cite the files and lines.",
         icon: "code",
       },
       {
-        title: "Compare two revisions",
+        title: "Investigate a regression",
         prompt:
-          "Compare [revision A] and [revision B] in [repository] and describe what changed in behavior.",
+          "Lane centering drops out after the update. Compare [last good tag] and [affected tag] in [repository]. Which changes to the disengagement logic could explain it? Link the relevant lines.",
         icon: "compare",
       },
       {
-        title: "Find where it happens",
+        title: "Check a variant override",
         prompt:
-          "Where in [repository] is [behavior] implemented? Cite the files and lines.",
+          "In [repository] at [revision], which value of [parameter] does [vehicle variant] use? Trace the default and any overrides to the point of use, with file and line references.",
         icon: "search",
       },
       {
-        title: "Run a full analysis",
+        title: "Document timeout behavior",
         prompt:
-          "Run a background analysis of [module] in [repository] for [concern] and give me the Markdown report.",
+          "Run a background analysis of [repository] at [revision]. Write a Markdown report on how the software detects a timeout on [CAN message], handles stale data and recovers. Cite the source lines.",
         icon: "report",
       },
     ],

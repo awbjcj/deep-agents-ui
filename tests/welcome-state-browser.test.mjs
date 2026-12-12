@@ -6,6 +6,7 @@ import {
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
 import { loadPlaywright } from "./browser-fixtures.mjs";
+import { agentWelcome } from "../src/lib/agent-welcome.ts";
 
 const saved = {
   values: {
@@ -88,32 +89,32 @@ test(
       assert.equal(await welcome.getByRole("list").count(), 0);
       assert.equal(await welcome.getByRole("button").count(), 4);
       const message = page.getByRole("textbox", { name: "Message" });
-      const triage = page.getByRole("button", {
-        name: "Triage open Jira tickets",
+      const triage = welcome.getByRole("button", {
+        name: "Split the triage queue",
         exact: true,
       });
-      const build = page.getByRole("button", {
-        name: /Diagnose a failed build/,
+      const release = welcome.getByRole("button", {
+        name: "Review a release report",
+        exact: true,
       });
 
       await triage.click();
       const triagePrompt = await message.inputValue();
-      assert.match(triagePrompt, /^Summarize the open VSDA Jira tickets/);
+      assert.match(triagePrompt, /Jira Problems.*\[project\].*Teams message/);
       assert.equal(
         await page.evaluate(() => document.activeElement?.ariaLabel),
         "Message"
       );
 
-      await build.click();
-      const buildPrompt = await message.inputValue();
+      await release.click();
       assert.match(
-        buildPrompt,
-        /^Look at the latest failed Jenkins build/,
+        await message.inputValue(),
+        /^Find .*release email.*FTP report.*draft a reply/,
         "An untouched starter prompt is replaced"
       );
 
       await message.press("End");
-      await message.type(" Include the console log.");
+      await message.type(" Include a CSV of the failures.");
       const draft = await message.inputValue();
       await triage.click();
       assert.equal(
@@ -134,30 +135,28 @@ test(
       );
 
       // The selected agent lives in the URL, as it does after switching in the app.
-      await page.goto(
-        `${server.baseUrl}?assistantId=${encodeURIComponent(
-          "VSDA Jira Agent"
-        )}`,
-        { waitUntil: "domcontentloaded" }
-      );
-      const jira = page.getByRole("region", {
-        name: "What do you need from Jira?",
-      });
-      await jira.waitFor();
-      assert.equal(await jira.getAttribute("data-agent"), "VSDA Jira Agent");
-      assert.equal(
-        await page
-          .getByRole("region", { name: "What should your agents work on?" })
-          .count(),
-        0,
-        "The supervisor's welcome is replaced, not stacked"
-      );
-      await message.fill("");
-      await page.getByRole("button", { name: /See who changed what/ }).click();
-      assert.match(
-        await message.inputValue(),
-        /^Show the change history of \[TICKET-KEY\]/
-      );
+      for (const graph of ["VSDA Jira Agent", "VSDA Planner Agent"]) {
+        await page.goto(
+          `${server.baseUrl}?assistantId=${encodeURIComponent(graph)}`,
+          { waitUntil: "domcontentloaded" }
+        );
+        const { headline, prompts } = agentWelcome(graph);
+        const region = page.getByRole("region", { name: headline });
+        await region.waitFor();
+        assert.equal(await region.getAttribute("data-agent"), graph);
+        assert.equal(
+          await welcome.count(),
+          0,
+          "Only the selected welcome is visible"
+        );
+        await message.fill("");
+        for (const { title, prompt } of prompts) {
+          await region
+            .getByRole("button", { name: title, exact: true })
+            .click();
+          assert.equal(await message.inputValue(), prompt);
+        }
+      }
       await page.goto(
         `${server.baseUrl}?assistantId=${encodeURIComponent("VSDA Log Analyzer Agent")}`
       );
@@ -174,10 +173,12 @@ test(
         const second = await starters.nth(1).boundingBox();
         assert.equal(first.y === second.y, panelWidth === 620);
       }
-      await logWelcome.getByRole("button", { name: "Plot signals" }).click();
+      await logWelcome
+        .getByRole("button", { name: "Plot signals for Jira" })
+        .click();
       assert.match(
         await message.inputValue(),
-        /Plot .* from .*Aspera Shares URL/
+        /Plot .* from .*Aspera Shares URL.*Jira comment draft/
       );
       await context.close();
       assert.deepEqual(pageErrors, []);
