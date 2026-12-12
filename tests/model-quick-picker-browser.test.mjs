@@ -240,11 +240,8 @@ test(
 
       await page.keyboard.press("Escape");
       await list.waitFor({ state: "hidden" });
-      assert.equal(
-        await trigger.evaluate((el) => el === document.activeElement),
-        true,
-        "focus returns to the trigger"
-      );
+      // Radix restores focus in a separate task after the popover unmounts.
+      await trigger.and(page.locator(":focus")).waitFor({ timeout: 1000 });
       await page
         .getByRole("button", {
           name: "Model: GPT-6 Medium · 24K",

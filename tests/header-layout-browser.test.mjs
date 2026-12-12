@@ -118,6 +118,14 @@ test(
                 state
               );
               if (width >= 768) {
+                const name = await page
+                  .getByRole("banner")
+                  .getByRole("heading", { name: "VSDA Deep Agent" })
+                  .boundingBox();
+                assert(
+                  name.width > 80,
+                  "The tablet header keeps the visible product name"
+                );
                 const rows = controls.map((control) => control.y);
                 assert(Math.max(...rows) - Math.min(...rows) < 1, state);
                 assert(

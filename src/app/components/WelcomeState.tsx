@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import { WorkflowRoutes } from "./WorkflowRoutes";
 import {
-  ArrowUpRight,
+  ArrowDownRight,
   BookOpen,
   CalendarDays,
   CalendarPlus,
@@ -73,86 +73,6 @@ const ICONS: Record<WelcomeIcon, LucideIcon> = {
   report: ScrollText,
 };
 
-/** One branch for each workflow, echoing the route drawing on sign-in. */
-function WorkflowRoutes() {
-  return (
-    <svg
-      className="workflow-routes"
-      viewBox="0 0 192 120"
-      fill="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <pattern
-          id="route-grid"
-          width="12"
-          height="12"
-          patternUnits="userSpaceOnUse"
-        >
-          <circle
-            cx="6"
-            cy="6"
-            r="1.25"
-            fill="var(--aptiv-raw-slate)"
-          />
-        </pattern>
-      </defs>
-      <rect
-        width="192"
-        height="120"
-        fill="url(#route-grid)"
-      />
-      <g
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      >
-        <path d="M18 18H61Q66 18 70 22L104 56Q108 60 114 60H162" />
-        <path d="M42 42H56Q62 42 66 46L76 56Q80 60 86 60H162" />
-        <path d="M18 78H68Q74 78 78 74L88 64Q92 60 98 60H162" />
-        <path d="M54 102H73Q78 102 82 98L116 64Q120 60 126 60H162" />
-      </g>
-      <g
-        fill="var(--aptiv-canvas)"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <circle
-          cx="18"
-          cy="18"
-          r="3.5"
-        />
-        <circle
-          cx="42"
-          cy="42"
-          r="3.5"
-        />
-        <circle
-          cx="18"
-          cy="78"
-          r="3.5"
-        />
-        <circle
-          cx="54"
-          cy="102"
-          r="3.5"
-        />
-        <circle
-          cx="162"
-          cy="60"
-          r="12"
-        />
-      </g>
-      <circle
-        cx="162"
-        cy="60"
-        r="5"
-        fill="var(--aptiv-point-color)"
-      />
-    </svg>
-  );
-}
-
 /**
  * First view of a new conversation, specific to the selected agent: states
  * what it can do and offers editable starter prompts. Choosing one fills the
@@ -194,7 +114,7 @@ export function WelcomeState({
         </h2>
         <p className="text-secondary mt-2 mb-0 text-pretty">{welcome.lede}</p>
       </div>
-      <div className="starter-grid grid auto-rows-fr gap-2 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
+      <div className="starter-grid grid gap-2 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
         {welcome.prompts.map(({ title, prompt, icon }) => {
           const Icon = ICONS[icon];
           return (
@@ -202,21 +122,22 @@ export function WelcomeState({
               key={title}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="starter-card min-h-touch flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left @lg/welcome:px-4 @lg/welcome:py-3"
+              className="starter-card min-h-touch flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left @lg/welcome:py-3 @lg/welcome:pr-4"
             >
-              <Icon
-                className="text-aptiv-action shrink-0"
-                size={20}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-pretty wrap-anywhere">
+              <span className="starter-symbol grid size-8 shrink-0 place-items-center rounded-md @lg/welcome:size-9">
+                <Icon
+                  size={19}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-pretty wrap-anywhere @3xl/welcome:text-base">
                 {title}
               </span>
-              <ArrowUpRight
+              <ArrowDownRight
                 size={16}
                 aria-hidden="true"
-                className="starter-arrow text-muted-foreground shrink-0"
+                className="starter-arrow shrink-0"
               />
             </button>
           );

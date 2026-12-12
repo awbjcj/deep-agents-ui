@@ -98,7 +98,33 @@ test(
         exact: true,
       });
 
+      await page.evaluate(() => document.fonts.ready);
+      const viewport = page.viewportSize();
+      await page.setViewportSize({ width: 320, height: 568 });
+      const lastPrompt = await welcome.getByRole("button").last().boundingBox();
+      const composer = await page
+        .getByRole("form", { name: "Message composer" })
+        .boundingBox();
+      assert.ok(
+        lastPrompt.y + lastPrompt.height <= composer.y &&
+          composer.y + composer.height <= 568,
+        "Every starter and the message field fit a short phone"
+      );
+      await page.setViewportSize(viewport);
       const branches = welcome.locator(".workflow-routes path");
+      const colors = await welcome.evaluate((section) => {
+        const palette = (selector, property) =>
+          Array.from(
+            section.querySelectorAll(selector),
+            (node) => getComputedStyle(node)[property]
+          );
+        return {
+          symbols: palette(".starter-symbol", "backgroundColor"),
+          routes: palette(".workflow-paths path", "stroke"),
+        };
+      });
+      assert.equal(new Set(colors.symbols).size, 4);
+      assert.deepEqual(colors.routes, colors.symbols);
       await triage.hover();
       await page.waitForFunction(() => {
         const path = document.querySelector(

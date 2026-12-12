@@ -201,12 +201,12 @@ export function PanelTabs<Id extends string>({
               isSoft && "rounded-md",
               isActive
                 ? isSoft
-                  ? "bg-accent text-aptiv-action font-semibold"
+                  ? "text-foreground bg-(--workspace-surface) font-semibold"
                   : isRail
-                    ? "bg-accent text-aptiv-action"
+                    ? "text-foreground bg-(--workspace-surface)"
                     : isUnderline
-                      ? "bg-background/60 text-foreground"
-                      : "bg-card text-foreground shadow-sm"
+                      ? "text-foreground bg-(--workspace-surface)"
+                      : "text-foreground bg-(--workspace-surface) shadow-sm"
                 : isPanel
                   ? "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   : "text-muted-foreground hover:text-foreground",

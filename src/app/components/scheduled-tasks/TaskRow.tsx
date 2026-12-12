@@ -51,7 +51,9 @@ export function TaskRow({
             {task.prompt}
           </p>
           <p className="text-muted-foreground mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            <span>{frequency}</span>
+            <span className="text-foreground rounded bg-(--schedule-surface) px-1.5 font-medium">
+              {frequency}
+            </span>
             <span>
               {task.destination === "new" ? (
                 "New chat each time"

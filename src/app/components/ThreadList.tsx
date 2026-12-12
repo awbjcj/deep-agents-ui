@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { ThreadRow, ThreadStatus } from "./ThreadRow";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
@@ -30,14 +30,12 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useClient } from "@/providers/ClientProvider";
-import { format } from "date-fns";
 import {
   Check,
   ListChecks,
   Loader2,
   MessageSquare,
   Minus,
-  Pencil,
   Trash2,
   X,
 } from "lucide-react";
@@ -55,27 +53,6 @@ const GROUP_LABELS = {
   older: "Older",
 } as const;
 
-const STATUS_COLORS: Record<ThreadItem["status"], string> = {
-  idle: "bg-success-strong",
-  busy: "bg-aptiv-action",
-  interrupted: "bg-warning-strong",
-  error: "bg-error-strong",
-};
-
-function getThreadColor(status: ThreadItem["status"]): string {
-  return STATUS_COLORS[status] ?? "bg-muted-foreground";
-}
-
-function formatTime(date: Date, now = new Date()): string {
-  const diff = now.getTime() - date.getTime();
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-  if (days === 0) return format(date, "HH:mm");
-  if (days === 1) return "Yesterday";
-  if (days < 7) return format(date, "EEEE");
-  return format(date, "MM/dd");
-}
-
 function StatusFilterItem({
   status,
   label,
@@ -87,12 +64,7 @@ function StatusFilterItem({
 }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <span
-        className={cn(
-          "inline-block size-2 rounded-full",
-          getThreadColor(status)
-        )}
-      />
+      <ThreadStatus status={status} />
       {label}
       {badge !== undefined && badge > 0 && (
         <span className="bg-destructive text-destructive-foreground ml-1 inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-bold">
@@ -103,20 +75,43 @@ function StatusFilterItem({
   );
 }
 
-function ErrorState({ message }: { message: string }) {
+function ErrorState({
+  message,
+  retry,
+}: {
+  message: string;
+  retry: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center">
-      <p className="text-destructive text-sm font-medium">
+      <p
+        role="alert"
+        className="text-destructive text-sm font-medium"
+      >
         Failed to load threads
       </p>
-      <p className="text-muted-foreground mt-1 text-xs">{message}</p>
+      <p className="text-muted-foreground mt-1 text-xs wrap-anywhere">
+        {message}
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        className="mt-4"
+        onClick={retry}
+      >
+        Try again
+      </Button>
     </div>
   );
 }
 
 function LoadingState() {
   return (
-    <div className="space-y-2 p-4">
+    <div
+      role="status"
+      className="space-y-2 p-4"
+    >
+      <span className="sr-only">Loading threads</span>
       {Array.from({ length: 5 }).map((_, i) => (
         <Skeleton
           key={i}
@@ -127,11 +122,28 @@ function LoadingState() {
   );
 }
 
-function EmptyState() {
+function EmptyState({ clearFilter }: { clearFilter?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center">
       <MessageSquare className="text-aptiv-action mb-3 h-8 w-8" />
-      <p className="text-muted-foreground text-sm">No threads found</p>
+      <p
+        role="status"
+        className="text-sm font-semibold"
+      >
+        {clearFilter ? "No matching threads" : "No threads yet"}
+      </p>
+      {clearFilter ? (
+        <Button
+          variant="link"
+          onClick={clearFilter}
+        >
+          Clear filter
+        </Button>
+      ) : (
+        <p className="text-muted-foreground mt-1 text-sm">
+          Your conversations will appear here after you send a message.
+        </p>
+      )}
     </div>
   );
 }
@@ -213,14 +225,8 @@ export function ThreadList({
   const [isBatchDeleteOpen, setIsBatchDeleteOpen] = useState(false);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
 
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editingValue, setEditingValue] = useState("");
-  const [editingOriginal, setEditingOriginal] = useState("");
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Tracks whether the current rename was cancelled via Escape, so onBlur doesn't save.
-  const cancelledRef = useRef(false);
 
   const threads = useThreads({
     status: statusFilter === "all" ? undefined : statusFilter,
@@ -338,26 +344,8 @@ export function ThreadList({
     });
   }, [flattened]);
 
-  const handleStartRename = useCallback(
-    (thread: ThreadItem, e: React.MouseEvent) => {
-      e.stopPropagation();
-      cancelledRef.current = false;
-      setEditingId(thread.id);
-      setEditingValue(thread.title);
-      setEditingOriginal(thread.title);
-    },
-    []
-  );
-
   const handleSaveRename = useCallback(
-    async (threadId: string) => {
-      if (cancelledRef.current) {
-        cancelledRef.current = false;
-        return;
-      }
-      const trimmed = editingValue.trim();
-      setEditingId(null);
-      if (trimmed === editingOriginal) return;
+    async (threadId: string, trimmed: string) => {
       try {
         await client.threads.update(threadId, {
           metadata: { custom_name: trimmed || null },
@@ -367,14 +355,8 @@ export function ThreadList({
         toast.error("Failed to rename thread");
       }
     },
-    [editingValue, editingOriginal, client]
+    [client]
   );
-
-  const handleCancelRename = useCallback(() => {
-    cancelledRef.current = true;
-    setEditingId(null);
-    setEditingValue("");
-  }, []);
 
   const deleteTarget = useMemo(
     () => flattened.find((t) => t.id === deleteTargetId),
@@ -596,13 +578,24 @@ export function ThreadList({
       )}
 
       <ScrollArea className="h-0 flex-1">
-        {threads.error && <ErrorState message={threads.error.message} />}
+        {threads.error && (
+          <ErrorState
+            message={threads.error.message}
+            retry={mutateFn}
+          />
+        )}
 
         {!threads.error && !threads.data && threads.isLoading && (
           <LoadingState />
         )}
 
-        {!threads.error && !threads.isLoading && isEmpty && <EmptyState />}
+        {!threads.error && !threads.isLoading && isEmpty && (
+          <EmptyState
+            clearFilter={
+              statusFilter === "all" ? undefined : () => setStatusFilter("all")
+            }
+          />
+        )}
 
         {!threads.error && !isEmpty && (
           <div className="box-border w-full max-w-full overflow-hidden p-2">
@@ -618,9 +611,9 @@ export function ThreadList({
                   className="mb-5 first:mt-1"
                 >
                   <div className="mb-1 flex items-center gap-2 px-3">
-                    <h4 className="text-muted-foreground m-0 text-xs font-semibold tracking-[0.14em] uppercase">
+                    <h3 className="text-muted-foreground m-0 text-xs font-semibold tracking-[0.14em] uppercase">
                       {GROUP_LABELS[group]}
-                    </h4>
+                    </h3>
                     <div
                       aria-hidden="true"
                       className="bg-border/50 h-px flex-1"
@@ -631,140 +624,18 @@ export function ThreadList({
                     className="flex flex-col gap-0.5"
                   >
                     {groupThreads.map((thread) => (
-                      <div
+                      <ThreadRow
                         key={thread.id}
-                        role="listitem"
-                        tabIndex={editingId === thread.id ? -1 : 0}
-                        aria-current={
-                          currentThreadId === thread.id ? "page" : undefined
+                        thread={thread}
+                        current={currentThreadId === thread.id}
+                        managing={isManaging}
+                        selected={selectedIds.has(thread.id)}
+                        onActivate={
+                          isManaging ? handleToggleThread : onThreadSelect
                         }
-                        onClick={() => {
-                          if (editingId === thread.id) return;
-                          if (isManaging) handleToggleThread(thread.id);
-                          else onThreadSelect(thread.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (
-                            (e.key === "Enter" || e.key === " ") &&
-                            editingId !== thread.id
-                          ) {
-                            e.preventDefault();
-                            if (isManaging) handleToggleThread(thread.id);
-                            else onThreadSelect(thread.id);
-                          }
-                        }}
-                        className={cn(
-                          "group min-h-touch relative cursor-pointer rounded-md py-2 pr-2 transition-colors duration-150",
-                          "hover:bg-accent/60 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
-                          isManaging ? "pl-10" : "pl-3",
-                          isManaging &&
-                            selectedIds.has(thread.id) &&
-                            "bg-primary/10 ring-primary/25 ring-1 ring-inset",
-                          currentThreadId === thread.id
-                            ? "bg-accent text-aptiv-action font-semibold"
-                            : "bg-transparent",
-                          editingId === thread.id && "cursor-default"
-                        )}
-                      >
-                        {isManaging && (
-                          <span className="absolute top-1/2 left-3 -translate-y-1/2">
-                            <SelectionControl
-                              checked={selectedIds.has(thread.id)}
-                              label={`${
-                                selectedIds.has(thread.id)
-                                  ? "Deselect"
-                                  : "Select"
-                              } ${thread.title}`}
-                              onToggle={() => handleToggleThread(thread.id)}
-                            />
-                          </span>
-                        )}
-
-                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1">
-                          {/* Title row */}
-                          <div className="min-w-0">
-                            {editingId === thread.id ? (
-                              <Input
-                                autoFocus
-                                value={editingValue}
-                                onChange={(e) =>
-                                  setEditingValue(e.target.value)
-                                }
-                                onBlur={() => handleSaveRename(thread.id)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    cancelledRef.current = false;
-                                    e.currentTarget.blur();
-                                  }
-                                  if (e.key === "Escape") {
-                                    handleCancelRename();
-                                    e.currentTarget.blur();
-                                  }
-                                }}
-                                onClick={(e) => e.stopPropagation()}
-                                className="border-primary/40 focus-visible:border-primary h-auto w-full min-w-0 rounded-none border-0 border-b bg-transparent p-0 text-xs leading-tight font-semibold tracking-tight shadow-none focus-visible:ring-0"
-                              />
-                            ) : (
-                              <h3
-                                className="min-w-0 text-xs leading-tight font-semibold tracking-tight wrap-anywhere wrap-break-word whitespace-normal"
-                                title={thread.title}
-                              >
-                                {thread.title}
-                              </h3>
-                            )}
-                          </div>
-                          <span className="text-muted-foreground pt-px text-xs font-medium tabular-nums">
-                            {formatTime(thread.updatedAt)}
-                          </span>
-
-                          {/* Meta row — description + status + actions */}
-                          <p className="text-muted-foreground min-w-0 text-xs leading-snug wrap-anywhere wrap-break-word whitespace-normal">
-                            {thread.description || (
-                              <span className="italic">No response yet</span>
-                            )}
-                          </p>
-                          {/* Fine pointers can reveal actions in the status slot. */}
-                          <div className="relative h-6 w-13 shrink-0 justify-self-end">
-                            <span
-                              role="img"
-                              aria-label={thread.status}
-                              title={thread.status}
-                              className={cn(
-                                "ring-background/40 absolute top-1/2 left-1 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 [@media(hover:hover)_and_(pointer:fine)]:left-1/2",
-                                getThreadColor(thread.status),
-                                !isManaging &&
-                                  editingId !== thread.id &&
-                                  "pointer-fine:group-hover:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-0"
-                              )}
-                            />
-                            {!isManaging && editingId !== thread.id && (
-                              <div className="absolute inset-0 flex items-center justify-end gap-0.5 group-focus-within:opacity-100 group-focus-within:transition-none motion-safe:duration-150 pointer-fine:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 motion-safe:[@media(hover:hover)_and_(pointer:fine)]:transition-opacity">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="text-muted-foreground hover:bg-background/70 hover:text-foreground size-6"
-                                  aria-label="Rename thread"
-                                  onClick={(e) => handleStartRename(thread, e)}
-                                >
-                                  <Pencil className="h-3 w-3" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="text-muted-foreground hover:bg-background/70 hover:text-destructive size-6"
-                                  aria-label="Delete thread"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setDeleteTargetId(thread.id);
-                                  }}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                        onRename={handleSaveRename}
+                        onDelete={setDeleteTargetId}
+                      />
                     ))}
                   </div>
                 </div>

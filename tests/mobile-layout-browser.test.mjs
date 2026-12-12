@@ -74,6 +74,41 @@ test(
     t.after(() => browser.close());
     t.after(() => server.close());
 
+    await t.test(
+      "connected admin controls fit one row from tablet through desktop",
+      async () => {
+        const { page, context } = await authenticatedPage(
+          browser,
+          server,
+          connectedAdmin(),
+          "admin"
+        );
+        try {
+          await page
+            .getByRole("button", { name: /^Open Connections/ })
+            .waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          const toolbar = page.getByRole("banner");
+          for (const width of [
+            640, 667, 768, 800, 832, 1024, 1280, 1376, 1440, 1536,
+          ]) {
+            await page.setViewportSize({ width, height: 800 });
+            const rows = await toolbar
+              .locator("button:visible")
+              .evaluateAll((buttons) =>
+                buttons.map((button) => button.getBoundingClientRect().y)
+              );
+            assert.ok(
+              Math.max(...rows) - Math.min(...rows) <= 1,
+              "Toolbar wrapped at " + width
+            );
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    );
+
     await t.test("320px header, welcome, and popovers", async () => {
       const { page, context, pageErrors } = await authenticatedPage(
         browser,

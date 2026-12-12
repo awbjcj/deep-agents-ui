@@ -68,7 +68,13 @@ export function ScheduledTasks({
             Back to chat
           </Link>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <h1 className="tracking-snug text-2xl font-bold sm:text-4xl">
+            <h1 className="tracking-snug flex items-center gap-3 text-2xl font-bold sm:text-4xl">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-(--schedule-accent) text-black">
+                <CalendarClock
+                  size={22}
+                  aria-hidden="true"
+                />
+              </span>
               Scheduled tasks
             </h1>
             <div className="flex flex-wrap items-center gap-2">

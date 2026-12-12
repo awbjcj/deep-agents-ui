@@ -128,13 +128,35 @@
     --aptiv-sky-strong: var(--aptiv-focus);
     --role-badge-user: var(--aptiv-action);
 
+    /* Product accents from the Aptiv secondary palette. Saturated colors
+       belong to symbols and illustrations. Mix with text for legible ink. */
+    --conversation-accent: var(--aptiv-raw-sky);
+    --workspace-accent: var(--aptiv-raw-true-blue);
+    --agent-accent: var(--aptiv-raw-turquoise);
+    --schedule-accent: var(--aptiv-raw-sun);
+    --conversation-surface: color-mix(
+      in srgb,
+      var(--conversation-accent) 18%,
+      var(--aptiv-surface)
+    );
+    --workspace-surface: color-mix(
+      in srgb,
+      var(--workspace-accent) 14%,
+      var(--aptiv-surface)
+    );
+    --schedule-surface: color-mix(
+      in srgb,
+      var(--schedule-accent) 20%,
+      var(--aptiv-surface)
+    );
+
     --color-primary: var(--aptiv-action);
     --color-primary-dark: var(--aptiv-action-active);
     --color-primary-hover: var(--aptiv-action-hover);
     --color-accent: var(--aptiv-accent);
     --color-accent-text: var(--aptiv-action);
     --color-user-message: var(--aptiv-action);
-    --color-user-message-bg: var(--aptiv-chat-user-bg);
+    --color-user-message-bg: var(--conversation-surface);
     --color-avatar-bg: var(--aptiv-subtle);
     --color-secondary: var(--aptiv-action);
     --color-success: var(--aptiv-success);
@@ -707,26 +729,91 @@
 }
 
 /* ─── New-conversation welcome ─────────────────────────────────────── */
+/* Give a prompt and its matching route the same visual identity. */
+:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(1),
+[data-accent="conversation"] {
+  --feature-color: var(--conversation-accent);
+}
+
+:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(2),
+[data-accent="workspace"] {
+  --feature-color: var(--workspace-accent);
+}
+
+:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(3),
+[data-accent="agent"] {
+  --feature-color: var(--agent-accent);
+}
+
+:is(.starter-card, .workflow-paths path, .workflow-sources circle):nth-child(4),
+[data-accent="schedule"] {
+  --feature-color: var(--schedule-accent);
+}
+
+[data-accent],
+.starter-card {
+  --feature-ink: color-mix(
+    in srgb,
+    var(--feature-color) 58%,
+    var(--aptiv-text)
+  );
+  --feature-surface: color-mix(
+    in srgb,
+    var(--feature-color) 15%,
+    var(--aptiv-surface)
+  );
+}
+
+.dark :is([data-accent], .starter-card) {
+  --feature-ink: color-mix(
+    in srgb,
+    var(--feature-color) 75%,
+    var(--aptiv-text)
+  );
+  --feature-surface: color-mix(
+    in srgb,
+    var(--feature-color) 21%,
+    var(--aptiv-surface)
+  );
+}
+
+header button[data-accent] svg:first-child,
+.starter-arrow {
+  color: var(--feature-ink);
+}
+
+header button[data-accent][aria-pressed="true"] {
+  background: var(--feature-surface);
+  color: var(--aptiv-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  header button[data-accent]:hover {
+    background: var(--feature-surface);
+    color: var(--aptiv-text);
+  }
+}
+
 /* Keep the heading, prompts and composer on the same grid, even when
    the workspace is opened alongside a conversation. */
 .workflow-routes {
   display: none;
 }
 
-@container welcome (min-width: 52rem) {
+@container welcome (min-width: 42rem) {
   @media (min-height: 44rem) {
     .welcome-intro {
       position: relative;
     }
 
     .welcome-intro > :is(h2, p, .welcome-agent) {
-      padding-inline-end: 22%;
+      padding-inline-end: 30%;
     }
 
     .workflow-routes {
       position: absolute;
       display: block;
-      width: 20%;
+      width: 27.5%;
       right: 0;
       top: 50%;
       translate: 0 -50%;
@@ -735,8 +822,13 @@
   }
 }
 
-.workflow-routes path {
-  opacity: 0.55;
+.workflow-paths path {
+  stroke: var(--feature-color);
+  opacity: 0.85;
+}
+
+.workflow-sources circle {
+  fill: var(--feature-color);
 }
 
 .dark .workflow-routes rect {
@@ -756,7 +848,7 @@
   .workflow-routes
   path:nth-child(4) {
   opacity: 1;
-  stroke-width: 2;
+  stroke-width: 4;
 }
 
 .welcome-agent {
@@ -773,7 +865,7 @@
 }
 
 .welcome-intro h2 {
-  font-size: clamp(1.75rem, 4.6cqi, var(--aptiv-heading-1));
+  font-size: clamp(1.75rem, 5.25cqi, var(--aptiv-heading-1));
   line-height: 1.12;
   letter-spacing: -0.025em;
 }
@@ -789,44 +881,69 @@
 }
 
 .starter-card {
-  background: var(--color-surface-alt);
-  border: var(--aptiv-stroke) solid var(--color-border-light);
-  transition:
-    background-color var(--aptiv-transition),
-    border-color var(--aptiv-transition);
+  position: relative;
+  isolation: isolate;
+  background: var(--feature-surface);
+  color: var(--aptiv-text);
+}
+
+.starter-symbol {
+  background: var(--feature-color);
+  color: var(--aptiv-raw-black);
+}
+
+.starter-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--feature-color) 16%, transparent);
+  opacity: 0;
 }
 
 .starter-card:focus-visible {
   outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-/* The wide layout gives each workflow a column. Switch back to short
-   rows when the keyboard or a panel reduces the available space. */
-@container welcome (min-width: 52rem) {
-  @media (min-height: 44rem) {
-    .starter-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
+@media (max-height: 640px) {
+  .welcome-agent {
+    margin-bottom: var(--aptiv-gap-2xs);
+  }
 
-    .starter-card {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      grid-template-rows: auto 1fr;
-      padding: var(--aptiv-gap);
-      gap: var(--aptiv-gap-lg);
-    }
+  .welcome-intro h2 {
+    font-size: 1.5rem;
+  }
 
-    .starter-card span {
-      grid-row: 2;
-      align-self: start;
-      grid-column: 1 / -1;
-      font-size: var(--aptiv-body);
-    }
+  .welcome-intro p {
+    font-size: var(--aptiv-label);
+    margin-top: var(--aptiv-gap-2xs);
+  }
+
+  .starter-grid {
+    margin-top: var(--aptiv-gap-sm);
+    gap: var(--aptiv-gap-2xs);
+  }
+
+  .starter-card {
+    padding-block: var(--aptiv-gap-2xs);
   }
 }
 
-@media (max-height: 480px) {
+@container welcome (max-width: 21rem) {
+  .starter-card {
+    padding-inline: var(--aptiv-gap-xs);
+    gap: var(--aptiv-gap-xs);
+  }
+
+  .starter-symbol {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+}
+
+@media (max-height: 580px) {
   .welcome-agent {
     display: none;
   }
@@ -834,89 +951,113 @@
   .welcome-intro h2 {
     font-size: var(--aptiv-lead);
   }
-
-  .starter-grid {
-    margin-top: var(--aptiv-gap-sm);
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .starter-card:hover {
-    background: var(--aptiv-subtle);
-    border-color: var(--aptiv-action);
+  .starter-card:hover::before {
+    opacity: 1;
   }
 
   .starter-card:hover .starter-arrow {
-    color: var(--aptiv-action);
+    color: var(--aptiv-text);
   }
 }
 
 .composer-surface {
+  position: relative;
   border: 1px solid
     color-mix(in srgb, var(--aptiv-line) 58%, var(--aptiv-surface));
-  transition:
-    border-color var(--aptiv-transition),
-    box-shadow var(--aptiv-transition);
 }
 
-.composer-surface:focus-within {
-  border-color: var(--aptiv-focus);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aptiv-focus) 16%, transparent);
+/* Keep the ring geometry fixed while focus moves between controls. */
+.composer-surface::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  isolation: isolate;
+  border-radius: inherit;
+  pointer-events: none;
+  outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
+  opacity: 0;
+}
+
+.composer-surface:focus-within::after {
+  opacity: 1;
+}
+
+/* Keep the buttons reachable by touch and Tab. Hidden actions must not
+   intercept a click meant to open the conversation. */
+@media (hover: hover) and (pointer: fine) {
+  .thread-list
+    [role="listitem"]:not(:hover, :focus-within)
+    .thread-row-actions {
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .thread-list [role="listitem"]:not(:focus-within) .thread-row-actions {
+      transition: opacity var(--aptiv-transition) var(--ease-out);
+    }
+  }
+}
+
+.composer-keys kbd {
+  padding: 1px 4px;
+  border: var(--aptiv-stroke) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--aptiv-surface);
+  color: var(--aptiv-text);
+  font: inherit;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workflow-routes path,
   .agent-loop__branches,
   .agent-loop__trunks {
     transition: opacity var(--aptiv-motion) var(--ease-out);
   }
 
   @starting-style {
-    .workflow-routes path,
     .agent-loop__branches,
     .agent-loop__trunks {
       opacity: 0;
     }
   }
 
-  .starter-arrow {
-    transition:
-      transform var(--aptiv-motion) var(--ease-out),
-      color var(--aptiv-transition);
-  }
+  @media (hover: hover) and (pointer: fine) {
+    .welcome-state:not(:focus-within) .workflow-routes path,
+    .starter-card::before {
+      transition: opacity var(--aptiv-transition) var(--ease-out);
+    }
 
-  [data-pointer-input] .starter-card:hover .starter-arrow {
-    transform: translate(2px, -2px);
-  }
+    .starter-arrow {
+      transition: transform var(--aptiv-transition) var(--ease-out);
+    }
 
-  [data-pointer-input] .starter-card:active:not(:focus-visible) {
-    scale: 0.985;
-  }
-
-  .starter-card {
-    transition-property:
-      background-color, border-color, scale, opacity, translate;
-    transition-duration:
-      var(--aptiv-transition), var(--aptiv-transition), 100ms,
-      var(--aptiv-motion), var(--aptiv-motion);
-    transition-timing-function: var(--ease-out);
-  }
-
-  @starting-style {
-    .starter-card {
-      opacity: 0;
-      translate: 0 8px;
+    .starter-card:hover .starter-arrow {
+      transform: translate(2px, 2px);
     }
   }
 
-  .composer-send:not(:disabled) .send-arrow {
-    animation: send-ready var(--aptiv-motion) var(--ease-out);
+  [data-pointer-input] .composer-surface::after {
+    transition: opacity var(--aptiv-transition) var(--ease-out);
   }
 
-  @keyframes send-ready {
+  .loading-track::before {
+    content: "";
+    display: block;
+    width: 40%;
+    height: 100%;
+    background: var(--aptiv-action);
+    animation: loading-sweep 1.35s ease-in-out infinite;
+  }
+
+  @keyframes loading-sweep {
     from {
-      opacity: 0.5;
-      transform: translateY(3px);
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
     }
   }
 }
@@ -935,9 +1076,9 @@
   --focus-ring: 0 0 0 3px
     color-mix(in srgb, var(--aptiv-focus) 23%, transparent);
   --shadow-card: var(--aptiv-shadow-overlay);
-  --depth-ground: var(--aptiv-subtle);
-  --depth-line: var(--aptiv-action);
-  --depth-branch: var(--aptiv-action-hover);
+  --depth-ground: var(--conversation-surface);
+  --depth-line: var(--workspace-accent);
+  --depth-branch: var(--agent-accent);
   --depth-node: var(--aptiv-action);
   --depth-focus: var(--aptiv-point-color);
   --brand-text: var(--aptiv-text);
@@ -1075,7 +1216,7 @@
 
 /* One stationary routing field continues under both columns and the raised form. */
 .auth-shell--login {
-  --loop-paper: var(--aptiv-subtle);
+  --loop-paper: var(--conversation-surface);
   --loop-trace: color-mix(in srgb, var(--aptiv-action) 66%, var(--loop-paper));
   background: var(--loop-paper);
 }
@@ -1106,17 +1247,20 @@
 }
 
 .agent-loop__trunks {
+  stroke: var(--workspace-accent);
   stroke-width: 1.6;
-  opacity: 0.78;
+  opacity: 0.86;
 }
 
 .agent-loop__branches {
-  stroke-width: 1;
+  stroke: var(--agent-accent);
+  stroke-width: 1.25;
   opacity: 0.55;
 }
 
 .agent-loop__returns {
-  stroke-width: 1.2;
+  stroke: var(--schedule-accent);
+  stroke-width: 1.6;
   opacity: 0.72;
   marker-end: url(#agent-loop-arrow);
 }
@@ -1806,8 +1950,8 @@
   /* Keep the welcome view interactive throughout its entrance. */
   .welcome-state {
     transition:
-      opacity 240ms var(--ease-out),
-      transform 240ms var(--ease-out);
+      opacity var(--aptiv-motion) var(--ease-out),
+      transform var(--aptiv-motion) var(--ease-out);
   }
 
   @starting-style {

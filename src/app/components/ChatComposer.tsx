@@ -664,7 +664,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             onSelectFile={selectFile}
             onKeyDown={handleKeyDown}
           />
-          <div className="pointer-coarse:[&_button]:min-h-touch pointer-coarse:[&_button]:min-w-touch mx-1 mb-1 flex flex-wrap items-center gap-1 p-1 sm:mx-2 sm:mb-2 sm:gap-2">
+          <div className="pointer-coarse:[&_button]:min-h-touch pointer-coarse:[&_button]:min-w-touch border-border flex flex-wrap items-center gap-1 rounded-b-lg border-t bg-(--workspace-surface)/50 px-2 py-1.5 sm:gap-2 sm:px-3 sm:py-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
               <input
                 ref={fileInputRef}
@@ -771,7 +771,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                     : undefined
                 }
                 className={cn(
-                  "composer-send h-9 w-9 shrink-0 rounded-md font-medium",
+                  "h-9 w-9 shrink-0 rounded-md font-medium transition-none",
                   !isLoading &&
                     "disabled:bg-muted disabled:text-muted-foreground bg-primary text-primary-foreground hover:bg-(--color-primary-hover) disabled:opacity-100"
                 )}
@@ -814,7 +814,6 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                   <>
                     <span className="sr-only">Send</span>
                     <ArrowUp
-                      className="send-arrow"
                       size={16}
                       strokeWidth={2.5}
                       aria-hidden="true"

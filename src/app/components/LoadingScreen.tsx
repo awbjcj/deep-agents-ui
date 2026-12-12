@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { AptivLogo } from "./AptivLogo";
 import { reloadBypassingCache } from "@/app/reloadBypassingCache";
 
 interface LoadingScreenProps {
@@ -33,20 +35,26 @@ export function LoadingScreen({
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
+      <AptivLogo />
+      {!stalled && (
+        <span
+          aria-hidden="true"
+          className="loading-track bg-muted h-0.5 w-32 overflow-hidden"
+        />
+      )}
       <p
         role="status"
-        className="text-muted-foreground"
+        className="text-muted-foreground text-sm"
       >
         {stalled ? "Loading is taking longer than usual." : label}
       </p>
       {stalled ? (
-        <button
+        <Button
           type="button"
           onClick={reloadBypassingCache}
-          className="min-h-touch bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none"
         >
           Reload app
-        </button>
+        </Button>
       ) : null}
     </div>
   );

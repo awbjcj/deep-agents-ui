@@ -568,20 +568,22 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="border-border bg-card relative z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-4 lg:px-6">
-          <div className="min-h-touch flex min-w-0 items-center gap-1 sm:gap-2 lg:gap-4">
+        <header className="border-border bg-card relative z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-4">
+          <div className="min-h-touch flex min-w-0 items-center gap-1 lg:gap-2 xl:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
               <AptivLogo />
               <span
                 className="bg-border h-5 w-px max-lg:hidden"
                 aria-hidden="true"
               />
-              <h1 className="min-w-0 text-xs leading-tight font-bold wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
+              <h1 className="min-w-0 text-xs leading-tight font-bold wrap-anywhere min-[360px]:text-sm sm:max-[52rem]:text-xs">
                 VSDA Deep Agent
               </h1>
             </div>
             <HeaderButton
               variant="ghost"
+              data-accent="conversation"
+              hint="Threads"
               aria-label="Threads"
               aria-pressed={threadsActive}
               aria-description={
@@ -602,7 +604,7 @@ function HomePageInner({
                 }
                 void setSidebar("1");
               }}
-              className="aria-pressed:bg-accent aria-pressed:text-aptiv-action max-lg:size-touch max-lg:p-0"
+              className="max-lg:size-touch max-lg:p-0"
             >
               <span
                 className="relative"
@@ -621,10 +623,11 @@ function HomePageInner({
               <HeaderButton
                 variant="ghost"
                 type="button"
+                hint={personalCopilotBadgeLabel}
                 aria-label={`Open Connections. ${personalCopilotBadgeLabel}`}
                 onClick={requestConnectivityFocus}
                 className={cn(
-                  "max-xl:size-touch max-xl:p-0",
+                  "max-2xl:size-touch max-2xl:p-0",
                   personalCopilotStatus === "active"
                     ? "text-(--color-primary)"
                     : "text-(--color-warning)"
@@ -641,7 +644,7 @@ function HomePageInner({
                     aria-hidden="true"
                   />
                 )}
-                <span className="hidden max-w-48 truncate text-xs font-semibold xl:inline">
+                <span className="hidden max-w-32 truncate text-xs font-semibold 2xl:inline">
                   {personalCopilotBadgeLabel}
                 </span>
               </HeaderButton>
@@ -650,19 +653,21 @@ function HomePageInner({
 
           <div
             ref={sidePanel.headerActionsRef}
-            className="flex min-w-0 flex-wrap items-center justify-between gap-1 sm:ml-auto sm:justify-end md:gap-2"
+            className="flex min-w-0 flex-wrap items-center justify-between gap-1 sm:ml-auto sm:justify-end sm:max-[52rem]:gap-0 xl:gap-2"
           >
             <HeaderButton
               variant="ghost"
+              data-accent="schedule"
+              hint="Scheduled tasks"
               aria-label="Scheduled tasks"
               onClick={() => {
                 if (!allowSettingsLeave()) return;
                 router.push("/tasks");
               }}
-              className="max-lg:size-touch max-lg:p-0"
+              className="max-xl:size-touch max-xl:p-0"
             >
               <CalendarClock className="h-4 w-4" />
-              <span className="max-lg:hidden">Tasks</span>
+              <span className="max-xl:hidden">Tasks</span>
             </HeaderButton>
             {/* Keep the agent picker reachable when the toolbar becomes compact. */}
             <Tooltip>
@@ -670,19 +675,20 @@ function HomePageInner({
                 <HeaderButton
                   type="button"
                   onClick={() => setConfigDialogOpen(true)}
+                  data-accent="agent"
                   aria-label={`Switch agent: ${agentLabel}`}
                   aria-haspopup="dialog"
-                  className="max-xl:size-touch max-xl:p-0"
+                  className="max-[86rem]:size-touch max-[86rem]:p-0"
                 >
                   <Bot
                     className="h-4 w-4"
                     aria-hidden="true"
                   />
-                  <span className="hidden max-w-44 truncate font-medium xl:inline">
+                  <span className="hidden max-w-32 truncate font-medium min-[86rem]:inline 2xl:max-w-40">
                     {agentLabel}
                   </span>
                   <ChevronDown
-                    className="text-muted-foreground hidden h-3.5 w-3.5 xl:block"
+                    className="text-muted-foreground hidden h-3.5 w-3.5 min-[86rem]:block"
                     aria-hidden="true"
                   />
                 </HeaderButton>
@@ -708,16 +714,14 @@ function HomePageInner({
                   if (compactLayout) void setSidebar(null);
                 } else setWorkspaceTab(undefined);
               }}
+              data-accent="workspace"
+              hint="Workspace"
               aria-label="Workspace"
               aria-pressed={workspaceOpen}
-              className={
-                workspaceOpen
-                  ? "bg-primary/10 text-primary hover:bg-primary/15 max-lg:size-touch max-lg:p-0"
-                  : "max-lg:size-touch max-lg:p-0"
-              }
+              className="max-xl:size-touch max-xl:p-0"
             >
               <LayoutPanelLeft className="h-4 w-4" />
-              <span className="max-lg:hidden">Workspace</span>
+              <span className="max-xl:hidden">Workspace</span>
             </HeaderButton>
             {isAdmin && (
               <Tooltip>
@@ -742,11 +746,7 @@ function HomePageInner({
                         : undefined
                     }
                     aria-pressed={adminOpen}
-                    className={
-                      adminOpen
-                        ? "bg-primary/10 text-primary hover:bg-primary/15"
-                        : "text-muted-foreground hover:text-foreground"
-                    }
+                    className="text-muted-foreground hover:text-foreground"
                   >
                     <span
                       className="relative"
@@ -789,6 +789,7 @@ function HomePageInner({
                 refreshNotifications();
               }}
               disabled={!threadId}
+              hint="New Thread"
               aria-label="New Thread"
               className="max-lg:size-touch max-lg:p-0"
             >
