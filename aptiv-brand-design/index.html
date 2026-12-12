@@ -1,0 +1,580 @@
+<!doctype html>
+<html
+  lang="en"
+  data-aptiv="light"
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    />
+    <title>Aptiv Design System</title>
+    <link
+      rel="stylesheet"
+      href="assets/design-tokens.css"
+    />
+    <link
+      rel="stylesheet"
+      href="assets/components.css"
+    />
+    <link
+      rel="stylesheet"
+      href="assets/guide.css"
+    />
+    <script
+      defer
+      src="assets/palette.js"
+    ></script>
+    <script
+      defer
+      src="assets/guide.js"
+    ></script>
+  </head>
+  <body id="top">
+    <a
+      class="skip"
+      href="#identity"
+      >Skip to standards</a
+    >
+    <header data-aptiv="dark">
+      <div class="wrap mast">
+        <a
+          href="#top"
+          class="mark"
+          ><img
+            src="assets/logos/aptiv_logo_rev_orange_rgb.svg"
+            alt="Aptiv home"
+        /></a>
+        <nav aria-label="Design system">
+          <a href="#identity">Logo</a>
+          <a href="#color">Color</a>
+          <a href="#type">Typography</a>
+          <a href="#icons">Pictograms</a>
+          <a href="#components">Components</a>
+          <a href="#resources">Resources</a>
+        </nav>
+        <a
+          class="library-link"
+          href="library.html"
+          >Asset library <span aria-hidden="true">↗</span></a
+        >
+      </div>
+    </header>
+    <main>
+      <div
+        class="hero"
+        data-aptiv="dark"
+      >
+        <div class="intro">
+          <div class="eyebrow">Brand guidelines &nbsp; / &nbsp; V5</div>
+          <h1>Design <br />System</h1>
+          <div class="actions">
+            <a
+              class="download"
+              href="assets/design-tokens.json"
+              download
+              >Design tokens <span aria-hidden="true">↓</span></a
+            >
+            <a
+              class="text-link"
+              href="#identity"
+              >Explore standards <span aria-hidden="true">↓</span></a
+            >
+          </div>
+        </div>
+        <img
+          class="hero-photo"
+          src="assets/photos/shanghai.jpg"
+          alt="Orange wheels and Aptiv lettering on a black test vehicle in Shanghai"
+        />
+      </div>
+      <section
+        class="wrap chapter"
+        id="identity"
+        aria-labelledby="logo-heading"
+      >
+        <div>
+          <div class="eyebrow">01 &nbsp; / &nbsp; Identity</div>
+          <h2 id="logo-heading">Logo</h2>
+          <p>
+            Keep both points and the wordmark together. Leave at least half the
+            logo height clear on every side.
+          </p>
+          <dl class="spec">
+            <dt>Minimum on screen</dt>
+            <dd>76 px</dd>
+            <dt>Minimum in print</dt>
+            <dd>0.75 in</dd>
+          </dl>
+          <a
+            class="text-link"
+            href="library.html?q=Print&amp;group=Logo%20Pack"
+            >Print artwork ↗</a
+          >
+        </div>
+        <div>
+          <div
+            class="pair"
+            id="logos"
+          ></div>
+          <div class="under">
+            <label class="ap-check"
+              ><input
+                type="checkbox"
+                id="mono"
+              />
+              Show one-color versions</label
+            >
+            <small>Guidelines · pp. 8–12</small>
+          </div>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="color"
+        aria-labelledby="color-heading"
+      >
+        <div>
+          <div class="eyebrow">02 &nbsp; / &nbsp; Foundations</div>
+          <h2 id="color-heading">Color</h2>
+          <p>
+            Build on black and white. Use Light Slate Blue for contrast and
+            Aptiv Orange for a single point of emphasis. Keep orange off
+            backgrounds.
+          </p>
+          <p>
+            Use secondary colors for data and pictograms. Grade data tints in
+            10% steps.
+          </p>
+          <small>Guidelines · pp. 13–17</small>
+        </div>
+        <div>
+          <div class="under">
+            <h3>Primary &amp; neutral</h3>
+            <label class="mode"
+              >Values
+              <select
+                id="format"
+                class="ap-field"
+              >
+                <option value="hex">HEX</option>
+                <option value="rgb">RGB</option>
+                <option value="css">CSS variable</option>
+                <option value="coated">Print · coated</option>
+                <option value="uncoated">Print · uncoated</option>
+              </select>
+            </label>
+          </div>
+          <p class="note">Select a swatch to copy its value.</p>
+          <div
+            class="swatches"
+            id="primary"
+          ></div>
+          <h3 class="subhead">Secondary</h3>
+          <div
+            class="swatches"
+            id="secondary"
+          ></div>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="type"
+        aria-labelledby="type-heading"
+      >
+        <div>
+          <div class="eyebrow">03 &nbsp; / &nbsp; Foundations</div>
+          <h2 id="type-heading">Typography</h2>
+          <p>
+            Use Formular Light for copy and Bold for headlines. Set line height
+            to 130%. Use Arial for the PowerPoint master or when Formular is
+            unavailable.
+          </p>
+          <small>Guidelines · pp. 18–19, 33</small>
+        </div>
+        <div>
+          <div class="type-box">
+            <div class="under">
+              <label class="mode"
+                >Typeface
+                <select
+                  class="ap-field"
+                  id="family"
+                >
+                  <option>Formular</option>
+                  <option>Arial</option>
+                </select>
+              </label>
+              <label class="mode"
+                >Weight
+                <select
+                  class="ap-field"
+                  id="weight"
+                >
+                  <option value="bold">Bold</option>
+                  <option value="light">Light</option>
+                </select>
+              </label>
+            </div>
+            <label class="ap-label"
+              >Edit the specimen
+              <input
+                id="sample"
+                class="ap-field"
+                value="The road ahead"
+                maxlength="64"
+              />
+            </label>
+            <div id="specimen">The road ahead</div>
+          </div>
+          <div class="type-scale">
+            <div>
+              <small>Heading · 32 / 41.6</small
+              ><strong>Vehicle Architecture</strong>
+            </div>
+            <div>
+              <small>Lead · 20 / 26</small
+              ><span>How do the systems in a vehicle communicate?</span>
+            </div>
+            <div>
+              <small>Body · 16 / 20.8</small
+              ><span
+                >Connect each technical detail to the difference it makes for
+                the driver.</span
+              >
+            </div>
+          </div>
+          <h3 class="subhead">Grid &amp; spacing</h3>
+          <div
+            class="grid-demo"
+            aria-hidden="true"
+          ></div>
+          <p>
+            Use a 12 × 12 page grid. Set gutters to 3 mm on A4 or ⅛ inch on US
+            Letter. This digital kit uses a 4 px spacing unit and a 24 px
+            desktop gutter.
+          </p>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="icons"
+        aria-labelledby="icons-heading"
+      >
+        <div>
+          <div class="eyebrow">04 &nbsp; / &nbsp; Artwork</div>
+          <h2 id="icons-heading">Pictograms</h2>
+          <p>
+            Use a single stroke weight, rounded ends and up to two brand colors.
+            Select an icon to download the original SVG.
+          </p>
+          <a
+            class="text-link"
+            href="library.html?group=Aptiv%20Icons&amp;type=svg"
+            >All pictograms ↗</a
+          >
+          <br />
+          <a
+            class="text-link"
+            href="library.html?group=Aptiv%20Icons&amp;type=svg&amp;q=03_Technology"
+            >Technology icons ↗</a
+          >
+        </div>
+        <div>
+          <div
+            class="icon-grid"
+            id="pictograms"
+          ></div>
+          <p class="note">Guidelines · pp. 29–30</p>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="components"
+        aria-labelledby="ui-heading"
+      >
+        <div>
+          <div class="eyebrow">05 &nbsp; / &nbsp; Product UI</div>
+          <h2 id="ui-heading">Components</h2>
+          <p>
+            This local extension uses VSDA Deep Agent teal for actions. These
+            controls demonstrate the product theme and keyboard states.
+          </p>
+          <a
+            class="text-link"
+            href="assets/components.css"
+            download
+            >Component CSS ↓</a
+          >
+        </div>
+        <div>
+          <div class="under">
+            <h3>VSDA Deep Agent</h3>
+            <label class="ap-check"
+              ><input
+                type="checkbox"
+                id="night"
+              />
+              Dark theme</label
+            >
+          </div>
+          <div
+            id="demo"
+            data-aptiv="light"
+            class="ap-ui"
+          >
+            <form
+              id="thread"
+              class="ap-panel"
+              novalidate
+            >
+              <label class="ap-label"
+                >Thread name
+                <input
+                  id="subject"
+                  class="ap-field"
+                  placeholder="Architecture review"
+                  required
+                  maxlength="64"
+                  aria-describedby="validation"
+                />
+              </label>
+              <span
+                class="ap-error"
+                id="validation"
+              ></span>
+              <div class="actions">
+                <button
+                  class="ap-button"
+                  type="submit"
+                >
+                  Create thread
+                </button>
+                <button
+                  class="ap-button"
+                  type="reset"
+                  data-kind="outline"
+                >
+                  Reset
+                </button>
+                <button
+                  class="ap-button"
+                  type="button"
+                  disabled
+                >
+                  Archive
+                </button>
+              </div>
+              <div
+                class="ap-alert"
+                role="status"
+                id="feedback"
+              >
+                <strong>Preview only.</strong> Changes stay on this page.
+              </div>
+            </form>
+            <div class="ap-panel">
+              <div
+                class="ap-message"
+                data-speaker="user"
+              >
+                <small>You</small>Which file should I use for the logo on a dark
+                screen?
+              </div>
+              <div class="ap-message">
+                <small>VSDA Deep Agent</small>Use the reversed RGB logo with
+                white letters and orange points.
+              </div>
+              <details class="ap-tool">
+                <summary>Logo pack · 1 match</summary>
+                <a
+                  class="ap-link"
+                  href="assets/logos/aptiv_logo_rev_orange_rgb.svg"
+                  download
+                  >Download reversed SVG</a
+                >
+              </details>
+            </div>
+            <table class="ap-table">
+              <caption>
+                File formats by channel
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Channel</th>
+                  <th scope="col">Color</th>
+                  <th scope="col">Format</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Digital</td>
+                  <td>RGB</td>
+                  <td>SVG, PNG</td>
+                </tr>
+                <tr>
+                  <td>Process print</td>
+                  <td>CMYK</td>
+                  <td>AI, EPS</td>
+                </tr>
+                <tr>
+                  <td>Spot print</td>
+                  <td>Pantone</td>
+                  <td>AI, EPS</td>
+                </tr>
+              </tbody>
+            </table>
+            <dialog
+              class="ap-dialog ap-panel"
+              id="confirm"
+              aria-labelledby="dialog-heading"
+            >
+              <h3 id="dialog-heading">Create this thread?</h3>
+              <p id="proposed"></p>
+              <form
+                method="dialog"
+                class="actions"
+              >
+                <button
+                  class="ap-button"
+                  data-kind="outline"
+                  value="cancel"
+                  autofocus
+                >
+                  Cancel
+                </button>
+                <button
+                  class="ap-button"
+                  value="create"
+                >
+                  Create
+                </button>
+              </form>
+            </dialog>
+          </div>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="tokens"
+        aria-labelledby="tokens-heading"
+      >
+        <div>
+          <div class="eyebrow">06 &nbsp; / &nbsp; Handoff</div>
+          <h2 id="tokens-heading">Design Tokens</h2>
+          <p>
+            Compare the resolved values in each theme. Select a name to copy the
+            CSS variable reference.
+          </p>
+          <a
+            class="text-link"
+            href="assets/design-tokens.json"
+            download
+            >Token definitions ↓</a
+          >
+        </div>
+        <div>
+          <div class="token-filters">
+            <label class="ap-label"
+              >Find a token<input
+                id="token-query"
+                type="search"
+                class="ap-field"
+                placeholder="Try button, space or focus"
+            /></label>
+            <label class="ap-label"
+              >Layer<select
+                id="layer"
+                class="ap-field"
+              >
+                <option value="">All layers</option>
+                <option>Primitive</option>
+                <option>Semantic</option>
+                <option>Component</option>
+              </select></label
+            >
+          </div>
+          <p
+            role="status"
+            class="note"
+            id="token-count"
+          ></p>
+          <div
+            class="token-list"
+            tabindex="0"
+            role="region"
+            aria-label="Token values"
+          >
+            <table class="ap-table">
+              <thead>
+                <tr>
+                  <th scope="col">Variable</th>
+                  <th scope="col">Light</th>
+                  <th scope="col">Dark</th>
+                </tr>
+              </thead>
+              <tbody id="token-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section
+        class="wrap chapter"
+        id="resources"
+        aria-labelledby="resources-heading"
+      >
+        <div>
+          <div class="eyebrow">07 &nbsp; / &nbsp; Handoff</div>
+          <h2 id="resources-heading">Resources</h2>
+          <p>
+            Use the December 2023 guide for identity decisions. Keep native
+            layouts and theme styles when working in Office.
+          </p>
+        </div>
+        <div class="resources">
+          <a href="library.html?q=BrandGuidelines_2023"
+            >Aptiv Brand Guidelines <small>V5 · PDF ↗</small></a
+          >
+          <a href="library.html?group=Templates&amp;type=pptx"
+            >Presentation templates <small>PowerPoint ↗</small></a
+          >
+          <a href="library.html?group=Templates&amp;type=docx"
+            >Letterheads and memos <small>Word ↗</small></a
+          >
+          <a href="library.html?group=Aptiv%20Images"
+            >Photography <small>Image library ↗</small></a
+          >
+          <a href="library.html?group=Social%20Media"
+            >Social media <small>Artwork and policies ↗</small></a
+          >
+          <a
+            href="assets/design-tokens.json"
+            download
+            >Design tokens <small>JSON ↓</small></a
+          >
+          <a
+            href="assets/design-tokens.css"
+            download
+            >Scoped variables <small>CSS ↓</small></a
+          >
+          <a
+            href="assets/tailwind.css"
+            download
+            >Tailwind theme <small>CSS ↓</small></a
+          >
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap under">
+        <span>Aptiv Design System</span><a href="#top">Back to top ↑</a>
+      </div>
+    </footer>
+    <div
+      role="status"
+      class="toast"
+      id="notice"
+    ></div>
+  </body>
+</html>

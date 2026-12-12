@@ -1,0 +1,109 @@
+main {
+  padding-block: var(--aptiv-gap-section);
+}
+h1 {
+  font-size: clamp(2.5rem, 5vw, 4.5rem);
+  margin-bottom: var(--aptiv-gap);
+}
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1.25fr 1fr auto;
+  gap: var(--aptiv-gap);
+  align-items: end;
+}
+.filters label {
+  min-width: 0;
+}
+.filters .ap-field {
+  height: var(--aptiv-target-large);
+  border-radius: var(--aptiv-radius-media);
+}
+[data-aptiv] .ap-button {
+  border-radius: var(--aptiv-radius-media);
+  min-height: var(--aptiv-target-large);
+}
+.filters + .under {
+  margin: var(--aptiv-gap-lg) 0;
+}
+#count {
+  margin: 0;
+}
+.results {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--aptiv-gap-xl) var(--aptiv-gap-lg);
+}
+article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aptiv-gap-xs);
+  overflow-wrap: anywhere;
+}
+article .under {
+  margin-top: auto;
+  font-size: var(--aptiv-label);
+}
+article details {
+  font-size: var(--aptiv-label);
+}
+article summary {
+  cursor: pointer;
+}
+article details a {
+  display: block;
+  margin-top: var(--aptiv-gap-xs);
+}
+.art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.85;
+  background: var(--aptiv-subtle);
+  margin-bottom: var(--aptiv-gap);
+  font-size: var(--aptiv-heading-2);
+  font-weight: var(--aptiv-display-weight);
+}
+.art[data-aptiv="dark"] {
+  background: var(--aptiv-canvas);
+}
+.art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.art.logo img {
+  width: 68%;
+  min-width: var(--aptiv-logo-min-width);
+}
+.art.icon img {
+  width: 45%;
+  height: 56%;
+}
+.pages {
+  margin-block: var(--aptiv-gap-xl);
+}
+@media (max-width: 64rem) {
+  .results {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 42rem) {
+  .results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--aptiv-gap-lg) var(--aptiv-gap-sm);
+  }
+  .filters {
+    grid-template-columns: 1fr;
+  }
+  .pages .ap-button {
+    padding-inline: var(--aptiv-gap-sm);
+  }
+}
+@media (max-width: 25rem) {
+  .results {
+    grid-template-columns: 1fr;
+  }
+}

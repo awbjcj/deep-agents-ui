@@ -1,0 +1,92 @@
+[
+  {
+    "path": "Aptiv Icons/01_Generic/GENERIC Employee Engineer.svg",
+    "copy": "assets/icons/engineer.svg",
+    "bytes": 2111,
+    "sha256": "2c0fc40cb5d2f1c497226b402fbd4d3d9a1a26c75984bd5ca8d767c19ef96e73"
+  },
+  {
+    "path": "Aptiv Icons/01_Generic/GENERIC Global Footprint.svg",
+    "copy": "assets/icons/world.svg",
+    "bytes": 2319,
+    "sha256": "4a54bd6d22ad7e142177e98896c9b67d4e68b8f98a597ea25e9c4ae39967e512"
+  },
+  {
+    "path": "Aptiv Icons/01_Generic/GENERIC Network.svg",
+    "copy": "assets/icons/network.svg",
+    "bytes": 4013,
+    "sha256": "2e8031d975accc4dca58274f8217d6829a4415db240b6f5ff1335ce89c1336c3"
+  },
+  {
+    "path": "Aptiv Icons/08_Automotive/AUTOMOTIVE Autonomous Driving.svg",
+    "copy": "assets/icons/driving.svg",
+    "bytes": 7811,
+    "sha256": "64e4367dc916e73334d9548e482f0092551601c82df7d06f79fb89ad418e5984"
+  },
+  {
+    "path": "Aptiv Icons/08_Automotive/AUTOMOTIVE EV Charging 1.svg",
+    "copy": "assets/icons/charging.svg",
+    "bytes": 2598,
+    "sha256": "34dbbc09ee65b686aeed2fdc5c4dcb146486425dbe3468610da21a42ad68e8c2"
+  },
+  {
+    "path": "Aptiv Icons/08_Automotive/AUTOMOTIVE Vehicle Data.svg",
+    "copy": "assets/icons/vehicle.svg",
+    "bytes": 2491,
+    "sha256": "86487b8c7cfef4f309f5f0419401b8b7e898d8e65bfa6080d486514800f90211"
+  },
+  {
+    "path": "Aptiv Images/Vehicles/Aptiv AV Shanghai Wheels.jpg",
+    "copy": "assets/photos/shanghai.jpg",
+    "bytes": 1240683,
+    "sha256": "4ba6c3aec103d0d4d4c2be9313ff03b845cae742ae90ed4a60c4ea9fef2b119a"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/png/aptiv_logo_blk_rgb.png",
+    "copy": "assets/logos/aptiv_logo_blk_rgb.png",
+    "bytes": 19840,
+    "sha256": "f0e204b1c6abdef7beec97a6ab7588b85cc3b0106880fd6ea77e895a802652d7"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/png/aptiv_logo_color_rgb.png",
+    "copy": "assets/logos/aptiv_logo_color_rgb.png",
+    "bytes": 34293,
+    "sha256": "e5e426223b3ee6e6c28e1bd5470a6ef02c5d7f3d3115cd333cce80370e0e3546"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/png/aptiv_logo_rev_orange_rgb.png",
+    "copy": "assets/logos/aptiv_logo_rev_orange_rgb.png",
+    "bytes": 19228,
+    "sha256": "f476eb2d21792320c511005210edb48a04d219feab461396f47d9bf12db10ad0"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/png/aptiv_logo_rev_rgb.png",
+    "copy": "assets/logos/aptiv_logo_rev_rgb.png",
+    "bytes": 18816,
+    "sha256": "853112aafe9bff20c9c2026ac07b7b8dd0ef010cbb00f184f5bfe3330d285861"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/svg/aptiv_logo_blk_rgb.svg",
+    "copy": "assets/logos/aptiv_logo_blk_rgb.svg",
+    "bytes": 40155,
+    "sha256": "042bc9c519e3e1867b498778b7797de4c161b632148a8273acf8d50c2e4feaca"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/svg/aptiv_logo_color_rgb.svg",
+    "copy": "assets/logos/aptiv_logo_color_rgb.svg",
+    "bytes": 40504,
+    "sha256": "8e01a71f902ed96afaf48c13843d7e3b6ffc2be5e8aa71a2ccacb332493f666f"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/svg/aptiv_logo_rev_orange_rgb.svg",
+    "copy": "assets/logos/aptiv_logo_rev_orange_rgb.svg",
+    "bytes": 40454,
+    "sha256": "c3c095df56fda7ec646d0677f9dc957f941de1374e8e13e3c4c9911e2429f96e"
+  },
+  {
+    "path": "Logo Pack/On-screen_RGB/svg/aptiv_logo_rev_rgb.svg",
+    "copy": "assets/logos/aptiv_logo_rev_rgb.svg",
+    "bytes": 40037,
+    "sha256": "06759d525190b571b675aa056909a9f128f0c992f4982e8e0f78f1a7560341ff"
+  }
+]

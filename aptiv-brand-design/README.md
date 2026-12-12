@@ -1,126 +1,83 @@
 # Aptiv Design System
 
-## Overview
+Open the [interactive guide](index.html) directly in a browser. Compare four logo variants, copy HEX, RGB, CSS or print values, edit a type specimen, download pictograms and try the VSDA components. The [token explorer](index.html#tokens) shows light and dark values side by side. The [asset library](library.html) searches the local archive by name, collection and format.
 
-**Aptiv** is a global automotive technology company focused on making vehicles safer, greener, and more connected. Their brand embodies precision engineering, innovation, and strength. This design system covers:
+This kit interprets **Aptiv Brand Guidelines, version 5, December 15, 2023**, the latest edition in the supplied folder. It also includes a local digital component system for VSDA Deep Agent. The component sizes, state colors, responsive rules and dark theme are implementation choices. The application imports the generated colors, typography, sizing and motion tokens in [globals.css](../src/app/globals.css).
 
-1. **Aptiv Brand** — the corporate visual identity (colors, type, logos, presentation templates)
-2. **VSDA Deep Agent** — an internal AI chat interface product (deep agent orchestration UI built on Next.js + LangGraph)
+## Find a rule or asset
 
----
+| Need                                                                                                       | Reference                                          |
+| ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Voice, logo, color, typography, grid, points, patterns and charts                                          | [Identity](references/identity.md)                 |
+| PowerPoint layout and type map, Word, print, social, photography, video, signage, vehicles and co-branding | [Channels](references/channels.md)                 |
+| Light and dark tokens, CSS, Tailwind, shadcn/ui and component states                                       | [Components](references/components.md)             |
+| File names, evidence, local additions and source priority                                                  | [Source map](references/sources.md)                |
+| Four logo pairs, six pictograms and a vehicle photo with file hashes                                       | [Original artwork manifest](assets/originals.json) |
+| Agent workflow                                                                                             | [Aptiv design skill](SKILL.md)                     |
 
-## Where to look
+## Local skills
 
-- [Application tokens, Formular and motion](../src/app/globals.css) and [Tailwind configuration](../tailwind.config.mjs)
-- [Logo files](../public/assets/) in color, black, white and reversed orange versions
-- [UI primitives](../src/components/ui/), [app components](../src/app/components/) and [chat shell](../src/app/page.tsx)
+Use this repository kit as the single source for the application and the Aptiv design skill. Link personal skill directories to this folder and point project guides here directly. Keep only one skill registration in each tool. After an archive change, sync this kit once. If you move this checkout, update the personal links.
 
-The original brand references included the Aptiv Master and Geo PowerPoint themes
-and palette screenshots. Those files and the standalone prototype kit are external
-to this repository. The slide guidance below applies to presentations.
+## Use the kit
 
-## CONTENT FUNDAMENTALS
+Import [design-tokens.css](assets/design-tokens.css) before [components.css](assets/components.css). Place the theme attribute on the containing element. Use `data-aptiv="dark"` for a dark section.
 
-### Tone & Voice
+```html
+<link
+  rel="stylesheet"
+  href="assets/design-tokens.css"
+/>
+<link
+  rel="stylesheet"
+  href="assets/components.css"
+/>
+<section
+  data-aptiv="light"
+  class="ap-ui"
+>
+  <label class="ap-label"
+    >Project name
+    <input
+      class="ap-field"
+      required
+  /></label>
+  <button
+    type="button"
+    class="ap-button"
+  >
+    Save project
+  </button>
+</section>
+```
 
-- **Professional, precise, direct.** Aptiv communicates authority without jargon.
-- Headlines are **compelling and concise** — never padded. Sentence case for body, ALL CAPS for certain display headings in slides.
-- Copy is **third-person brand** in marketing contexts ("Aptiv delivers…") and **second-person instructional** in product/UI contexts ("Sign in to your account").
-- **No emoji.** Aptiv is a serious B2B automotive technology brand.
-- Numbers are used to drive impact: large stat callouts (e.g. "25th", "$7.4B", "21.9%") with orange labels beneath.
-- **Aptiv Orange** is used sparingly as a text highlight to call out special words or phrases — never as decorative color.
-- The product name in the app is **"VSDA Deep Agent"** — always use this full name in UI headers.
+The [JSON source](assets/design-tokens.json) defines primitives, semantic aliases, dark overrides and component aliases. The CSS uses the `--aptiv-` prefix. The [Tailwind v4 bridge](assets/tailwind.css) is optional. The preview uses the two existing Formular webfonts in the repository and falls back to Arial. Use licensed fonts in the destination project.
 
-### Casing
+## Maintain the local library
 
-- Slide headlines: Title Case or ALL CAPS (display treatment)
-- UI labels: Sentence case
-- Navigation items: Sentence case
+Run from this directory with Node.js 20 or newer. The prepared library works without a server. The first command rebuilds the local collection from the original archive and refreshes the bundled artwork. It reads the complete folder, which can hydrate cloud files.
 
----
+```powershell
+$brands = Join-Path $HOME 'OneDrive - Aptiv/Desktop/WJJ/MISC/Brands'
+node scripts/library.mjs sync $brands
+node scripts/library.mjs search "Master Instructions"
+node scripts/library.mjs search "Vehicle Data"
+node scripts/library.mjs search "03_Technology Intelligent Edge"
+node scripts/library.mjs verify
+```
 
-## VISUAL FOUNDATIONS
+The library can also use `APTIV_BRANDS_DIR`. The browser and CLI show one result per SHA-256 digest. Search any original name or path, including alternate locations. Most photographs, backgrounds, social assets and overview decks open from the source folder.
 
-### Colors
+Place additional SVGs and icon decks in `local/files/Aptiv Icons/` and run sync. It scans subfolders, preserves local originals and lists different versions separately. Keep a backup of your additions because Git ignores `local/`. Other working copies are refreshed from Brands.
 
-**Primary Palette:**
+## Maintain the tokens
 
-| Name             | Hex       | Usage                                                   |
-| ---------------- | --------- | ------------------------------------------------------- |
-| Aptiv Orange     | `#F84018` | Accent/highlight only — sparingly. Never as background. |
-| Black            | `#000000` | Primary background, heavy type                          |
-| Light Slate Blue | `#B7D1CF` | Precision accent, subtle backgrounds at 25% tint        |
+Edit the JSON, regenerate both outputs and run the checks. The generator verifies the alias layers and light/dark contrast pairs. The browser check uses the repository's Playwright and axe-core dependencies.
 
-**Secondary Palette:**
+```powershell
+node scripts/tokens.mjs
+node scripts/tokens.mjs --check
+node scripts/check.mjs
+```
 
-| Name            | Hex       |
-| --------------- | --------- |
-| Dark Turquoise  | `#006B63` |
-| Night           | `#383942` |
-| Dark Slate Blue | `#4E7C88` |
-| Light Gray      | `#E5E1DA` |
-| Dark Gray       | `#929D96` |
-| Kiwi            | `#D9F28B` |
-| Sky             | `#3BC6EB` |
-| Turquoise       | `#00AC9E` |
-| Sun             | `#FFA211` |
-| Burnt Red       | `#CF3335` |
-| True Blue       | `#6579E2` |
-| Pink            | `#E21957` |
-
-### Application colors
-
-Use the semantic surface, foreground, border, primary and focus tokens defined
-in the app stylesheet. Their values change between light and dark themes.
-
-### Typography
-
-- **Brand font:** Arial — used for all headings and body in slides and brand materials
-- **App font**. Use the bundled Formular faces with the system fallbacks in `--font-family-base`.
-- **Monospace (app):** `"SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas`
-- **Slides**. Use 48-72px bold display type for headline slides. Application sizes come from the CSS and Tailwind type scales.
-
-### Backgrounds
-
-- **Black** is the dominant slide background. Strongly preferred over white for high-impact presentations.
-- **Light Slate Blue** (`#B7D1CF`) used as a soft background for report covers and content variety.
-- **White** used for print reports and lighter content slides.
-- No gradients. No textures. Clean, flat backgrounds only.
-- Photography used at full-bleed for image slides — dark/automotive subject matter, high contrast.
-
-### Layout
-
-- Slides use strict grid alignment with strong left-edge anchoring.
-- Footer bar on all slides: presentation title | date | confidentiality | page number
-- Orange dots flank the •APTIV• logo wordmark — always shown on slides.
-- Content text flows left to right in a columnar layout.
-
-### Interaction and components
-
-Reuse [Button](../src/components/ui/button.tsx), [Popover](../src/components/ui/popover.tsx)
-and [Tooltip](../src/components/ui/tooltip.tsx) for shared focus, press and menu behavior.
-Keep keyboard actions immediate and honor reduced motion. Use the existing
-card and border tokens with modest radii. Avoid colored left-border accents.
-
-### Imagery
-
-- Automotive photography: dark, dramatic, high contrast
-- Subject matter: vehicles, interiors, circuit boards, autonomous systems
-- Color grading: cool-to-neutral, occasionally warm/amber for interior shots
-- Never illustrative or cartoon-style
-
----
-
-## VISUAL FOUNDATIONS — App-Specific Notes
-
-The VSDA Deep Agent UI currently uses a **teal primary** (`#2F6868`) that is inspired by the Aptiv Light Slate Blue / Dark Turquoise brand colors but is NOT the official Aptiv Orange accent. This is intentional — a utility product surfaces teal for actions (less jarring than orange), while reserving orange for brand touchpoints like the logo.
-
----
-
-## ICONOGRAPHY
-
-- **Icon library:** [Lucide Icons](https://lucide.dev/) — used throughout the VSDA Deep Agent app
-- Style: 16–20px, stroke-based (`size={16}` or `size={20}`), `currentColor` stroke
-- No icon font, no emoji, no PNG icons
-- Key icons used: `Settings`, `MessagesSquare`, `SquarePen`, `Key`, `Users`, `Square`, `ArrowUp`, `CheckCircle`, `Clock`, `Circle`, `FileIcon`, `Loader2`
-- Import icons from the installed `lucide-react` package.
+The [Technology collection](library.html?group=Aptiv%20Icons&type=svg&q=03_Technology) includes 90 locally supplied SVGs. See [source coverage](references/sources.md) for the breakdown.

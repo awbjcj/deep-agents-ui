@@ -1,0 +1,17 @@
+/* Optional Tailwind v4 mapping. Load after Tailwind and design-tokens.css. */
+@theme inline {
+  --color-aptiv-canvas: var(--aptiv-canvas);
+  --color-aptiv-surface: var(--aptiv-surface);
+  --color-aptiv-subtle: var(--aptiv-subtle);
+  --color-aptiv-ink: var(--aptiv-text);
+  --color-aptiv-muted: var(--aptiv-muted);
+  --color-aptiv-line: var(--aptiv-line);
+  --color-aptiv-action: var(--aptiv-action);
+  --color-aptiv-action-hover: var(--aptiv-action-hover);
+  --color-aptiv-action-label: var(--aptiv-action-label);
+  --color-aptiv-error: var(--aptiv-error);
+  --color-aptiv-focus: var(--aptiv-focus);
+  --font-aptiv: var(--aptiv-family);
+  --radius-aptiv: var(--aptiv-radius);
+  --spacing-aptiv-target: var(--aptiv-target);
+}

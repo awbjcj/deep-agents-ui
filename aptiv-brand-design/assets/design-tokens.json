@@ -1,0 +1,518 @@
+{
+  "source": "Aptiv Brand Guidelines v5, pp. 8–33, 42. Digital extensions documented in references/components.md.",
+  "primitive": {
+    "black": {
+      "value": "#000000",
+      "name": "Black",
+      "group": "Primary",
+      "description": "High-contrast type and large, solid fields.",
+      "coated": ["Process black", "0-0-0-100"],
+      "uncoated": ["Process black", "0-0-0-100"]
+    },
+    "slate": {
+      "value": "#B7D1CF",
+      "name": "Light Slate Blue",
+      "group": "Primary",
+      "description": "Precision accent. Use sparingly or at 25% on white.",
+      "coated": ["2204 C", "33-5-12-2"],
+      "uncoated": ["2204 U", "33-5-13-2"]
+    },
+    "orange": {
+      "value": "#F84018",
+      "name": "Aptiv Orange",
+      "group": "Primary",
+      "description": "Points, fine strokes and significant highlights only.",
+      "coated": ["Bright Red C", "0-79-96-0"],
+      "uncoated": ["172 U", "0-68-89-0"]
+    },
+    "white": {
+      "value": "#FFFFFF",
+      "name": "White",
+      "group": "Neutral",
+      "description": "Paper, open space and reversed text."
+    },
+    "dark-turquoise": {
+      "value": "#006B63",
+      "name": "Dark Turquoise",
+      "group": "Secondary",
+      "description": "Cool emphasis and chart series.",
+      "coated": ["7475 C", "65-7-30-36"],
+      "uncoated": ["7474 U", "73-10-33-17"]
+    },
+    "night": {
+      "value": "#383942",
+      "name": "Night",
+      "group": "Secondary",
+      "description": "Dark neutral fields, lines and labels.",
+      "coated": ["7545 C", "57-32-18-59"],
+      "uncoated": ["547 U", "84-42-36-37"]
+    },
+    "dark-slate": {
+      "value": "#4E7C88",
+      "name": "Dark Slate Blue",
+      "group": "Secondary",
+      "description": "Cool chart lines and pictograms.",
+      "coated": ["7697 C", "72-29-21-0"],
+      "uncoated": ["2203 U", "92-0-16-22"]
+    },
+    "light-gray": {
+      "value": "#E5E1DA",
+      "name": "Light Gray",
+      "group": "Secondary",
+      "description": "Neutral background and dividing lines.",
+      "coated": ["Cool Gray 1 C", "4-2-4-5"],
+      "uncoated": ["Cool Gray 1 U", "4-2-6-6"]
+    },
+    "dark-gray": {
+      "value": "#929D96",
+      "name": "Dark Gray",
+      "group": "Secondary",
+      "description": "Patterns and neutral data series.",
+      "coated": ["7538 C", "24-7-23-33"],
+      "uncoated": ["7538 U", "36-22-40-2"]
+    },
+    "kiwi": {
+      "value": "#D9F28B",
+      "name": "Kiwi",
+      "group": "Secondary",
+      "description": "Light data highlight against dark surfaces.",
+      "coated": ["2281 C", "21-0-57-0"],
+      "uncoated": ["2281 U", "16-0-47-0"]
+    },
+    "sky": {
+      "value": "#3BC6EB",
+      "name": "Sky",
+      "group": "Secondary",
+      "description": "Cool series on dark surfaces.",
+      "coated": ["2985 C", "55-0-5-0"],
+      "uncoated": ["2985 U", "60-0-6-0"]
+    },
+    "turquoise": {
+      "value": "#00AC9E",
+      "name": "Turquoise",
+      "group": "Secondary",
+      "description": "Cool pictogram or data accent.",
+      "coated": ["326 C", "79-0-37-0"],
+      "uncoated": ["3262 U", "78-0-46-0"]
+    },
+    "sun": {
+      "value": "#FFA211",
+      "name": "Sun",
+      "group": "Secondary",
+      "description": "Warm series on a dark neutral.",
+      "coated": ["143 C", "0-31-82-0"],
+      "uncoated": ["142 U", "0-28-86-0"]
+    },
+    "burnt-red": {
+      "value": "#CF3335",
+      "name": "Burnt Red",
+      "group": "Secondary",
+      "description": "Warm pictogram or data accent.",
+      "coated": ["180 C", "5-90-86-7"],
+      "uncoated": ["200 U", "3-100-70-7"]
+    },
+    "true-blue": {
+      "value": "#6579E2",
+      "name": "True Blue",
+      "group": "Secondary",
+      "description": "Cool data comparison.",
+      "coated": ["2727 C", "76-48-0-0"],
+      "uncoated": ["2727 U", "61-33-0-0"]
+    },
+    "pink": {
+      "value": "#E21957",
+      "name": "Pink",
+      "group": "Secondary",
+      "description": "Use sparingly for data emphasis.",
+      "coated": ["213 C", "6-100-52-0"]
+    },
+    "slate-25": {
+      "value": "#EDF4F3",
+      "description": "25% Light Slate Blue on white, rounded to sRGB."
+    },
+    "vsda-teal": {
+      "value": "#2F6868",
+      "description": "VSDA light primary action, from globals.css."
+    },
+    "vsda-hover": {
+      "value": "#255555",
+      "description": "VSDA hover."
+    },
+    "vsda-deep": {
+      "value": "#1C3C3C",
+      "description": "VSDA active and header."
+    },
+    "ink-muted": {
+      "value": "#53555F",
+      "description": "Local UI secondary text on light fields."
+    },
+    "gray-line": {
+      "value": "#72747C",
+      "description": "Local UI high-contrast control outline."
+    },
+    "coal": {
+      "value": "#191A1E",
+      "description": "Local UI raised dark surface."
+    },
+    "soft-red": {
+      "value": "#FFADB0",
+      "description": "Local UI error label on dark fields."
+    },
+    "deep-red": {
+      "value": "#A51D2A",
+      "description": "Local UI error and destructive action on light fields."
+    },
+    "deep-gold": {
+      "value": "#805100",
+      "description": "Local UI caution on light fields."
+    },
+    "sans": {
+      "value": "\"Formular\", Arial, sans-serif",
+      "description": "Brand family and fallback."
+    },
+    "office": {
+      "value": "Arial, sans-serif",
+      "description": "Office master family."
+    },
+    "mono": {
+      "value": "Consolas, \"Courier New\", monospace",
+      "description": "Local code, identifiers and token values."
+    },
+    "light": {
+      "value": "300",
+      "description": "Formular Light for running copy."
+    },
+    "bold": {
+      "value": "700",
+      "description": "Formular Bold for headlines and emphasis."
+    },
+    "leading": {
+      "value": "1.3",
+      "description": "Brand leading for communications."
+    },
+    "reading": {
+      "value": "1.5",
+      "description": "Local UI long-form text leading."
+    },
+    "tracking": {
+      "value": "0.14em",
+      "description": "Small uppercase labels."
+    },
+    "hairline": {
+      "value": "1px",
+      "description": "Fine strokes and dividers."
+    },
+    "ring": {
+      "value": "2px",
+      "description": "Focus stroke and offset."
+    },
+    "square": {
+      "value": "0",
+      "description": "Square editorial corners."
+    },
+    "rounded": {
+      "value": "0.375rem",
+      "description": "Local control radius."
+    },
+    "panel": {
+      "value": "0.5rem",
+      "description": "Local panel radius."
+    },
+    "fast": {
+      "value": "150ms",
+      "description": "Local state transitions."
+    },
+    "steady": {
+      "value": "200ms",
+      "description": "Local disclosure transitions."
+    },
+    "ease": {
+      "value": "ease-out",
+      "description": "Local motion easing."
+    },
+    "lift": {
+      "value": "0 8px 24px rgb(0 0 0 / 0.14)",
+      "description": "Local overlay elevation only."
+    },
+    "grid": {
+      "value": "12",
+      "description": "Rows and columns in the page grid."
+    },
+    "gutter-us": {
+      "value": "0.125in",
+      "description": "US Letter gutter."
+    },
+    "gutter-a4": {
+      "value": "3mm",
+      "description": "A4 gutter."
+    },
+    "gutter-us-narrow": {
+      "value": "0.0625in",
+      "description": "US three-panel gutter."
+    },
+    "gutter-a4-narrow": {
+      "value": "1.5mm",
+      "description": "A4 three-panel gutter."
+    },
+    "minimum-screen": {
+      "value": "76px",
+      "description": "Minimum on-screen logo width."
+    },
+    "minimum-print": {
+      "value": "0.75in",
+      "description": "Minimum print logo width."
+    },
+    "scrim-black": {
+      "value": "rgb(0 0 0 / 50%)",
+      "description": "Multiply over a dark photo, adjust for legibility."
+    },
+    "scrim-white": {
+      "value": "rgb(255 255 255 / 90%)",
+      "description": "Normal over a light photo, adjust for legibility."
+    },
+    "size-12": {
+      "value": "0.75rem",
+      "description": "Digital type size, 12px at a 16px base."
+    },
+    "size-14": {
+      "value": "0.875rem",
+      "description": "Digital type size, 14px at a 16px base."
+    },
+    "size-16": {
+      "value": "1rem",
+      "description": "Digital type size, 16px at a 16px base."
+    },
+    "size-20": {
+      "value": "1.25rem",
+      "description": "Digital type size, 20px at a 16px base."
+    },
+    "size-24": {
+      "value": "1.5rem",
+      "description": "Digital type size, 24px at a 16px base."
+    },
+    "size-32": {
+      "value": "2rem",
+      "description": "Digital type size, 32px at a 16px base."
+    },
+    "size-48": {
+      "value": "3rem",
+      "description": "Digital type size, 48px at a 16px base."
+    },
+    "size-64": {
+      "value": "4rem",
+      "description": "Digital type size, 64px at a 16px base."
+    },
+    "size-96": {
+      "value": "6rem",
+      "description": "Digital type size, 96px at a 16px base."
+    },
+    "space-1": {
+      "value": "0.25rem",
+      "description": "1 × 4px spacing unit at a 16px base."
+    },
+    "space-2": {
+      "value": "0.5rem",
+      "description": "2 × 4px spacing unit at a 16px base."
+    },
+    "space-3": {
+      "value": "0.75rem",
+      "description": "3 × 4px spacing unit at a 16px base."
+    },
+    "space-4": {
+      "value": "1rem",
+      "description": "4 × 4px spacing unit at a 16px base."
+    },
+    "space-5": {
+      "value": "1.25rem",
+      "description": "5 × 4px spacing unit at a 16px base."
+    },
+    "space-6": {
+      "value": "1.5rem",
+      "description": "6 × 4px spacing unit at a 16px base."
+    },
+    "space-8": {
+      "value": "2rem",
+      "description": "8 × 4px spacing unit at a 16px base."
+    },
+    "space-10": {
+      "value": "2.5rem",
+      "description": "10 × 4px spacing unit at a 16px base."
+    },
+    "space-11": {
+      "value": "2.75rem",
+      "description": "11 × 4px spacing unit at a 16px base."
+    },
+    "space-12": {
+      "value": "3rem",
+      "description": "12 × 4px spacing unit at a 16px base."
+    },
+    "space-16": {
+      "value": "4rem",
+      "description": "16 × 4px spacing unit at a 16px base."
+    },
+    "space-20": {
+      "value": "5rem",
+      "description": "20 × 4px spacing unit at a 16px base."
+    },
+    "space-24": {
+      "value": "6rem",
+      "description": "24 × 4px spacing unit at a 16px base."
+    }
+  },
+  "semantic": {
+    "canvas": "{primitive.white}",
+    "surface": "{primitive.white}",
+    "subtle": "{primitive.slate-25}",
+    "text": "{primitive.black}",
+    "muted": "{primitive.ink-muted}",
+    "divider": "{primitive.light-gray}",
+    "line": "{primitive.gray-line}",
+    "accent": "{primitive.orange}",
+    "inverse": "{primitive.black}",
+    "inverse-text": "{primitive.white}",
+    "focus": "{primitive.dark-turquoise}",
+    "action": "{primitive.vsda-teal}",
+    "action-hover": "{primitive.vsda-hover}",
+    "action-active": "{primitive.vsda-deep}",
+    "action-label": "{primitive.white}",
+    "error": "{primitive.deep-red}",
+    "success": "{primitive.dark-turquoise}",
+    "caution": "{primitive.deep-gold}",
+    "info": "{primitive.night}",
+    "disabled": "{primitive.light-gray}",
+    "disabled-label": "{primitive.ink-muted}",
+    "series-1": "{primitive.night}",
+    "series-2": "{primitive.dark-turquoise}",
+    "series-3": "{primitive.dark-slate}",
+    "series-4": "{primitive.burnt-red}",
+    "family": "{primitive.sans}",
+    "family-office": "{primitive.office}",
+    "family-code": "{primitive.mono}",
+    "body-weight": "{primitive.light}",
+    "display-weight": "{primitive.bold}",
+    "caption": "{primitive.size-12}",
+    "label": "{primitive.size-14}",
+    "body": "{primitive.size-16}",
+    "lead": "{primitive.size-20}",
+    "heading-3": "{primitive.size-24}",
+    "heading-2": "{primitive.size-32}",
+    "heading-1": "{primitive.size-48}",
+    "display": "{primitive.size-64}",
+    "cover": "{primitive.size-96}",
+    "type-leading": "{primitive.leading}",
+    "ui-leading": "{primitive.reading}",
+    "eyebrow-tracking": "{primitive.tracking}",
+    "logo-screen": "{primitive.minimum-screen}",
+    "logo-print": "{primitive.minimum-print}",
+    "stroke": "{primitive.hairline}",
+    "focus-width": "{primitive.ring}",
+    "radius": "{primitive.rounded}",
+    "radius-panel": "{primitive.panel}",
+    "radius-media": "{primitive.square}",
+    "shadow-overlay": "{primitive.lift}",
+    "transition": "{primitive.fast}",
+    "motion": "{primitive.steady}",
+    "timing": "{primitive.ease}",
+    "gap-2xs": "{primitive.space-1}",
+    "gap-xs": "{primitive.space-2}",
+    "gap-sm": "{primitive.space-3}",
+    "gap": "{primitive.space-4}",
+    "gap-lg": "{primitive.space-6}",
+    "gap-xl": "{primitive.space-8}",
+    "gap-section": "{primitive.space-16}",
+    "target": "{primitive.space-11}",
+    "target-compact": "{primitive.space-8}",
+    "target-large": "{primitive.space-12}",
+    "columns": "{primitive.grid}",
+    "gutter": "{primitive.space-6}",
+    "screen-dark": "{primitive.scrim-black}",
+    "screen-light": "{primitive.scrim-white}"
+  },
+  "dark": {
+    "canvas": "{primitive.black}",
+    "surface": "{primitive.coal}",
+    "subtle": "{primitive.night}",
+    "text": "{primitive.white}",
+    "muted": "{primitive.slate}",
+    "divider": "{primitive.night}",
+    "line": "{primitive.dark-gray}",
+    "inverse": "{primitive.white}",
+    "inverse-text": "{primitive.black}",
+    "focus": "{primitive.sky}",
+    "action": "{primitive.slate}",
+    "action-hover": "{primitive.white}",
+    "action-active": "{primitive.turquoise}",
+    "action-label": "{primitive.black}",
+    "error": "{primitive.soft-red}",
+    "success": "{primitive.kiwi}",
+    "caution": "{primitive.sun}",
+    "info": "{primitive.sky}",
+    "disabled": "{primitive.night}",
+    "disabled-label": "{primitive.slate}",
+    "series-1": "{primitive.light-gray}",
+    "series-2": "{primitive.turquoise}",
+    "series-3": "{primitive.sky}",
+    "series-4": "{primitive.sun}"
+  },
+  "component": {
+    "button-bg": "{semantic.action}",
+    "button-fg": "{semantic.action-label}",
+    "button-hover": "{semantic.action-hover}",
+    "button-pressed": "{semantic.action-active}",
+    "button-radius": "{semantic.radius}",
+    "button-height": "{semantic.target}",
+    "button-padding": "{semantic.gap-lg}",
+    "button-disabled": "{semantic.disabled}",
+    "button-disabled-fg": "{semantic.disabled-label}",
+    "button-danger": "{semantic.error}",
+    "button-outline": "{semantic.action}",
+    "field-bg": "{semantic.surface}",
+    "field-fg": "{semantic.text}",
+    "field-placeholder": "{semantic.muted}",
+    "field-border": "{semantic.line}",
+    "field-hover": "{semantic.action}",
+    "field-ring": "{semantic.focus}",
+    "field-error": "{semantic.error}",
+    "field-padding": "{semantic.gap-sm}",
+    "field-height": "{semantic.target}",
+    "field-radius": "{semantic.radius}",
+    "panel-bg": "{semantic.surface}",
+    "panel-border": "{semantic.divider}",
+    "panel-radius": "{semantic.radius-panel}",
+    "panel-inset": "{semantic.gap-lg}",
+    "alert-bg": "{semantic.subtle}",
+    "alert-fg": "{semantic.text}",
+    "alert-success": "{semantic.success}",
+    "alert-warning": "{semantic.caution}",
+    "alert-error": "{semantic.error}",
+    "alert-info": "{semantic.info}",
+    "table-heading": "{semantic.subtle}",
+    "table-border": "{semantic.divider}",
+    "table-cell": "{semantic.gap-sm}",
+    "nav-current": "{semantic.action}",
+    "nav-hover": "{semantic.subtle}",
+    "nav-height": "{semantic.target}",
+    "link-fg": "{semantic.action}",
+    "link-hover": "{semantic.action-hover}",
+    "chat-user-bg": "{semantic.subtle}",
+    "chat-agent-bg": "{semantic.surface}",
+    "chat-label": "{semantic.muted}",
+    "tool-border": "{semantic.line}",
+    "tool-caption": "{semantic.text}",
+    "dialog-shadow": "{semantic.shadow-overlay}",
+    "dialog-bg": "{semantic.surface}",
+    "logo-min-width": "{semantic.logo-screen}",
+    "logo-min-print": "{semantic.logo-print}",
+    "point-color": "{semantic.accent}",
+    "photo-overlay-dark": "{semantic.screen-dark}",
+    "photo-overlay-light": "{semantic.screen-light}",
+    "slide-bg": "{semantic.canvas}",
+    "slide-fg": "{semantic.text}",
+    "slide-font": "{semantic.family-office}",
+    "slide-highlight": "{semantic.accent}",
+    "chart-a": "{semantic.series-1}",
+    "chart-b": "{semantic.series-2}",
+    "chart-c": "{semantic.series-3}",
+    "chart-d": "{semantic.series-4}"
+  }
+}
