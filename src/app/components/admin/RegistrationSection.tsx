@@ -232,7 +232,7 @@ export function RegistrationSection() {
           </Button>
 
           {lastCreated && (
-            <div className="rounded-md border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 p-3">
+            <div className="border-warning bg-warning-primary rounded-md border p-3">
               <p className="text-foreground text-xs font-semibold">
                 New code — copy it now, it won&apos;t be shown again
               </p>
@@ -316,9 +316,9 @@ function InvitationStatusBadge({
   status: InvitationCode["status"];
 }) {
   const styles: Record<InvitationCode["status"], string> = {
-    active: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+    active: "bg-success-primary text-success",
     used: "bg-muted text-muted-foreground",
-    expired: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+    expired: "bg-warning-primary text-warning",
   };
   return (
     <span

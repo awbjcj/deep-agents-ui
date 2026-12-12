@@ -56,14 +56,14 @@ const GROUP_LABELS = {
 } as const;
 
 const STATUS_COLORS: Record<ThreadItem["status"], string> = {
-  idle: "bg-emerald-400",
-  busy: "bg-sky-400",
-  interrupted: "bg-amber-400",
-  error: "bg-rose-500",
+  idle: "bg-success-strong",
+  busy: "bg-aptiv-action",
+  interrupted: "bg-warning-strong",
+  error: "bg-error-strong",
 };
 
 function getThreadColor(status: ThreadItem["status"]): string {
-  return STATUS_COLORS[status] ?? "bg-gray-400";
+  return STATUS_COLORS[status] ?? "bg-muted-foreground";
 }
 
 function formatTime(date: Date, now = new Date()): string {
@@ -130,7 +130,7 @@ function LoadingState() {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center p-8 text-center">
-      <MessageSquare className="text-muted-foreground/30 mb-3 h-8 w-8" />
+      <MessageSquare className="text-aptiv-action mb-3 h-8 w-8" />
       <p className="text-muted-foreground text-sm">No threads found</p>
     </div>
   );
@@ -488,10 +488,10 @@ export function ThreadList({
   ]);
 
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div className="thread-list absolute inset-0 flex flex-col">
       {/* Header */}
       <div className="border-border bg-card grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b px-4 pb-3">
-        <h2 className="flex min-h-14 items-center text-base font-semibold tracking-tight">
+        <h2 className="flex min-h-14 items-center text-xl font-bold">
           Threads
         </h2>
         {onClose && (
@@ -636,7 +636,7 @@ export function ThreadList({
                         role="listitem"
                         tabIndex={editingId === thread.id ? -1 : 0}
                         aria-current={
-                          currentThreadId === thread.id ? true : undefined
+                          currentThreadId === thread.id ? "page" : undefined
                         }
                         onClick={() => {
                           if (editingId === thread.id) return;
@@ -654,30 +654,18 @@ export function ThreadList({
                           }
                         }}
                         className={cn(
-                          "group relative cursor-pointer rounded-md py-2 pr-2 transition-colors duration-150",
-                          "hover:bg-accent/60 focus-visible:ring-primary/60 focus-visible:ring-1 focus-visible:outline-none",
+                          "group min-h-touch relative cursor-pointer rounded-md py-2 pr-2 transition-colors duration-150",
+                          "hover:bg-accent/60 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
                           isManaging ? "pl-10" : "pl-3",
                           isManaging &&
                             selectedIds.has(thread.id) &&
                             "bg-primary/10 ring-primary/25 ring-1 ring-inset",
                           currentThreadId === thread.id
-                            ? "bg-accent"
+                            ? "bg-accent text-aptiv-action font-semibold"
                             : "bg-transparent",
                           editingId === thread.id && "cursor-default"
                         )}
                       >
-                        {/* Left accent bar — Aptiv orange on active row */}
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "pointer-events-none absolute inset-y-2 left-0 w-[2px] rounded-full transition-opacity",
-                            currentThreadId === thread.id
-                              ? "opacity-100"
-                              : "opacity-0"
-                          )}
-                          style={{ background: "var(--aptiv-orange)" }}
-                        />
-
                         {isManaging && (
                           <span className="absolute top-1/2 left-3 -translate-y-1/2">
                             <SelectionControl
@@ -732,15 +720,14 @@ export function ThreadList({
                           {/* Meta row — description + status + actions */}
                           <p className="text-muted-foreground min-w-0 text-xs leading-snug wrap-anywhere wrap-break-word whitespace-normal">
                             {thread.description || (
-                              <span className="italic opacity-60">
-                                No response yet
-                              </span>
+                              <span className="italic">No response yet</span>
                             )}
                           </p>
                           {/* Fine pointers can reveal actions in the status slot. */}
-                          <div className="relative h-5 w-13 shrink-0 justify-self-end [@media(hover:hover)_and_(pointer:fine)]:w-[42px]">
+                          <div className="relative h-6 w-13 shrink-0 justify-self-end">
                             <span
-                              aria-hidden="true"
+                              role="img"
+                              aria-label={thread.status}
                               title={thread.status}
                               className={cn(
                                 "ring-background/40 absolute top-1/2 left-1 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 [@media(hover:hover)_and_(pointer:fine)]:left-1/2",
@@ -755,7 +742,7 @@ export function ThreadList({
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="text-muted-foreground/70 hover:bg-background/70 hover:text-foreground h-5 w-5"
+                                  className="text-muted-foreground hover:bg-background/70 hover:text-foreground size-6"
                                   aria-label="Rename thread"
                                   onClick={(e) => handleStartRename(thread, e)}
                                 >
@@ -764,7 +751,7 @@ export function ThreadList({
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="text-muted-foreground/70 hover:bg-background/70 hover:text-destructive h-5 w-5"
+                                  className="text-muted-foreground hover:bg-background/70 hover:text-destructive size-6"
                                   aria-label="Delete thread"
                                   onClick={(e) => {
                                     e.stopPropagation();

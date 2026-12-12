@@ -13,7 +13,7 @@ export default {
   theme: {
     extend: {
       spacing: {
-        touch: "44px",
+        touch: "var(--aptiv-target)",
       },
       fontSize: {
         xxs: [
@@ -68,12 +68,9 @@ export default {
       lineHeight: {
         tight: "1.20",
       },
-      backgroundImage: {
-        navMenu: "linear-gradient(132deg, #4499F7 0%, #3FCDD6 100%)",
-      },
       borderRadius: {
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
+        md: "var(--aptiv-radius)",
         sm: "calc(var(--radius) - 4px)",
         xs: "3px",
       },
@@ -82,7 +79,7 @@ export default {
       },
       backgroundColor: {
         // NOTE: `primary` intentionally falls through to `colors.primary`
-        // (hsl(var(--primary)) → Aptiv teal) so that `bg-primary` and its
+        // (var(--primary) → Aptiv teal) so that `bg-primary` and its
         // opacity modifiers (`bg-primary/10`, `bg-primary/90`) render the
         // brand teal. Overriding it here previously mapped `bg-primary` to the
         // app background and silently dropped all opacity variants.
@@ -133,8 +130,8 @@ export default {
         // required by `text-primary-foreground` / `text-secondary-foreground`
         // (used on filled buttons, avatars and badges) and were previously
         // absent because the `primary` override replaced the nested object.
-        "primary-foreground": "hsl(var(--primary-foreground))",
-        "secondary-foreground": "hsl(var(--secondary-foreground))",
+        "primary-foreground": "var(--primary-foreground)",
+        "secondary-foreground": "var(--secondary-foreground)",
         secondary: "var(--text-secondary)",
         tertiary: "var(--text-tertiary)",
         quaternary: "var(--text-quaternary)",
@@ -155,48 +152,48 @@ export default {
         "button-primary": "var(--text-button-primary)",
       },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        border: "var(--border)",
+        input: "var(--input)",
+        ring: "var(--ring)",
+        background: "var(--background)",
+        foreground: "var(--foreground)",
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "var(--primary)",
+          foreground: "var(--primary-foreground)",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "var(--secondary)",
+          foreground: "var(--secondary-foreground)",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "var(--destructive)",
+          foreground: "var(--destructive-foreground)",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "var(--muted)",
+          foreground: "var(--muted-foreground)",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "var(--accent)",
+          foreground: "var(--accent-foreground)",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "var(--card)",
+          foreground: "var(--card-foreground)",
         },
         sidebar: {
-          DEFAULT: "hsl(var(--sidebar))",
+          DEFAULT: "var(--sidebar)",
         },
         chart: {
-          1: "hsl(var(--chart-1))",
-          2: "hsl(var(--chart-2))",
-          3: "hsl(var(--chart-3))",
-          4: "hsl(var(--chart-4))",
-          5: "hsl(var(--chart-5))",
+          1: "var(--chart-1)",
+          2: "var(--chart-2)",
+          3: "var(--chart-3)",
+          4: "var(--chart-4)",
+          5: "var(--chart-5)",
         },
         ls: {
           blue: "hsl(211.5, 91.8%, 61.8%)",

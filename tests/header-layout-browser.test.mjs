@@ -43,6 +43,32 @@ test(
                 .getByRole("button", { name: "Workspace", exact: true })
                 .waitFor();
               await page.evaluate(() => document.fonts.ready);
+              const brand = await page
+                .locator("header .aptiv-logo img:visible")
+                .evaluate((logo) => ({
+                  theme: document.documentElement.dataset.aptiv,
+                  source: logo.getAttribute("src"),
+                  width: logo.getBoundingClientRect().width,
+                  action: getComputedStyle(logo)
+                    .getPropertyValue("--aptiv-action")
+                    .trim(),
+                }));
+              assert.equal(brand.theme, theme);
+              assert.equal(
+                brand.source,
+                theme === "dark"
+                  ? "/assets/aptiv_logo_rev_orange.svg"
+                  : "/assets/aptiv_logo_color.svg"
+              );
+              // The SVG includes clear space. The visible mark occupies about 89% of it.
+              assert(
+                brand.width * 0.89 >= 76,
+                "Aptiv mark retains its minimum visible width"
+              );
+              assert(
+                brand.action,
+                "The exported shell has the scoped Aptiv tokens"
+              );
               const hint = page.getByText(/^\$ skills · @ files/);
               if (await hint.isVisible()) {
                 const shortcuts = await hint.boundingBox();

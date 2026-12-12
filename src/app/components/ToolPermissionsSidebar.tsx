@@ -255,7 +255,7 @@ export function ToolPermissionsSidebar() {
           {policyReviewRequired ? (
             <div
               role="status"
-              className="text-foreground rounded-lg border border-(--aptiv-orange)/35 bg-(--aptiv-orange)/5 p-3 text-xs"
+              className="text-foreground border-warning bg-warning-primary rounded-lg border p-3 text-xs"
             >
               <p>
                 Your tool access changed. Check what’s allowed before saving.

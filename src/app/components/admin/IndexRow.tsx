@@ -114,7 +114,7 @@ function IndexRowImpl({
               "group focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.97] flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
               isSelected
                 ? "border-(--aptiv-turquoise) bg-(--aptiv-turquoise)/12 text-(--aptiv-turquoise)"
-                : "border-(--aptiv-glass-border) bg-(--aptiv-glass-bg) text-(--color-primary) hover:border-(--aptiv-turquoise)/60"
+                : "border-border bg-card text-(--color-primary) hover:border-(--aptiv-turquoise)/60"
             )}
           >
             {isSelected ? (

@@ -43,7 +43,7 @@ export function LoadingScreen({
         <button
           type="button"
           onClick={reloadBypassingCache}
-          className="min-h-touch bg-primary text-primary-foreground focus-visible:ring-ring rounded-full px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none"
+          className="min-h-touch bg-primary text-primary-foreground focus-visible:ring-ring rounded-md px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:outline-none"
         >
           Reload app
         </button>

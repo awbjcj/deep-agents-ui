@@ -44,9 +44,7 @@ export function EngineReadiness({
               <Icon
                 className={cn(
                   "mt-0.5 h-4 w-4 shrink-0",
-                  engine.ready
-                    ? "text-success dark:text-emerald-300"
-                    : "text-warning dark:text-amber-300"
+                  engine.ready ? "text-success" : "text-warning"
                 )}
                 aria-hidden="true"
               />
@@ -76,8 +74,8 @@ export function EngineReadiness({
               className={cn(
                 "rounded-full border px-2 py-0.5 text-xs font-semibold",
                 matlab.ready
-                  ? "border-success/35 text-success dark:text-emerald-300"
-                  : "border-warning/35 text-warning dark:text-amber-300"
+                  ? "border-success/35 text-success"
+                  : "border-warning/35 text-warning"
               )}
             >
               {matlab.ready
@@ -122,7 +120,7 @@ export function EngineReadiness({
             </div>
           </dl>
           {matlab.blockers.length ? (
-            <p className="text-warning mt-2 text-xs leading-relaxed dark:text-amber-300">
+            <p className="text-warning mt-2 text-xs leading-relaxed">
               {matlab.blockers.join(" · ")}
             </p>
           ) : null}

@@ -2,7 +2,7 @@
 
 import React from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
   BookOpen,
   CalendarDays,
   CalendarPlus,
@@ -34,7 +34,11 @@ import {
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
-import { agentWelcome, type WelcomeIcon } from "@/lib/agent-welcome";
+import {
+  agentWelcome,
+  DEFAULT_WELCOME_AGENT,
+  type WelcomeIcon,
+} from "@/lib/agent-welcome";
 import { useAuth } from "@/providers/AuthProvider";
 
 const ICONS: Record<WelcomeIcon, LucideIcon> = {
@@ -69,6 +73,86 @@ const ICONS: Record<WelcomeIcon, LucideIcon> = {
   report: ScrollText,
 };
 
+/** One branch for each workflow, echoing the route drawing on sign-in. */
+function WorkflowRoutes() {
+  return (
+    <svg
+      className="workflow-routes"
+      viewBox="0 0 192 120"
+      fill="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <pattern
+          id="route-grid"
+          width="12"
+          height="12"
+          patternUnits="userSpaceOnUse"
+        >
+          <circle
+            cx="6"
+            cy="6"
+            r="1.25"
+            fill="var(--aptiv-raw-slate)"
+          />
+        </pattern>
+      </defs>
+      <rect
+        width="192"
+        height="120"
+        fill="url(#route-grid)"
+      />
+      <g
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      >
+        <path d="M18 18H61Q66 18 70 22L104 56Q108 60 114 60H162" />
+        <path d="M42 42H56Q62 42 66 46L76 56Q80 60 86 60H162" />
+        <path d="M18 78H68Q74 78 78 74L88 64Q92 60 98 60H162" />
+        <path d="M54 102H73Q78 102 82 98L116 64Q120 60 126 60H162" />
+      </g>
+      <g
+        fill="var(--aptiv-canvas)"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      >
+        <circle
+          cx="18"
+          cy="18"
+          r="3.5"
+        />
+        <circle
+          cx="42"
+          cy="42"
+          r="3.5"
+        />
+        <circle
+          cx="18"
+          cy="78"
+          r="3.5"
+        />
+        <circle
+          cx="54"
+          cy="102"
+          r="3.5"
+        />
+        <circle
+          cx="162"
+          cy="60"
+          r="12"
+        />
+      </g>
+      <circle
+        cx="162"
+        cy="60"
+        r="5"
+        fill="var(--aptiv-point-color)"
+      />
+    </svg>
+  );
+}
+
 /**
  * First view of a new conversation, specific to the selected agent: states
  * what it can do and offers editable starter prompts. Choosing one fills the
@@ -88,28 +172,29 @@ export function WelcomeState({
     <section
       aria-labelledby="welcome-title"
       data-agent={welcome.name}
-      className="welcome-state @container/welcome mx-auto flex w-full flex-col items-center text-center"
+      className="welcome-state @container/welcome mx-auto w-full text-left"
     >
-      <span
-        className="welcome-mark inline-flex [@media(max-height:480px)]:hidden"
-        aria-hidden="true"
-      >
-        <Mark
-          size={22}
-          strokeWidth={1.75}
-        />
-      </span>
-      <h2
-        id="welcome-title"
-        className="mt-3 text-2xl leading-tight font-semibold text-balance wrap-anywhere @lg/welcome:mt-4 @lg/welcome:text-3xl [@media(max-height:480px)]:mt-0 [@media(max-height:480px)]:text-xl"
-      >
-        {welcome.headline}
-      </h2>
-      <p className="text-muted-foreground mt-2 mb-0 max-w-136 text-sm leading-relaxed font-normal text-balance">
-        {welcome.lede}
-      </p>
-
-      <div className="mt-5 grid w-full auto-rows-fr gap-2 text-left @lg/welcome:mt-7 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
+      <div className="welcome-intro">
+        <WorkflowRoutes />
+        <div className="welcome-agent">
+          <Mark
+            size={18}
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          {welcome.name === DEFAULT_WELCOME_AGENT
+            ? "New conversation"
+            : welcome.name}
+        </div>
+        <h2
+          id="welcome-title"
+          className="text-balance wrap-anywhere"
+        >
+          {welcome.headline}
+        </h2>
+        <p className="text-secondary mt-2 mb-0 text-pretty">{welcome.lede}</p>
+      </div>
+      <div className="starter-grid grid auto-rows-fr gap-2 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
         {welcome.prompts.map(({ title, prompt, icon }) => {
           const Icon = ICONS[icon];
           return (
@@ -117,21 +202,21 @@ export function WelcomeState({
               key={title}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="starter-card group/starter bg-card border-border focus-visible:ring-ring min-h-touch flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2 text-left focus-visible:ring-2 focus-visible:outline-none @lg/welcome:px-4 @lg/welcome:py-3"
+              className="starter-card min-h-touch flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left @lg/welcome:px-4 @lg/welcome:py-3"
             >
-              <span
-                className="flex size-6 shrink-0 items-center justify-center text-(--color-primary)"
+              <Icon
+                className="text-aptiv-action shrink-0"
+                size={20}
+                strokeWidth={1.75}
                 aria-hidden="true"
-              >
-                <Icon size={18} />
-              </span>
-              <span className="text-foreground min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+              />
+              <span className="min-w-0 flex-1 text-sm leading-snug font-medium text-pretty wrap-anywhere">
                 {title}
               </span>
-              <ArrowRight
-                size={15}
+              <ArrowUpRight
+                size={16}
                 aria-hidden="true"
-                className="text-muted-foreground shrink-0 transition-colors duration-150 group-hover/starter:text-(--color-primary)"
+                className="starter-arrow text-muted-foreground shrink-0"
               />
             </button>
           );

@@ -210,7 +210,7 @@ function AccountSkills({
           {skills.nameConflict && (
             <p
               role="alert"
-              className="rounded-lg border border-amber-500/50 p-3 text-sm"
+              className="border-warning rounded-lg border p-3 text-sm"
             >
               That name is taken. Your draft is still here. Change the name in
               SKILL.md, or import the files and choose a skill you own to
@@ -222,7 +222,7 @@ function AccountSkills({
               (skills.detail && !("resources" in skills.detail))) && (
               <div
                 role="alert"
-                className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-sm"
+                className="border-warning bg-warning-primary space-y-2 rounded-lg border p-3 text-sm"
               >
                 <p>
                   The saved skill changed while you were editing. Your draft is

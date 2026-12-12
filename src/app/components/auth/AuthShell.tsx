@@ -1,5 +1,6 @@
 "use client";
 
+import { AptivLogo } from "../AptivLogo";
 import { AuthBrandPanel } from "@/app/components/auth/AuthBrandPanel";
 import { AuthThemeToggle } from "@/app/components/auth/AuthThemeToggle";
 import { AgentLoop } from "@/app/components/auth/AgentLoop";
@@ -33,20 +34,7 @@ export function AuthShell({ title, login, children }: AuthShellProps) {
             className="auth-panel__brand"
             translate="no"
           >
-            <img
-              className="auth-logo auth-logo--light h-[22px]"
-              src="/assets/aptiv_logo_color.svg"
-              alt="Aptiv"
-              width={98}
-              height={22}
-            />
-            <img
-              className="auth-logo auth-logo--dark h-[22px]"
-              src="/assets/aptiv_logo_white.svg"
-              alt="Aptiv"
-              width={98}
-              height={22}
-            />
+            <AptivLogo />
             <span>VSDA Deep Agent</span>
           </span>
           <AuthThemeToggle />

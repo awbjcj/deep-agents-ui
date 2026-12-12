@@ -198,12 +198,12 @@ export function PanelTabs<Id extends string>({
                       "w-full justify-start gap-2 rounded-md px-3 text-sm"
                   )
                 : "h-8 justify-center rounded-sm px-3 text-xs",
-              isSoft && "rounded-lg",
+              isSoft && "rounded-md",
               isActive
                 ? isSoft
-                  ? "bg-primary/12 text-foreground font-semibold"
+                  ? "bg-accent text-aptiv-action font-semibold"
                   : isRail
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-accent text-aptiv-action"
                     : isUnderline
                       ? "bg-background/60 text-foreground"
                       : "bg-card text-foreground shadow-sm"
@@ -218,7 +218,7 @@ export function PanelTabs<Id extends string>({
               <Icon
                 className={cn(
                   "h-4 w-4 shrink-0",
-                  (isGrid || isSideGrid) && "h-3.5 w-3.5"
+                  (isGrid || isSideGrid) && "size-4"
                 )}
                 aria-hidden="true"
               />

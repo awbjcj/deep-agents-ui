@@ -5,6 +5,8 @@
 @import "katex/dist/katex.min.css" layer(base);
 
 @import "tailwindcss";
+@import "../../aptiv-brand-design/assets/design-tokens.css" layer(base);
+@import "../../aptiv-brand-design/assets/tailwind.css";
 
 @config "../../tailwind.config.mjs";
 
@@ -111,74 +113,88 @@
 
 @layer base {
   * {
-    outline-color: hsl(var(--primary));
+    outline-color: var(--aptiv-focus);
   }
 
   /* ─── Aptiv brand tokens (light mode) ─────────────────────────────── */
   :root {
-    /* Aptiv brand palette */
-    --aptiv-orange: #f84018;
-    --aptiv-slate: #b7d1cf;
-    --aptiv-turquoise-dark: #006b63;
-    --aptiv-turquoise: #00ac9e;
-    --aptiv-night: #383942;
-    --aptiv-sky: #3bc6eb;
-    --aptiv-sky-strong: #1aa6cc;
-    /* aptiv-slate is too pale to read on light surfaces; use a darker tone for role badges */
-    --role-badge-user: #5c7c7a;
+    /* The kit owns both palettes. Legacy utilities and shadcn use the same roles. */
+    --aptiv-orange: var(--aptiv-accent);
+    --aptiv-slate: var(--aptiv-raw-slate);
+    --aptiv-turquoise-dark: var(--aptiv-raw-dark-turquoise);
+    --aptiv-turquoise: var(--aptiv-raw-turquoise);
+    --aptiv-night: var(--aptiv-raw-night);
+    --aptiv-sky: var(--aptiv-raw-sky);
+    --aptiv-sky-strong: var(--aptiv-focus);
+    --role-badge-user: var(--aptiv-action);
 
-    /* App color tokens */
-    --color-primary: #2f6868;
-    --color-primary-dark: #1c3c3c;
-    --color-primary-hover: #255555;
-    --color-accent: #f84018;
-    --color-accent-text: #c93512;
-    --color-user-message: #2f6868;
-    --color-user-message-bg: #e6f0ef;
-    --color-avatar-bg: #d4e4e2;
-    --color-secondary: #2f6868;
-    --color-success: #059669;
-    --color-warning: #d97706;
-    --color-error: #dc2626;
-    --color-background: #f7f7f6;
-    --color-subagent-hover: #e6f0ef;
-    --color-surface: #ffffff;
-    --color-surface-alt: #f0f1ee;
-    --color-border: #d6d4cf;
-    --color-border-light: #e4e2dd;
-    --color-text-primary: #0a0a0a;
-    --color-text-secondary: #3c3b37;
-    --color-text-tertiary: #6b6a65;
-    --color-file-button: #ffffff;
-    --color-file-button-hover: #f0f1ee;
+    --color-primary: var(--aptiv-action);
+    --color-primary-dark: var(--aptiv-action-active);
+    --color-primary-hover: var(--aptiv-action-hover);
+    --color-accent: var(--aptiv-accent);
+    --color-accent-text: var(--aptiv-action);
+    --color-user-message: var(--aptiv-action);
+    --color-user-message-bg: var(--aptiv-chat-user-bg);
+    --color-avatar-bg: var(--aptiv-subtle);
+    --color-secondary: var(--aptiv-action);
+    --color-success: var(--aptiv-success);
+    --color-warning: var(--aptiv-caution);
+    --color-error: var(--aptiv-error);
+    --color-background: var(--aptiv-canvas);
+    --color-subagent-hover: var(--aptiv-nav-hover);
+    --color-surface: var(--aptiv-surface);
+    --color-surface-alt: color-mix(
+      in srgb,
+      var(--aptiv-subtle) 55%,
+      var(--aptiv-surface)
+    );
+    --color-border: color-mix(
+      in srgb,
+      var(--aptiv-line) 25%,
+      var(--aptiv-surface)
+    );
+    --color-border-light: color-mix(
+      in srgb,
+      var(--aptiv-line) 16%,
+      var(--aptiv-surface)
+    );
+    --color-text-primary: var(--aptiv-text);
+    --color-text-secondary: color-mix(
+      in srgb,
+      var(--aptiv-text) 40%,
+      var(--aptiv-muted)
+    );
+    --color-text-tertiary: var(--aptiv-muted);
+    --color-file-button: var(--aptiv-surface);
+    --color-file-button-hover: var(--aptiv-subtle);
 
     /* Aliases expected by tailwind.config.mjs textColor/backgroundColor/borderColor */
     --text-primary: var(--color-text-primary);
     --text-secondary: var(--color-text-secondary);
     --text-tertiary: var(--color-text-tertiary);
-    --text-quaternary: #8a8a85;
-    --text-disabled: #b5b3ae;
-    --text-placeholder: #8a8a85;
+    --text-quaternary: var(--aptiv-muted);
+    --text-disabled: var(--aptiv-disabled-label);
+    --text-placeholder: var(--aptiv-field-placeholder);
     --text-error: var(--color-error);
     --text-warning: var(--color-warning);
     --text-success: var(--color-success);
     --text-purple: #6e3bb9;
     --text-brand-primary: var(--color-primary);
-    --text-brand-secondary: var(--aptiv-turquoise-dark);
-    --text-brand-tertiary: var(--aptiv-slate);
-    --text-brand-disabled: #aeb8b8;
+    --text-brand-secondary: var(--aptiv-action);
+    --text-brand-tertiary: var(--aptiv-muted);
+    --text-brand-disabled: var(--aptiv-disabled-label);
     --text-status-green: var(--color-success);
-    --text-status-orange: var(--aptiv-orange);
+    --text-status-orange: var(--aptiv-caution);
     --text-status-yellow: var(--color-warning);
     --text-status-red: var(--color-error);
-    --text-button-primary: #ffffff;
+    --text-button-primary: var(--aptiv-action-label);
 
     --bg-primary: var(--color-background);
     --bg-primary_hover: var(--color-surface-alt);
     --bg-secondary: var(--color-surface);
     --bg-secondary_hover: var(--color-surface-alt);
     --bg-tertiary: var(--color-surface-alt);
-    --bg-quaternary: #e8e6e1;
+    --bg-quaternary: var(--aptiv-subtle);
     --bg-brand-primary: var(--color-primary);
     --bg-brand-primary_hover: var(--color-primary-hover);
     --bg-brand-secondary: color-mix(
@@ -225,8 +241,8 @@
 
     --border-primary: var(--color-border);
     --border-secondary: var(--color-border-light);
-    --border-tertiary: #eceae5;
-    --border-strong: #b6b4af;
+    --border-tertiary: var(--color-border-light);
+    --border-strong: var(--aptiv-line);
     --border-error: color-mix(in srgb, var(--color-error) 40%, transparent);
     --border-error-strong: var(--color-error);
     --border-brand: var(--color-primary);
@@ -247,23 +263,7 @@
     --scrollbar-thumb: #c9c7c2;
     --scrollbar-thumb-hover: #a8a6a1;
 
-    /* Aptiv glass surfaces (light) */
-    --aptiv-glass-bg: color-mix(in srgb, #ffffff 70%, transparent);
-    --aptiv-glass-bg-soft: color-mix(
-      in srgb,
-      var(--aptiv-slate) 14%,
-      #ffffff 80%
-    );
-    --aptiv-glass-border: color-mix(
-      in srgb,
-      var(--aptiv-slate) 45%,
-      transparent
-    );
-    --aptiv-glass-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.6) inset,
-      0 8px 24px -12px rgba(47, 104, 104, 0.18);
-
-    /* Communications strip (newsletter studio hero, light) */
+    /* Communications strip */
     --comms-strip-bg: var(--color-surface);
     --comms-strip-accent: var(--aptiv-orange);
 
@@ -280,12 +280,8 @@
     --black: #000000;
 
     /* Typography */
-    --font-family-base:
-      "Formular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-      "Helvetica Neue", Arial, sans-serif;
-    --font-family-heading:
-      "Formular", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial,
-      sans-serif;
+    --font-family-base: var(--aptiv-family);
+    --font-family-heading: var(--aptiv-family);
     --font-family-mono:
       "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas,
       "Liberation Mono", "Courier New", monospace;
@@ -295,35 +291,35 @@
 
     /* Font scale */
     --font-size-xxs: 0.8125rem;
-    --font-size-xs: 0.875rem;
+    --font-size-xs: var(--aptiv-label);
     --font-size-sm: 0.9375rem;
-    --font-size-base: 1rem;
+    --font-size-base: var(--aptiv-body);
     --font-size-lg: 1.125rem;
-    --font-size-xl: 1.25rem;
-    --font-size-2xl: 1.5rem;
-    --font-size-3xl: 1.875rem;
+    --font-size-xl: var(--aptiv-lead);
+    --font-size-2xl: var(--aptiv-heading-3);
+    --font-size-3xl: var(--aptiv-heading-2);
 
     --font-weight-medium: 500;
     --font-weight-semibold: 600;
-    --font-weight-bold: 700;
+    --font-weight-bold: var(--aptiv-display-weight);
 
     --line-height-tight: 1.2;
-    --line-height-normal: 1.5;
+    --line-height-normal: var(--aptiv-ui-leading);
     --line-height-relaxed: 1.75;
 
     /* Spacing */
-    --spacing-xs: 0.25rem;
-    --spacing-sm: 0.5rem;
-    --spacing-md: 1rem;
-    --spacing-lg: 1.5rem;
-    --spacing-xl: 2rem;
+    --spacing-xs: var(--aptiv-gap-2xs);
+    --spacing-sm: var(--aptiv-gap-xs);
+    --spacing-md: var(--aptiv-gap);
+    --spacing-lg: var(--aptiv-gap-lg);
+    --spacing-xl: var(--aptiv-gap-xl);
     --spacing-2xl: 3rem;
 
     /* Borders & shadows */
     --radius-sm: 0.25rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
-    --radius-xl: 1rem;
+    --radius-md: var(--aptiv-radius);
+    --radius-lg: var(--aptiv-panel-radius);
+    --radius-xl: var(--aptiv-panel-radius);
     --radius-full: 9999px;
 
     --shadow-sm: 0 1px 2px rgba(10, 10, 10, 0.05);
@@ -337,7 +333,7 @@
       0 20px 25px -5px rgba(10, 10, 10, 0.1),
       0 10px 10px -5px rgba(10, 10, 10, 0.05);
 
-    --transition-base: 200ms ease;
+    --transition-base: var(--aptiv-motion) var(--aptiv-timing);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
     /* Layout */
@@ -347,34 +343,33 @@
     --panel-width: 40vw;
     --chat-max-width: 900px;
 
-    /* Radix / Tailwind component vars (light) */
-    --radius: 0.625rem;
-    --background: 60 8% 97%;
-    --foreground: 0 0% 4%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 4%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 4%;
-    --primary: 180 39% 30%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 60 6% 95%;
-    --secondary-foreground: 0 0% 4%;
-    --muted: 60 6% 95%;
-    --muted-foreground: 40 6% 28%;
-    --accent: 180 39% 94%;
-    --accent-foreground: 180 39% 20%;
-    /* Destructive text needs more contrast than the decorative brand orange. */
-    --destructive: 0 72% 42%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 40 10% 88%;
-    --input: 40 10% 88%;
-    --ring: 180 39% 30%;
-    --sidebar: 60 10% 98%;
-    --chart-1: 180 39% 30%;
-    --chart-2: 10 94% 54%;
-    --chart-3: 175 100% 21%;
-    --chart-4: 168 20% 77%;
-    --chart-5: 30 100% 54%;
+    /* Complete color values keep Tailwind opacity modifiers theme-aware. */
+    --radius: var(--aptiv-panel-radius);
+    --background: var(--aptiv-canvas);
+    --foreground: var(--aptiv-text);
+    --card: var(--aptiv-surface);
+    --card-foreground: var(--aptiv-text);
+    --popover: var(--aptiv-surface);
+    --popover-foreground: var(--aptiv-text);
+    --primary: var(--aptiv-action);
+    --primary-foreground: var(--aptiv-action-label);
+    --secondary: var(--color-surface-alt);
+    --secondary-foreground: var(--color-text-secondary);
+    --muted: var(--color-surface-alt);
+    --muted-foreground: var(--aptiv-muted);
+    --accent: var(--aptiv-subtle);
+    --accent-foreground: var(--aptiv-action);
+    --destructive: var(--aptiv-error);
+    --destructive-foreground: var(--aptiv-action-label);
+    --border: var(--color-border);
+    --input: var(--aptiv-field-border);
+    --ring: var(--aptiv-field-ring);
+    --sidebar: var(--color-surface-alt);
+    --chart-1: var(--aptiv-chart-a);
+    --chart-2: var(--aptiv-chart-b);
+    --chart-3: var(--aptiv-chart-c);
+    --chart-4: var(--aptiv-chart-d);
+    --chart-5: var(--aptiv-caution);
 
     /* Code surfaces and syntax colors share the active page theme. */
     --code-block-bg: #f6f7f8;
@@ -391,172 +386,14 @@
 
   /* ─── Aptiv brand tokens (dark mode) ──────────────────────────────── */
   .dark {
-    --role-badge-user: var(--aptiv-slate);
-
-    --color-primary: #3fa09a;
-    --color-primary-dark: #2f6868;
-    --color-primary-hover: #4db4ae;
-    --color-accent: #f84018;
-    --color-accent-text: #f84018;
-    --color-user-message: #3fa09a;
-    --color-user-message-bg: #17302e;
-    --color-avatar-bg: #1f3f3c;
-    --color-secondary: #3fa09a;
-    --color-success: #34d399;
-    --color-warning: #fbbf24;
-    --color-error: #f87171;
-    --color-background: #0a0a0a;
-    --color-subagent-hover: #1a2928;
-    --color-surface: #171717;
-    --color-surface-alt: #202020;
-    --color-border: #333333;
-    --color-border-light: #242424;
-    --color-text-primary: #f5f5f4;
-    --color-text-secondary: #c4c4bf;
-    --color-text-tertiary: #8d8d87;
-    --color-file-button: #1c1c1c;
-    --color-file-button-hover: #262626;
-
-    /* Aliases expected by tailwind.config.mjs textColor/backgroundColor/borderColor */
-    --text-primary: var(--color-text-primary);
-    --text-secondary: var(--color-text-secondary);
-    --text-tertiary: var(--color-text-tertiary);
-    --text-quaternary: #70706b;
-    --text-disabled: #4b4b47;
-    --text-placeholder: #6b6b66;
-    --text-error: var(--color-error);
-    --text-warning: var(--color-warning);
-    --text-success: var(--color-success);
-    --text-purple: #b088e0;
-    --text-brand-primary: var(--color-primary);
-    --text-brand-secondary: var(--aptiv-turquoise);
-    --text-brand-tertiary: var(--aptiv-slate);
-    --text-brand-disabled: #556a6a;
-    --text-status-green: var(--color-success);
-    --text-status-orange: var(--aptiv-orange);
-    --text-status-yellow: var(--color-warning);
-    --text-status-red: var(--color-error);
-    --text-button-primary: #0a0a0a;
-
-    --bg-primary: var(--color-background);
-    --bg-primary_hover: var(--color-surface-alt);
-    --bg-secondary: var(--color-surface);
-    --bg-secondary_hover: var(--color-surface-alt);
-    --bg-tertiary: var(--color-surface-alt);
-    --bg-quaternary: #2a2a2a;
-    --bg-brand-primary: var(--color-primary);
-    --bg-brand-primary_hover: var(--color-primary-hover);
-    --bg-brand-secondary: color-mix(
-      in srgb,
-      var(--color-primary) 20%,
-      transparent
-    );
-    --bg-brand-tertiary: color-mix(
-      in srgb,
-      var(--color-primary) 10%,
-      transparent
-    );
-    --bg-purple: #2a1e3d;
-    --bg-success-primary: color-mix(
-      in srgb,
-      var(--color-success) 18%,
-      transparent
-    );
-    --bg-success-secondary: color-mix(
-      in srgb,
-      var(--color-success) 28%,
-      transparent
-    );
-    --bg-success-strong: var(--color-success);
-    --bg-error-primary: color-mix(in srgb, var(--color-error) 18%, transparent);
-    --bg-error-secondary: color-mix(
-      in srgb,
-      var(--color-error) 28%,
-      transparent
-    );
-    --bg-error-strong: var(--color-error);
-    --bg-error-strong-hover: #ef4444;
-    --bg-warning-primary: color-mix(
-      in srgb,
-      var(--color-warning) 20%,
-      transparent
-    );
-    --bg-warning-secondary: color-mix(
-      in srgb,
-      var(--color-warning) 30%,
-      transparent
-    );
-    --bg-warning-strong: var(--color-warning);
-
-    --border-primary: var(--color-border);
-    --border-secondary: var(--color-border-light);
-    --border-tertiary: #1e1e1e;
-    --border-strong: #4a4a4a;
-    --border-error: color-mix(in srgb, var(--color-error) 55%, transparent);
-    --border-error-strong: var(--color-error);
-    --border-brand: var(--color-primary);
-    --border-brand-strong: #4fb4ae;
-    --border-brand-subtle: color-mix(
-      in srgb,
-      var(--color-primary) 35%,
-      transparent
-    );
-    --border-warning: color-mix(in srgb, var(--color-warning) 55%, transparent);
-    --border-success: color-mix(in srgb, var(--color-success) 55%, transparent);
+    --text-purple: #dac6f8;
+    --bg-purple: #30283d;
     --border-purple: #7d5abf;
-    --border-status-green: var(--color-success);
-    --border-status-orange: var(--aptiv-orange);
-    --border-status-yellow: var(--color-warning);
-    --border-status-red: var(--color-error);
-
-    --scrollbar-thumb: #3a3a3a;
-    --scrollbar-thumb-hover: #5a5a5a;
-
-    /* Aptiv glass surfaces (dark) */
-    --aptiv-glass-bg: color-mix(in srgb, #ffffff 5%, transparent);
-    --aptiv-glass-bg-soft: color-mix(
-      in srgb,
-      var(--color-primary) 10%,
-      #0d0d0d 90%
-    );
-    --aptiv-glass-border: color-mix(
-      in srgb,
-      var(--aptiv-slate) 22%,
-      transparent
-    );
-    --aptiv-glass-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.04) inset,
-      0 12px 32px -16px rgba(0, 0, 0, 0.6);
-
-    /* Communications strip (newsletter studio hero, dark) */
-    --comms-strip-bg: #101820;
-    --comms-strip-accent: #ff9a56;
-
-    /* Aptiv slider tokens (dark) */
+    --bg-error-strong-hover: #ffcbcd;
+    --scrollbar-thumb: #545761;
+    --scrollbar-thumb-hover: #838795;
     --slider-track-bg: color-mix(in srgb, var(--aptiv-slate) 14%, transparent);
-    --slider-thumb-bg: #f5f5f4;
-
-    /* Radix / Tailwind component vars (dark) */
-    --background: 0 0% 4%;
-    --foreground: 60 6% 96%;
-    --card: 0 0% 8%;
-    --card-foreground: 60 6% 96%;
-    --popover: 0 0% 10%;
-    --popover-foreground: 60 6% 96%;
-    --primary: 177 43% 44%;
-    --primary-foreground: 0 0% 4%;
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 60 6% 85%;
-    --muted: 0 0% 10%;
-    --muted-foreground: 40 6% 72%;
-    --accent: 177 43% 15%;
-    --accent-foreground: 177 43% 70%;
-    --destructive: 0 85% 70%;
-    --destructive-foreground: 0 0% 4%;
-    --border: 0 0% 16%;
-    --input: 0 0% 16%;
-    --ring: 177 43% 44%;
-    --sidebar: 0 0% 6%;
+    --slider-thumb-bg: var(--aptiv-text);
 
     --code-block-bg: #111111;
     --code-block-fg: #e0e4eb;
@@ -582,8 +419,8 @@
   body {
     height: 100%;
     font-family: var(--font-family-base);
-    font-weight: 500;
-    line-height: 1.55;
+    font-weight: 400;
+    line-height: var(--aptiv-ui-leading);
     color: var(--color-text-primary);
     background-color: var(--color-background);
     /* Slant the upright Formular faces for italics. Keep synthetic bold off
@@ -594,7 +431,7 @@
   }
 
   body {
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-base);
   }
 
   h1,
@@ -645,10 +482,10 @@
   a {
     color: var(--color-primary);
     text-decoration: none;
-    transition: opacity 200ms ease;
+    transition: color var(--aptiv-transition) var(--ease-out);
 
     &:hover {
-      opacity: 0.8;
+      color: var(--aptiv-link-hover);
     }
   }
 
@@ -817,8 +654,7 @@
 
   [data-slot="dialog-content"] {
     font-family: var(--font-family-base);
-    font-weight: 500;
-    /* font-feature-settings: "ss01", "cv11"; */
+    font-weight: 400;
   }
 
   .sr-only {
@@ -853,32 +689,11 @@
 }
 
 /* ─── Aptiv display utilities ───────────────────────────────────────── */
-.aptiv-wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-family-heading);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.16em;
-  color: var(--color-text-primary);
-  text-transform: uppercase;
-}
-.aptiv-wordmark::before,
-.aptiv-wordmark::after {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--aptiv-orange);
-}
-
 .aptiv-eyebrow {
   font-family: var(--font-family-heading);
-  font-size: var(--font-size-xs);
+  font-size: var(--aptiv-caption);
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: var(--aptiv-eyebrow-tracking);
   text-transform: uppercase;
   color: var(--color-accent-text);
 }
@@ -892,91 +707,245 @@
 }
 
 /* ─── New-conversation welcome ─────────────────────────────────────── */
-.welcome-mark {
-  width: 2.75rem;
-  height: 2.75rem;
+/* Keep the heading, prompts and composer on the same grid, even when
+   the workspace is opened alongside a conversation. */
+.workflow-routes {
+  display: none;
+}
+
+@container welcome (min-width: 52rem) {
+  @media (min-height: 44rem) {
+    .welcome-intro {
+      position: relative;
+    }
+
+    .welcome-intro > :is(h2, p, .welcome-agent) {
+      padding-inline-end: 22%;
+    }
+
+    .workflow-routes {
+      position: absolute;
+      display: block;
+      width: 20%;
+      right: 0;
+      top: 50%;
+      translate: 0 -50%;
+      color: var(--aptiv-action);
+    }
+  }
+}
+
+.workflow-routes path {
+  opacity: 0.55;
+}
+
+.dark .workflow-routes rect {
+  opacity: 0.35;
+}
+
+.welcome-state:has(.starter-card:first-child:is(:hover, :focus-visible))
+  .workflow-routes
+  path:nth-child(1),
+.welcome-state:has(.starter-card:nth-child(2):is(:hover, :focus-visible))
+  .workflow-routes
+  path:nth-child(2),
+.welcome-state:has(.starter-card:nth-child(3):is(:hover, :focus-visible))
+  .workflow-routes
+  path:nth-child(3),
+.welcome-state:has(.starter-card:nth-child(4):is(:hover, :focus-visible))
+  .workflow-routes
+  path:nth-child(4) {
+  opacity: 1;
+  stroke-width: 2;
+}
+
+.welcome-agent {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  border-radius: 0.5rem;
-  color: var(--color-primary);
-  background: color-mix(
-    in srgb,
-    var(--color-primary) 10%,
-    var(--color-surface)
-  );
+  gap: var(--aptiv-gap-xs);
+  margin-bottom: var(--aptiv-gap-sm);
+  color: var(--aptiv-action);
+  font-size: var(--aptiv-caption);
+  font-weight: var(--aptiv-display-weight);
+  letter-spacing: var(--aptiv-eyebrow-tracking);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.welcome-intro h2 {
+  font-size: clamp(1.75rem, 4.6cqi, var(--aptiv-heading-1));
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.welcome-intro p {
+  font-size: clamp(1rem, 2cqi, var(--aptiv-lead));
+  font-weight: var(--aptiv-body-weight);
+  line-height: var(--aptiv-ui-leading);
+}
+
+.starter-grid {
+  margin-top: clamp(1.25rem, 3.5cqi, 2.25rem);
 }
 
 .starter-card {
-  transition-property: background-color, border-color, transform;
-  transition-duration: 100ms;
-  transition-timing-function: var(--ease-out);
+  background: var(--color-surface-alt);
+  border: var(--aptiv-stroke) solid var(--color-border-light);
+  transition:
+    background-color var(--aptiv-transition),
+    border-color var(--aptiv-transition);
 }
 
 .starter-card:focus-visible {
-  transition: none;
+  outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
+  outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .starter-card:active:not(:focus-visible) {
-    transform: scale(0.98);
-    transition-duration: 150ms;
+/* The wide layout gives each workflow a column. Switch back to short
+   rows when the keyboard or a panel reduces the available space. */
+@container welcome (min-width: 52rem) {
+  @media (min-height: 44rem) {
+    .starter-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .starter-card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto 1fr;
+      padding: var(--aptiv-gap);
+      gap: var(--aptiv-gap-lg);
+    }
+
+    .starter-card span {
+      grid-row: 2;
+      align-self: start;
+      grid-column: 1 / -1;
+      font-size: var(--aptiv-body);
+    }
+  }
+}
+
+@media (max-height: 480px) {
+  .welcome-agent {
+    display: none;
+  }
+
+  .welcome-intro h2 {
+    font-size: var(--aptiv-lead);
+  }
+
+  .starter-grid {
+    margin-top: var(--aptiv-gap-sm);
   }
 }
 
 @media (hover: hover) and (pointer: fine) {
   .starter-card:hover {
-    border-color: var(--color-primary);
-    background-color: var(--color-user-message-bg);
+    background: var(--aptiv-subtle);
+    border-color: var(--aptiv-action);
+  }
+
+  .starter-card:hover .starter-arrow {
+    color: var(--aptiv-action);
+  }
+}
+
+.composer-surface {
+  border: 1px solid
+    color-mix(in srgb, var(--aptiv-line) 58%, var(--aptiv-surface));
+  transition:
+    border-color var(--aptiv-transition),
+    box-shadow var(--aptiv-transition);
+}
+
+.composer-surface:focus-within {
+  border-color: var(--aptiv-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aptiv-focus) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workflow-routes path,
+  .agent-loop__branches,
+  .agent-loop__trunks {
+    transition: opacity var(--aptiv-motion) var(--ease-out);
+  }
+
+  @starting-style {
+    .workflow-routes path,
+    .agent-loop__branches,
+    .agent-loop__trunks {
+      opacity: 0;
+    }
+  }
+
+  .starter-arrow {
+    transition:
+      transform var(--aptiv-motion) var(--ease-out),
+      color var(--aptiv-transition);
+  }
+
+  [data-pointer-input] .starter-card:hover .starter-arrow {
+    transform: translate(2px, -2px);
+  }
+
+  [data-pointer-input] .starter-card:active:not(:focus-visible) {
+    scale: 0.985;
+  }
+
+  .starter-card {
+    transition-property:
+      background-color, border-color, scale, opacity, translate;
+    transition-duration:
+      var(--aptiv-transition), var(--aptiv-transition), 100ms,
+      var(--aptiv-motion), var(--aptiv-motion);
+    transition-timing-function: var(--ease-out);
+  }
+
+  @starting-style {
+    .starter-card {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
+
+  .composer-send:not(:disabled) .send-arrow {
+    animation: send-ready var(--aptiv-motion) var(--ease-out);
+  }
+
+  @keyframes send-ready {
+    from {
+      opacity: 0.5;
+      transform: translateY(3px);
+    }
   }
 }
 
 /* ─── Auth (login / forgot password) ───────────────────────────────── */
-/* Shares token names and values with the LLM Wiki sign-in
-   (llm_wiki/docker/rootfs/opt/noVNC/login) so both VSDA tools feel like one
-   family; scoped to the auth shell so they never leak into the app. The brand
-   motif is a continuous depth field: branches gather into a shared focal
-   point, with clear space behind the copy and opaque form surfaces. */
 .auth-shell {
-  --color-primary: #2f6868;
-  --color-primary-hover: #255555;
-  --color-primary-active: #1c3c3c;
-  --color-on-primary: #ffffff;
-  --color-accent-text: #c93512;
-  --color-background: #f7f7f6;
-  --color-surface: #ffffff;
-  --color-border: #d6d4cf;
-  --color-border-strong: #a8a69f;
-  --color-text-primary: #0a0a0a;
-  --color-text-secondary: #3c3b37;
-  --color-text-tertiary: #6b6a65;
-  --color-error: #b91c1c;
-  --color-error-bg: #fdf2f2;
-  --color-error-border: #f5c2c2;
-  --color-info: #255555;
-  --color-info-bg: #eef5f4;
-  --color-info-border: #c7dcda;
-  --color-warning-text: #92400e;
-  --focus-ring: 0 0 0 3px rgba(47, 104, 104, 0.35);
-  --shadow-card:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
-    0 8px 20px -10px rgba(20, 48, 40, 0.16),
-    0 32px 80px -24px rgba(20, 48, 40, 0.24);
-
-  /* Depth field: mineral slate in light, deep green-black in dark. */
-  --depth-ground: linear-gradient(145deg, #f3f5f2, #e7eeea 65%, #dce8e2);
-  --depth-line: #648d83;
-  --depth-branch: #42766b;
-  --depth-node: #3a7768;
-  --depth-focus: #ca4c2d;
-  --brand-text: #0a0a0a;
-  --brand-text-secondary: #3c3b37;
-  --brand-highlight: #c93512;
-
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --duration-press: 160ms;
-  --duration: 200ms;
-  --duration-enter: 240ms;
+  --color-primary-active: var(--aptiv-button-pressed);
+  --color-on-primary: var(--aptiv-button-fg);
+  --color-border-strong: var(--aptiv-field-hover);
+  --color-error-bg: var(--bg-error-primary);
+  --color-error-border: var(--border-error);
+  --color-info: var(--aptiv-info);
+  --color-info-bg: var(--aptiv-subtle);
+  --color-info-border: var(--border-brand-subtle);
+  --color-warning-text: var(--aptiv-caution);
+  --focus-ring: 0 0 0 3px
+    color-mix(in srgb, var(--aptiv-focus) 23%, transparent);
+  --shadow-card: var(--aptiv-shadow-overlay);
+  --depth-ground: var(--aptiv-subtle);
+  --depth-line: var(--aptiv-action);
+  --depth-branch: var(--aptiv-action-hover);
+  --depth-node: var(--aptiv-action);
+  --depth-focus: var(--aptiv-point-color);
+  --brand-text: var(--aptiv-text);
+  --brand-text-secondary: var(--color-text-secondary);
+  --brand-highlight: var(--aptiv-action);
+  --duration-press: var(--aptiv-transition);
+  --duration: var(--aptiv-motion);
+  --duration-enter: 260ms;
 
   position: relative;
   isolation: isolate;
@@ -986,41 +955,6 @@
   color: var(--color-text-primary);
   background: var(--color-background);
   touch-action: manipulation;
-}
-
-.dark .auth-shell {
-  --color-primary: #3fa09a;
-  --color-primary-hover: #4db4ae;
-  --color-primary-active: #5fc4bd;
-  --color-on-primary: #0a0a0a;
-  --color-accent-text: #f84018;
-  --color-background: #0a0a0a;
-  --color-surface: #171717;
-  --color-border: #333333;
-  --color-border-strong: #4a4a4a;
-  --color-text-primary: #f5f5f4;
-  --color-text-secondary: #c4c4bf;
-  --color-text-tertiary: #8d8d87;
-  --color-error: #fca5a5;
-  --color-error-bg: #2a1414;
-  --color-error-border: #5c2626;
-  --color-info: #9fd6d2;
-  --color-info-bg: #102221;
-  --color-info-border: #234543;
-  --color-warning-text: #fcd34d;
-  --focus-ring: 0 0 0 3px rgba(63, 160, 154, 0.45);
-  --shadow-card:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 24px -8px rgba(0, 0, 0, 0.5),
-    0 32px 80px -16px rgba(0, 0, 0, 0.65);
-
-  --depth-ground: linear-gradient(145deg, #080f11, #102422 65%, #132c28);
-  --depth-line: #659e91;
-  --depth-branch: #8eb9aa;
-  --depth-node: #adccbb;
-  --depth-focus: #f28763;
-  --brand-text: #ffffff;
-  --brand-text-secondary: rgba(255, 255, 255, 0.72);
-  --brand-highlight: #f84018;
 }
 
 @media (min-width: 1024px) {
@@ -1141,26 +1075,14 @@
 
 /* One stationary routing field continues under both columns and the raised form. */
 .auth-shell--login {
-  --loop-paper: #eef4f2;
-  --loop-trace: #668e8a;
-  --shadow-card:
-    0 2px 5px rgb(27 59 56 / 8%), 0 14px 30px -12px rgb(27 59 56 / 24%),
-    0 42px 76px -28px rgb(27 59 56 / 32%);
+  --loop-paper: var(--aptiv-subtle);
+  --loop-trace: color-mix(in srgb, var(--aptiv-action) 66%, var(--loop-paper));
   background: var(--loop-paper);
 }
 
-.dark .auth-shell--login {
-  --loop-paper: #142325;
-  --loop-trace: #85aaa6;
-  --color-surface: #202e30;
-  --color-border: #425556;
-  --shadow-card:
-    0 1px 0 rgb(255 255 255 / 6%) inset, 0 4px 10px rgb(0 0 0 / 22%),
-    0 32px 76px -18px rgb(0 0 0 / 65%);
-}
-
-.auth-shell--login .auth-brand__highlight {
-  color: inherit;
+.dark .auth-shell {
+  --depth-ground: var(--aptiv-canvas);
+  --loop-paper: var(--aptiv-canvas);
 }
 
 .agent-loop {
@@ -1231,13 +1153,13 @@
 
 .auth-brand__body {
   align-self: center;
-  max-width: 30rem;
+  max-width: 36rem;
   padding-bottom: 2rem;
 }
 
 .auth-brand__headline {
   margin: 0;
-  font-size: 2.25rem;
+  font-size: clamp(2.25rem, 3.45vw, var(--aptiv-heading-1));
   font-weight: 700;
   line-height: 1.1;
   text-wrap: balance;
@@ -1249,16 +1171,29 @@
 
 .auth-brand__lede {
   margin: 1.25rem 0 0;
-  max-width: 26rem;
-  font-size: 1rem;
+  max-width: 27rem;
+  font-size: 1.125rem;
+  font-weight: var(--aptiv-body-weight);
   line-height: 1.6;
   color: var(--brand-text-secondary);
   text-wrap: pretty;
 }
 
-/* Logos: theme is applied before hydration, so swap with CSS. */
-.auth-logo {
-  width: auto;
+/* Both assets keep their original clear space. */
+.aptiv-logo {
+  display: inline-flex;
+  flex: none;
+  width: 6.25rem;
+  min-width: 92px;
+}
+
+.aptiv-logo img {
+  width: 100%;
+  height: auto;
+}
+
+.auth-brand .aptiv-logo {
+  width: 8rem;
 }
 
 .auth-logo--dark,
@@ -1293,7 +1228,23 @@
 }
 
 .auth-steps__bar[data-active="true"] {
-  background: var(--aptiv-orange);
+  background: var(--aptiv-action);
+}
+
+@media (max-width: 1023px) {
+  .auth-shell :is(.agent-loop, .depth-field) {
+    /* Keep routes clear of the header and copyright on narrow screens. */
+    mask-image: linear-gradient(
+      transparent 3.375rem,
+      black 4rem,
+      black calc(100% - 2.6rem),
+      transparent calc(100% - 1.9rem)
+    );
+  }
+
+  .auth-shell {
+    background: var(--depth-ground);
+  }
 }
 
 /* Form panel */
@@ -1303,7 +1254,7 @@
   min-width: 0;
   min-height: 100dvh;
   flex-direction: column;
-  padding: 1.25rem 1.25rem 1rem;
+  padding: 1rem;
   background: transparent;
 }
 
@@ -1364,7 +1315,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-pointer-input] .auth-theme-toggle .auth-icon {
-    transition: opacity 150ms var(--ease-out);
+    transition: opacity var(--aptiv-transition) var(--ease-out);
   }
 }
 
@@ -1382,7 +1333,7 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  padding: 2rem 0;
+  padding: clamp(1rem, 3dvh, 2rem) 0;
 }
 
 .auth-card {
@@ -1390,10 +1341,10 @@
   isolation: isolate;
   width: 100%;
   max-width: 440px;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem 1.25rem;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
+  border-radius: var(--aptiv-panel-radius);
   box-shadow: var(--shadow-card);
 }
 
@@ -1424,7 +1375,7 @@
 }
 
 .auth-card__lede {
-  margin: 0 0 1.75rem;
+  margin: 0 0 1.25rem;
   font-size: 0.9375rem;
   line-height: 1.55;
   color: var(--color-text-secondary);
@@ -1441,7 +1392,7 @@
   font-size: 0.875rem;
   line-height: 1.45;
   border: 1px solid;
-  border-radius: var(--radius-sm);
+  border-radius: var(--aptiv-radius);
 }
 
 .auth-status .auth-icon {
@@ -1498,8 +1449,8 @@
   font-size: 1rem; /* 16px avoids iOS zoom on focus */
   color: var(--color-text-primary);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--aptiv-field-border);
+  border-radius: var(--aptiv-radius);
 }
 
 .auth-field__input::placeholder {
@@ -1529,7 +1480,7 @@
 }
 
 .auth-field__input[aria-invalid="true"]:focus {
-  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
+  box-shadow: 0 0 0 3px var(--bg-error-secondary);
 }
 
 .auth-field__input:disabled {
@@ -1568,7 +1519,7 @@
   color: var(--color-text-tertiary);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--aptiv-radius);
   cursor: pointer;
   transition:
     color var(--duration) var(--ease-out),
@@ -1596,7 +1547,7 @@
   color: var(--color-on-primary);
   background: var(--color-primary);
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--aptiv-radius);
   cursor: pointer;
   transition:
     background-color var(--duration) var(--ease-out),
@@ -1758,7 +1709,7 @@
   }
 }
 
-/* Opacity-only fades carry no movement, so reduced motion keeps them. */
+/* Keep content swaps immediate during keyboard navigation. */
 [data-pointer-input] :is(.auth-swap, .skill-preview-summary) {
   transition: opacity 150ms var(--ease-out);
 }
@@ -1779,12 +1730,12 @@
   }
 
   .menu-enter {
-    --surface-duration: 150ms;
+    --surface-duration: var(--aptiv-transition);
   }
 
   .dialog-enter,
   .dialog-overlay-enter {
-    --surface-duration: 200ms;
+    --surface-duration: var(--aptiv-motion);
   }
 
   [data-pointer-input] .dialog-overlay-enter {
@@ -1852,8 +1803,7 @@
     }
   }
 
-  /* Occasional view (once per new conversation): one short rise, no stagger,
-     so it never delays typing. */
+  /* Keep the welcome view interactive throughout its entrance. */
   .welcome-state {
     transition:
       opacity 240ms var(--ease-out),
@@ -1904,6 +1854,8 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }
@@ -1932,33 +1884,52 @@
   background-color: var(--color-text-tertiary);
 }
 
-/* ─── Aptiv glass surface ──────────────────────────────────────────── */
-.aptiv-glass {
-  background-color: var(--aptiv-glass-bg);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--aptiv-slate) 6%, transparent) 0%,
-    transparent 60%
-  );
-  border: 1px solid var(--aptiv-glass-border);
-  box-shadow: var(--aptiv-glass-shadow);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
+/* Keep content visible while the panel enters. Tab changes animate the
+   summary alone so form state and scroll position survive navigation. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] .settings-description,
+  [data-pointer-input] .disclosure-card[open] > summary + div,
+  .task-page > header + div {
+    transition:
+      opacity var(--aptiv-motion) var(--ease-out),
+      translate var(--aptiv-motion) var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] .settings-description,
+    [data-pointer-input] .disclosure-card[open] > summary + div,
+    .task-page > header + div {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
 }
 
-.aptiv-glass-soft {
-  background-color: var(--aptiv-glass-bg-soft);
-  border: 1px solid var(--aptiv-glass-border);
-  -webkit-backdrop-filter: blur(8px) saturate(130%);
-  backdrop-filter: blur(8px) saturate(130%);
+@media (min-width: 80rem) and (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] :is(.settings-panel, .thread-list) {
+    transition:
+      opacity var(--aptiv-motion) var(--ease-out),
+      translate var(--aptiv-motion) var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] :is(.settings-panel, .thread-list) {
+      opacity: 0;
+      translate: 8px 0;
+    }
+
+    [data-pointer-input] .thread-list {
+      translate: -8px 0;
+    }
+  }
 }
 
 /* Flat section groups separate content by tone, without outlining every control. */
 @layer components {
   .settings-surface {
-    border: 0;
+    border: var(--aptiv-stroke) solid var(--color-border-light);
     border-radius: var(--radius-lg);
-    background-color: hsl(var(--card));
+    background-color: var(--card);
     box-shadow: none;
   }
 }
@@ -2076,19 +2047,19 @@
 
 /* ─── Diff highlighting ─────────────────────────────────────────────── */
 .word-added {
-  background-color: rgba(52, 211, 153, 0.25);
-  color: #34d399;
+  background-color: var(--bg-success-primary);
+  color: var(--aptiv-success);
   padding: 2px 4px;
   border-radius: 3px;
   font-weight: 600;
 }
 
 .word-removed {
-  background-color: rgba(248, 113, 113, 0.25);
-  color: #f87171;
+  background-color: var(--bg-error-primary);
+  color: var(--aptiv-error);
   padding: 2px 4px;
   border-radius: 3px;
   font-weight: 600;
   text-decoration: line-through;
-  text-decoration-color: #f87171;
+  text-decoration-color: var(--aptiv-error);
 }

@@ -11,12 +11,12 @@ function Checkbox({ className, ...props }: CheckboxProps) {
   return (
     <span
       data-slot="checkbox-shell"
-      className={cn("relative inline-flex size-5 shrink-0", className)}
+      className={cn("relative inline-flex size-6 shrink-0", className)}
     >
       <input
         data-slot="checkbox"
         type="checkbox"
-        className="peer border-muted-foreground/70 bg-background checked:border-primary checked:bg-primary focus-visible:ring-primary/40 absolute inset-0 size-5 cursor-pointer appearance-none rounded-[5px] border-2 transition-colors duration-150 checked:bg-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:transition-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+        className="peer border-muted-foreground/70 bg-background checked:border-primary checked:bg-primary focus-visible:ring-ring absolute inset-0 size-6 cursor-pointer appearance-none rounded-[5px] border-2 transition-colors duration-150 checked:bg-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:transition-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
         {...props}
       />
       <Check

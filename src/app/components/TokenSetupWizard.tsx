@@ -213,11 +213,8 @@ export function TokenSetupWizard() {
                 key={g.key}
                 className={
                   i <= step
-                    ? "h-1 flex-1 rounded-full"
+                    ? "bg-primary h-1 flex-1 rounded-full"
                     : "bg-muted h-1 flex-1 rounded-full"
-                }
-                style={
-                  i <= step ? { background: "var(--aptiv-orange)" } : undefined
                 }
                 aria-hidden="true"
               />

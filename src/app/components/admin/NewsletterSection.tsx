@@ -396,9 +396,9 @@ export function NewsletterSection() {
                   key={starter.label}
                   type="button"
                   onClick={() => applyStarter(starter)}
-                  className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.98] rounded-lg border p-3 text-left shadow-sm transition-[border-color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:border-(--aptiv-orange)/50 hover:shadow-md"
+                  className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.98] hover:border-brand rounded-lg border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)]"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-(--aptiv-orange)" />
+                  <Sparkles className="text-aptiv-action h-3.5 w-3.5" />
                   <span className="mt-2 block text-xs font-semibold">
                     {starter.label}
                   </span>
@@ -523,7 +523,7 @@ export function NewsletterSection() {
               >
                 <div className="border-border bg-card flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <span className="bg-success-primary text-success flex h-7 w-7 shrink-0 items-center justify-center rounded-full">
                       <Users className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0">
@@ -537,7 +537,7 @@ export function NewsletterSection() {
                   </div>
                   <StatusBadge status="draft" />
                 </div>
-                <div className="border-border overflow-hidden rounded-lg border bg-[#eef1f3] shadow-inner">
+                <div className="border-border bg-muted overflow-hidden rounded-lg border">
                   <iframe
                     title="Newsletter email preview"
                     srcDoc={previewHtml}
@@ -654,10 +654,10 @@ function AudienceButton({
 function StatusBadge({ status }: { status: string }) {
   const styles =
     status === "sent"
-      ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+      ? "bg-success-primary text-success"
       : status === "sending"
-        ? "bg-sky-500/12 text-sky-600 dark:text-sky-400"
-        : "bg-amber-500/12 text-amber-700 dark:text-amber-400";
+        ? "bg-accent text-aptiv-action"
+        : "bg-warning-primary text-warning";
   return (
     <span
       className={cn(
@@ -725,9 +725,9 @@ function HistoryView({
           key={item.id}
           type="button"
           onClick={() => onSelect(item)}
-          className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.99] flex w-full items-center gap-3 rounded-xl border p-3 text-left shadow-sm transition-[border-color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:border-(--aptiv-orange)/35 hover:shadow-md"
+          className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.99] hover:border-brand flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)]"
         >
-          <span className="bg-muted text-muted-foreground flex h-9 w-9 shrink-0 items-center justify-center rounded-lg group-hover:text-(--aptiv-orange)">
+          <span className="bg-muted text-muted-foreground group-hover:text-aptiv-action flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
             <Mail className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
@@ -810,7 +810,7 @@ function NewsletterDetailView({
             <div className="bg-muted h-1.5 overflow-hidden rounded-full">
               <MeterFill
                 percent={progress}
-                className="bg-(--aptiv-orange)"
+                className="bg-primary"
               />
             </div>
             <div className="grid grid-cols-3 gap-2 pt-1">
@@ -831,7 +831,7 @@ function NewsletterDetailView({
           </div>
         )}
       </div>
-      <div className="border-border overflow-hidden rounded-lg border bg-[#eef1f3] shadow-inner">
+      <div className="border-border bg-muted overflow-hidden rounded-lg border">
         <iframe
           title={`Preview of ${newsletter.subject}`}
           srcDoc={newsletter.body_html}
@@ -866,7 +866,7 @@ function NewsletterDetailView({
         </div>
       )}
       {newsletter.failed > 0 && (
-        <div className="flex gap-2 rounded-lg border border-amber-500/25 bg-amber-500/8 p-3 text-xs text-amber-800 dark:text-amber-300">
+        <div className="border-warning bg-warning-primary text-warning flex gap-2 rounded-lg border p-3 text-xs">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             {newsletter.failed} delivery{" "}
@@ -893,7 +893,7 @@ function DeliveryMetric({
       <p
         className={cn(
           "text-sm font-semibold tabular-nums",
-          warning && "text-amber-600 dark:text-amber-400"
+          warning && "text-warning"
         )}
       >
         {value}

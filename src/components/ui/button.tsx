@@ -5,26 +5,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[color,background-color,border-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:transition-none pointer-press:duration-150 pointer-press:scale-[0.97] motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-primary focus-visible:ring-primary/25 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 [transition-timing-function:var(--ease-out)] focus-visible:transition-none pointer-press:duration-150 pointer-press:scale-[0.97] motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-none hover:bg-(--color-primary-hover)",
+          "bg-primary text-primary-foreground shadow-none hover:bg-(--aptiv-button-hover) active:bg-(--aptiv-button-pressed) disabled:bg-(--aptiv-button-disabled) disabled:text-(--aptiv-button-disabled-fg) disabled:opacity-100",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40 dark:bg-destructive/80",
+          "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40",
         outline:
-          "border border-border/60 bg-card text-foreground shadow-none hover:border-primary hover:bg-accent hover:text-accent-foreground dark:bg-card dark:hover:bg-accent",
+          "border border-border bg-card text-foreground shadow-none hover:border-brand hover:bg-accent hover:text-accent-foreground",
         secondary:
           "border border-transparent bg-muted/60 text-secondary-foreground shadow-none hover:bg-muted",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/60",
-        link: "text-primary underline-offset-4 hover:underline",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-aptiv-action underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-lg gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-lg px-6 has-[>svg]:px-4",
+        default: "h-touch px-4 py-2 has-[>svg]:px-3",
+        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
+        lg: "h-12 rounded-md px-6 has-[>svg]:px-4",
         icon: "size-9",
       },
     },

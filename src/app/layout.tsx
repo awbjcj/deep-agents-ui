@@ -24,6 +24,7 @@ const themeInitScript = `
     var root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     root.dataset.theme = theme;
+    root.dataset.aptiv = theme;
     root.style.colorScheme = theme;
   } catch (e) {}
 })();
@@ -37,6 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-aptiv="light"
       suppressHydrationWarning
     >
       <head>
@@ -53,7 +55,7 @@ export default function RootLayout({
         />
         <link
           rel="preload"
-          href="/fonts/Formular-Medium.woff2"
+          href="/fonts/Formular-Light.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

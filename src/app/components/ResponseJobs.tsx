@@ -338,7 +338,7 @@ export function ResponseJobs({
                     job.status === "completed"
                       ? "border-border bg-muted/30 text-(--text-brand-secondary)"
                       : job.status === "failed" || job.status === "incomplete"
-                        ? "border-amber-500/30 bg-amber-500/10 text-(--text-warning)"
+                        ? "border-warning bg-warning-primary text-(--text-warning)"
                         : "border-border bg-muted/40 text-muted-foreground"
                   )}
                 >

@@ -423,14 +423,9 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 className={cn(
                   "mt-4 max-w-full min-w-0 text-base leading-[165%] wrap-break-word",
                   isUser
-                    ? "border-border/60 text-foreground rounded-2xl rounded-br-sm border px-4 py-3 shadow-sm"
+                    ? "text-foreground rounded-lg rounded-br-sm bg-(--aptiv-chat-user-bg) px-4 py-3"
                     : "text-foreground font-normal"
                 )}
-                style={
-                  isUser
-                    ? { backgroundColor: "var(--color-user-message-bg)" }
-                    : undefined
-                }
               >
                 {isUser ? (
                   <p className="m-0 text-base leading-relaxed wrap-break-word whitespace-pre-wrap">

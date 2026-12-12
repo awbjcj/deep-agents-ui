@@ -626,7 +626,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </Button>
             </div>
           )}
-          <div className="border-border bg-card focus-within:border-ring focus-within:ring-ring/20 @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-[960px] min-w-0 flex-col rounded-lg border shadow-sm focus-within:ring-2 sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
+          <div className="composer-surface bg-card @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-[960px] min-w-0 flex-col rounded-lg sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
             {(hasTasks || hasFiles) && (
               <div className="border-border bg-muted/30 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-lg border-b empty:hidden">
                 {!metaOpen && (

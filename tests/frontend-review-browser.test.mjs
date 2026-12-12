@@ -521,6 +521,10 @@ test(
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
         const dialogTrigger = page.getByRole("button", { name: "Open dialog" });
+        // Radix restores focus after the portal unmounts, on the next task.
+        await dialogTrigger
+          .and(page.locator(":focus"))
+          .waitFor({ timeout: 2000 });
         assert.equal(
           await dialogTrigger.evaluate((el) => el.matches(":focus")),
           true

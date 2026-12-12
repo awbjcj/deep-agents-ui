@@ -31,6 +31,7 @@ function applyTheme(theme: Theme) {
     root.classList.remove("dark");
   }
   root.dataset.theme = theme;
+  root.dataset.aptiv = theme;
   root.style.colorScheme = theme;
 }
 

@@ -98,6 +98,15 @@ test(
         exact: true,
       });
 
+      const branches = welcome.locator(".workflow-routes path");
+      await triage.hover();
+      await page.waitForFunction(() => {
+        const path = document.querySelector(
+          ".workflow-routes path:nth-child(3)"
+        );
+        return path && getComputedStyle(path).opacity === "1";
+      });
+      assert.equal(await branches.count(), 4);
       await triage.click();
       const triagePrompt = await message.inputValue();
       assert.match(triagePrompt, /Jira Problems.*\[project\].*Teams message/);
@@ -134,6 +143,12 @@ test(
         "Reduced motion leaves the welcome view without its rise transition"
       );
 
+      assert.equal(
+        await branches
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
       // The selected agent lives in the URL, as it does after switching in the app.
       for (const graph of ["VSDA Jira Agent", "VSDA Planner Agent"]) {
         await page.goto(

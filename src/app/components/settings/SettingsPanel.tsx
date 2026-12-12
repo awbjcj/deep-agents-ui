@@ -66,10 +66,10 @@ export function SettingsPanel<Id extends string>({
   return (
     <section
       ref={panel}
-      className="bg-background @container/panel absolute inset-0 flex min-w-0 flex-col"
+      className="settings-panel bg-muted @container/panel absolute inset-0 flex min-w-0 flex-col"
     >
       <header className="border-border bg-card flex min-h-14 shrink-0 items-center justify-between gap-3 border-b px-4 @lg/panel:px-6">
-        <h2 className="text-lg leading-tight font-semibold">{title}</h2>
+        <h2 className="text-xl leading-tight font-bold">{title}</h2>
         <div className="flex shrink-0 items-center gap-1">
           {onToggleExpanded && (
             <Button
@@ -138,7 +138,10 @@ export function SettingsPanel<Id extends string>({
           className="focus-visible:ring-ring relative flex min-h-0 min-w-0 flex-1 flex-col focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         >
           {section?.description && (
-            <div className="border-border/50 shrink-0 border-b @max-[18rem]/panel:sr-only [@media(max-height:600px)]:sr-only">
+            <div
+              key={active}
+              className="settings-description border-border bg-card shrink-0 border-b @max-[18rem]/panel:sr-only [@media(max-height:600px)]:sr-only"
+            >
               <p
                 id={`${idPrefix}-section-description`}
                 className="text-muted-foreground mx-auto w-full max-w-3xl px-4 py-3 text-sm leading-relaxed @lg/panel:px-6 @4xl/panel:max-w-5xl @6xl/panel:max-w-7xl @6xl/panel:px-8"

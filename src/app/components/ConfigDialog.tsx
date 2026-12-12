@@ -525,9 +525,7 @@ export function ConfigDialog({
                       >
                         <Icon
                           className={`h-3 w-3 shrink-0 ${
-                            engine.ready
-                              ? "text-success dark:text-emerald-300"
-                              : "text-warning dark:text-amber-300"
+                            engine.ready ? "text-success" : "text-warning"
                           }`}
                           aria-hidden="true"
                         />

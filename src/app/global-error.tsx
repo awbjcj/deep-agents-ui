@@ -26,16 +26,16 @@ export default function GlobalError({
           minHeight: "100vh",
           alignItems: "center",
           justifyContent: "center",
-          fontFamily: "system-ui, sans-serif",
-          background: "#f7f7f6",
-          color: "#1f2937",
+          fontFamily: "Formular, Arial, sans-serif",
+          background: "#edf4f3",
+          color: "#000",
           margin: 0,
           padding: 24,
-          textAlign: "center",
+          boxSizing: "border-box",
         }}
       >
         <main style={{ maxWidth: 420, overflowWrap: "anywhere" }}>
-          <h1 style={{ fontSize: 18, fontWeight: 600, margin: "0 0 8px" }}>
+          <h1 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 8px" }}>
             The app failed to start
           </h1>
           {error.message && (
@@ -57,7 +57,8 @@ export default function GlobalError({
             style={{
               cursor: "pointer",
               border: 0,
-              borderRadius: 9999,
+              borderRadius: 6,
+              fontFamily: "inherit",
               padding: "9px 20px",
               fontSize: 14,
               fontWeight: 600,

@@ -46,7 +46,7 @@ import { ClientProvider, useClient } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useNotifications } from "@/app/hooks/useNotifications";
 import { useAdminRequestSummary } from "@/app/hooks/useAdminRequestSummary";
-import { useTheme } from "@/providers/ThemeProvider";
+import { AptivLogo } from "./components/AptivLogo";
 import { useConnectivity } from "@/providers/ConnectivityProvider";
 import {
   Bot,
@@ -133,7 +133,6 @@ function HomePageInner({
   const router = useRouter();
   const client = useClient();
   const { user } = useAuth();
-  const { theme } = useTheme();
   const [threadId, setThreadId] = useQueryState("threadId");
   const [sidebar, setSidebar] = useQueryState("sidebar");
   const compactLayout = useCompactLayout();
@@ -570,30 +569,14 @@ function HomePageInner({
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
         <header className="border-border bg-card relative z-40 flex min-h-16 shrink-0 flex-col gap-1 border-b px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-4 lg:px-6">
-          {/* Orange accent underline */}
-          <div
-            className="pointer-events-none absolute -bottom-px left-0 h-[2px] w-24"
-            style={{ background: "var(--aptiv-orange)" }}
-          />
-
           <div className="min-h-touch flex min-w-0 items-center gap-1 sm:gap-2 lg:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
-              <img
-                src={
-                  theme === "dark"
-                    ? "/assets/aptiv_logo_rev_orange.svg"
-                    : "/assets/aptiv_logo_color.svg"
-                }
-                alt="Aptiv"
-                width={76}
-                height={22}
-                className="h-4 w-auto shrink-0 sm:h-5"
-              />
+              <AptivLogo />
               <span
                 className="bg-border h-5 w-px max-lg:hidden"
                 aria-hidden="true"
               />
-              <h1 className="min-w-0 text-xs leading-tight font-semibold wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
+              <h1 className="min-w-0 text-xs leading-tight font-bold wrap-anywhere min-[360px]:text-sm sm:sr-only xl:not-sr-only">
                 VSDA Deep Agent
               </h1>
             </div>
@@ -619,7 +602,7 @@ function HomePageInner({
                 }
                 void setSidebar("1");
               }}
-              className="aria-pressed:bg-primary/10 aria-pressed:text-primary max-lg:size-touch max-lg:p-0"
+              className="aria-pressed:bg-accent aria-pressed:text-aptiv-action max-lg:size-touch max-lg:p-0"
             >
               <span
                 className="relative"

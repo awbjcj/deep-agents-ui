@@ -173,7 +173,7 @@ export function SkillDetails({
       {!system && availability === "name_conflict" && (
         <p
           role="status"
-          className="rounded-lg border border-amber-500/50 p-3 text-sm"
+          className="border-warning rounded-lg border p-3 text-sm"
         >
           A deployed system skill now reserves this name. Discovery is paused
           until you rename this personal skill. You can still read and edit the

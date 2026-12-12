@@ -457,7 +457,7 @@ const COMPONENTS: Components = {
   },
   blockquote({ children }) {
     return (
-      <blockquote className="bg-muted/60 text-foreground/85 my-4 rounded-r-md border-l-2 border-[hsl(var(--primary)/0.55)] py-2.5 pr-3 pl-4 font-normal not-italic [&_p]:my-0">
+      <blockquote className="bg-muted/60 text-foreground/85 border-brand-subtle my-4 rounded-r-md border-l-2 py-2.5 pr-3 pl-4 font-normal not-italic [&_p]:my-0">
         {children}
       </blockquote>
     );

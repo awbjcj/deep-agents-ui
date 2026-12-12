@@ -63,7 +63,7 @@ export function DisclosureCard({
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-foreground leading-5 font-medium wrap-anywhere wrap-break-word">
+        <span className="text-foreground leading-5 font-semibold wrap-anywhere wrap-break-word">
           {title}
         </span>
         {description && (
@@ -80,7 +80,7 @@ export function DisclosureCard({
     </>
   );
   const frame = cn(
-    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-xl border border-transparent bg-muted/35 text-sm text-foreground",
+    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-lg border border-border/70 bg-muted/60 text-sm text-foreground",
     tone === "warning"
       ? "border-warning/50 bg-warning-primary"
       : "border-transparent",

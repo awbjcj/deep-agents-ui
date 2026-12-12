@@ -11,7 +11,20 @@ export async function compileBrowserStyles({ omitFontFaces = false } = {}) {
   if (omitFontFaces) source = source.replace(/@font-face\s*\{[^}]*\}/g, "");
   // Fixture markup is embedded in tests rather than in the app's source tree.
   source += '\n@source "../../tests";\n';
-  return postcss([tailwind({ base: root })]).process(source, {
+  // Isolated fixtures omit RootLayout and switch themes with the .dark class.
+  // Apply the same scoped kit rules to their document root.
+  const fixtureTheme = {
+    postcssPlugin: "fixture-theme",
+    OnceExit(root) {
+      root.walkRules(":where([data-aptiv])", (rule) => {
+        rule.selector += ", :where(:root)";
+      });
+      root.walkRules(':where([data-aptiv="dark"])', (rule) => {
+        rule.selector += ", :where(:root.dark)";
+      });
+    },
+  };
+  return postcss([tailwind({ base: root }), fixtureTheme]).process(source, {
     from: stylesheet,
   });
 }

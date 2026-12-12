@@ -577,7 +577,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           onSubmit={handleSubmit}
           aria-label="Message composer"
           className={cn(
-            "relative flex min-w-0 flex-col rounded-2xl",
+            "relative flex min-w-0 flex-col rounded-lg",
             isDragging && "bg-primary/5 ring-primary/40 ring-2"
           )}
           onDragOver={(e) => {
@@ -771,9 +771,9 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                     : undefined
                 }
                 className={cn(
-                  "pointer-press:scale-none h-9 w-9 shrink-0 rounded-lg font-medium transition-none",
+                  "composer-send h-9 w-9 shrink-0 rounded-md font-medium",
                   !isLoading &&
-                    "disabled:bg-muted disabled:text-muted-foreground bg-(--color-primary) text-white shadow-sm hover:bg-(--color-primary-hover) disabled:shadow-none"
+                    "disabled:bg-muted disabled:text-muted-foreground bg-primary text-primary-foreground hover:bg-(--color-primary-hover) disabled:opacity-100"
                 )}
                 disabled={
                   isStopping || ((!isLoading || showDelivery) && sendDisabled)
@@ -814,6 +814,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                   <>
                     <span className="sr-only">Send</span>
                     <ArrowUp
+                      className="send-arrow"
                       size={16}
                       strokeWidth={2.5}
                       aria-hidden="true"
