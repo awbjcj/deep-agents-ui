@@ -80,8 +80,24 @@ jobs:
         run: npm install --global yarn@1.22.22
       - name: Install dependencies
         run: yarn install --frozen-lockfile --non-interactive
+      - name: Run Node tests
+        run: yarn test
       - name: Build
         run: yarn build
+      - name: Install headless Chromium
+        run: yarn playwright install --with-deps --only-shell chromium
+      - name: Smoke test sign-in, chat layout and account settings
+        env:
+          UI_HIERARCHY_BROWSER_TEST: "1"
+          HEADER_LAYOUT_BROWSER_TEST: "1"
+          WELCOME_STATE_BROWSER_TEST: "1"
+          ACCOUNT_REQUESTS_BROWSER_TEST: "1"
+        run: >-
+          node --import tsx/esm --test --test-concurrency=1
+          tests/ui-hierarchy-browser.test.mjs
+          tests/header-layout-browser.test.mjs
+          tests/welcome-state-browser.test.mjs
+          tests/account-requests-browser.test.mjs
 
   readme-spelling:
     name: Check README spelling

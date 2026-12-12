@@ -43,5 +43,15 @@ export default tseslint.config(
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    // Next reads this route export alongside the root layout component.
+    files: ["src/app/layout.tsx"],
+    rules: {
+      "react-refresh/only-export-components": [
+        "warn",
+        { allowConstantExport: true, allowExportNames: ["viewport"] },
+      ],
+    },
   }
 );
