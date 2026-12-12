@@ -27,8 +27,9 @@ export const APPROVAL_MODE_COPY: Record<
   },
   autopilot: {
     label: "Autopilot",
-    summary: "Every action is approved automatically, including writes.",
-    status: "Autopilot on. Actions are approved automatically.",
+    summary:
+      "Eligible actions run automatically. Jenkins, schedule, and newsletter changes need your approval.",
+    status: "Autopilot on. Eligible actions are approved automatically.",
   },
 };
 

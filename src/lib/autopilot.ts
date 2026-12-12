@@ -88,6 +88,16 @@ export function buildAutopilotResume(
   const ids = new Set<string>();
   for (const item of pending) {
     const names = approvableActionNames(item);
+    const value = item.value;
+    if (
+      record(value) &&
+      Array.isArray(value.review_configs) &&
+      value.review_configs.some(
+        (config) => record(config) && config.requires_human_approval === true
+      )
+    ) {
+      throw new Error(MANUAL_REVIEW);
+    }
     const id = item.id as string;
     if (ids.has(id)) throw new Error(MANUAL_REVIEW);
     ids.add(id);
