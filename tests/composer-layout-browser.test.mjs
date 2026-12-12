@@ -48,6 +48,15 @@ test(
             contentType: "application/json",
             body: JSON.stringify(body),
           });
+        if (path.endsWith("/threads/layout/uploads")) {
+          return json({
+            file_id: "notes",
+            filename: "notes.txt",
+            kind: "document",
+            byte_size: 5,
+            state_files_key: "/notes.txt",
+          });
+        }
         if (path.endsWith("/response-jobs")) {
           jobLists++;
           resolveInitialJobs();
@@ -115,6 +124,20 @@ test(
       );
       await input.waitFor();
       await approvalMode.waitFor();
+      for (const key of ["ArrowDown", "ArrowUp"]) {
+        await attachment.press(key);
+        const upload = page.getByRole("menuitem", { name: /^Upload file/ });
+        await upload.and(page.locator(":focus")).waitFor();
+        assert.deepEqual(
+          await upload.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return [style.outlineWidth, style.transitionDuration];
+          }),
+          ["2px", "0s"]
+        );
+        await page.keyboard.press("Escape");
+        await attachment.and(page.locator(":focus")).waitFor();
+      }
       const headerPadding = await page
         .locator("header")
         .first()
@@ -228,6 +251,47 @@ test(
         { timeout: 2000 }
       );
       assert.equal(await approvalMode.isVisible(), true);
+      const form = page.getByRole("form", { name: "Message composer" });
+      const target = form.locator(".composer-drop-target");
+      const draft = await input.inputValue();
+      const bounds = await form.boundingBox();
+      const dataTransfer = await page.evaluateHandle(() => {
+        const data = new DataTransfer();
+        data.items.add(
+          new File(["notes"], "notes.txt", { type: "text/plain" })
+        );
+        return data;
+      });
+      const drag = (el, type) => el.dispatchEvent(type, { dataTransfer });
+      await drag(input, "dragenter");
+      await drag(input, "dragover");
+      await drag(attachment, "dragenter");
+      await drag(input, "dragleave");
+      assert.equal(await target.getAttribute("data-active"), "true");
+      assert.deepEqual(await form.boundingBox(), bounds);
+      await drag(attachment, "dragleave");
+      assert.equal(await target.getAttribute("data-active"), "false");
+      await drag(input, "dragenter");
+      await drag(input, "drop");
+      await dataTransfer.dispose();
+      assert.equal(await target.getAttribute("data-active"), "false");
+      const chip = form.locator('.attachment-chip[data-state="ready"]');
+      await chip.waitFor({ timeout: 5000 });
+      assert.match(await chip.innerText(), /notes.txt/);
+      assert.equal(await input.inputValue(), draft);
+      assert.match(
+        await chip.evaluate((el) => getComputedStyle(el).transitionProperty),
+        /opacity, scale/
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", contrast: "more" });
+      assert.equal(
+        await target.evaluate((el) => getComputedStyle(el).backdropFilter),
+        "none"
+      );
+      assert.equal(
+        await chip.evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
       assert.deepEqual(pageErrors, []);
       assert.deepEqual(consoleErrors, []);
       await context.close();

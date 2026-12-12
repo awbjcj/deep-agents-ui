@@ -10,8 +10,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
-  focusableMenuItems,
   handlePopoverMenuKeyDown,
+  useMenuTrigger,
 } from "@/app/utils/popoverMenu";
 import { RoleBadge } from "@/app/utils/roles";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,9 @@ export function AccountMenu({
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const lastItem = useRef(false);
+  const { triggerProps, focusInitialItem } = useMenuTrigger(() =>
+    setOpen(true)
+  );
   const id = useId();
 
   const close = () => {
@@ -62,14 +64,7 @@ export function AccountMenu({
           id={`${id}-trigger`}
           variant={toolbar ? "ghost" : "outline"}
           type="button"
-          onClick={() => (lastItem.current = false)}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-              event.preventDefault();
-              lastItem.current = event.key === "ArrowUp";
-              setOpen(true);
-            }
-          }}
+          {...triggerProps}
           aria-haspopup="menu"
           aria-label={`Account menu for ${user.username}`}
           className={cn(
@@ -87,7 +82,7 @@ export function AccountMenu({
           </span>
           <ChevronDown
             className={cn(
-              "text-muted-foreground h-4 w-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none",
+              "text-muted-foreground disclosure-motion h-4 w-4",
               toolbar && "max-md:hidden",
               open && "rotate-180"
             )}
@@ -103,8 +98,7 @@ export function AccountMenu({
         aria-labelledby={`${id}-trigger`}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          const items = focusableMenuItems(menuRef.current);
-          (lastItem.current ? items.at(-1) : items[0])?.focus();
+          focusInitialItem(menuRef.current);
         }}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {

@@ -45,6 +45,8 @@ test(
                   Array.from({length: 12}, (_, i) => ["/reports/attachment-" + i + "-long-filename.md", "# Report " + i])
                 ));
                 window.setFixtureFiles = updateFiles;
+                const [todos, setTodos] = React.useState([]);
+                window.setFixtureTodos = setTodos;
                 const setFiles = async (next) => {
                   const previous = files;
                   window.saved = next;
@@ -60,7 +62,7 @@ test(
                   }
                 };
                 return { files, setFiles, sourceImageAttachments: {}, removeSourceImage: async () => {},
-                  todos: [], processedMessages: [], ui: [], isLoading: false, isThreadLoading: false };
+                  todos, processedMessages: [], ui: [], isLoading: false, isThreadLoading: false };
               }
             `,
                 loader: "tsx",
@@ -135,7 +137,7 @@ test(
       } else {
         response.setHeader("Content-Type", "text/html");
         response.end(
-          '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="root" class="mx-auto flex flex-col pt-8" style="height:680px;max-width:960px"></main><script type="module" src="/app.js"></script></body></html>'
+          '<html lang="en" data-aptiv="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><main id="root" class="mx-auto flex flex-col pt-8" style="height:680px;max-width:960px"></main><script type="module" src="/app.js"></script></body></html>'
         );
       }
     });
@@ -157,7 +159,43 @@ test(
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
         await page.goto(`http://127.0.0.1:${server.address().port}`);
-        await page.getByRole("button", { name: "Files 12" }).click();
+        const files = page.getByRole("button", { name: "Files 12" });
+        await files.waitFor();
+        await page.evaluate(() =>
+          window.setFixtureTodos([
+            { id: "collect", content: "Collect logs", status: "completed" },
+            {
+              id: "review",
+              content: "Review the release report and flag missing evidence",
+              status: "in_progress",
+            },
+            { id: "draft", content: "Draft a summary", status: "pending" },
+          ])
+        );
+        const tasks = page.getByRole("button", {
+          name: /^Tasks 1\/3 completed/,
+        });
+        await tasks.waitFor();
+        assert.match(await tasks.innerText(), /Review the release report/);
+        if (evidence)
+          await page.screenshot({
+            path: join(
+              evidence,
+              mobile ? "progress-mobile.png" : "progress-desktop.png"
+            ),
+          });
+        await tasks.press("Enter");
+        await page.getByRole("heading", { name: "In progress" }).waitFor();
+        assert.equal(await tasks.getAttribute("aria-expanded"), "true");
+        assert.ok(await tasks.evaluate((el) => el === document.activeElement));
+        await page.keyboard.press("Escape");
+        await tasks
+          .and(page.locator('[aria-expanded="false"]:focus'))
+          .waitFor();
+        await tasks.press("Enter");
+        await page.keyboard.press("Tab");
+        await files.and(page.locator(":focus")).waitFor();
+        await page.keyboard.press("Enter");
         const close = page.getByRole("button", {
           name: "Close panel",
           exact: true,
@@ -246,6 +284,7 @@ test(
           "10"
         );
         await close.click();
+        await files.and(page.locator(":focus")).waitFor();
         assert.equal(
           await page.evaluate(() => window.saved),
           undefined,
@@ -269,7 +308,8 @@ test(
           name: "Close",
           exact: true,
         });
-        assert.ok((await dialogClose.boundingBox()).width >= 30);
+        const closeTarget = await dialogClose.boundingBox();
+        assert.ok(closeTarget.width >= 44 && closeTarget.height >= 44);
         assert.equal(
           await dialog.evaluate((el) => getComputedStyle(el).animationName),
           "none"

@@ -70,7 +70,7 @@ export const AttachmentChip = React.memo<Props>(
     return (
       <div
         role="listitem"
-        className="hover:border-primary/30 group border-border/80 bg-card data-[state=error]:border-destructive/40 data-[state=error]:bg-destructive/5 inline-flex max-w-full items-center gap-2 rounded-lg border p-2 text-xs shadow-sm transition-[border-color,background-color] duration-150"
+        className="attachment-chip hover:border-primary/30 group border-border/80 bg-card data-[state=error]:border-destructive/40 data-[state=error]:bg-destructive/5 inline-flex max-w-full items-center gap-2 rounded-lg border p-2 text-xs shadow-sm transition-[border-color,background-color] duration-150"
         data-state={item.phase}
       >
         {item.phase === "uploading" ? (

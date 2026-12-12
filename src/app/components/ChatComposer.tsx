@@ -10,7 +10,13 @@ import React, {
   type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { Square, ArrowUp, CornerDownLeft, ListPlus } from "lucide-react";
+import {
+  Square,
+  ArrowUp,
+  CornerDownLeft,
+  ListPlus,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ApprovalModeControl } from "./ApprovalModeControl";
 import { AttachMenu } from "./AttachMenu";
@@ -187,6 +193,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
       [draftKey]
     );
     const [isDragging, setIsDragging] = useState(false);
+    const fileDragDepth = useRef(0);
     const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const focusComposer = useCallback(() => textareaRef.current?.focus(), []);
@@ -576,26 +583,40 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         <form
           onSubmit={handleSubmit}
           aria-label="Message composer"
-          className={cn(
-            "relative flex min-w-0 flex-col rounded-[inherit]",
-            isDragging && "bg-primary/5 ring-primary/40 ring-2"
-          )}
+          className="relative flex min-w-0 flex-col rounded-[inherit]"
+          onDragEnter={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            // A child receives dragenter before the previous target leaves.
+            if (++fileDragDepth.current === 1) setIsDragging(true);
+          }}
           onDragOver={(e) => {
-            if (attachmentsDisabled) return;
-            if (e.dataTransfer.types.includes("Files")) {
-              e.preventDefault();
-              setIsDragging(true);
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = attachmentsDisabled ? "none" : "copy";
+          }}
+          onDragLeave={() => {
+            if (fileDragDepth.current && --fileDragDepth.current === 0) {
+              setIsDragging(false);
             }
           }}
-          onDragLeave={() => setIsDragging(false)}
           onDrop={(e) => {
-            if (attachmentsDisabled) return;
+            if (!e.dataTransfer.types.includes("Files")) return;
             e.preventDefault();
+            fileDragDepth.current = 0;
             setIsDragging(false);
+            if (attachmentsDisabled) return;
             const dropped = Array.from(e.dataTransfer.files);
             if (dropped.length) addFiles(dropped);
           }}
         >
+          <div
+            aria-hidden="true"
+            data-active={isDragging && !attachmentsDisabled}
+            className="composer-drop-target pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-[inherit] text-sm font-semibold"
+          >
+            <Upload className="size-5" />
+            Drop files to attach
+          </div>
           {matchingPendingSkill && (
             <div
               role="status"

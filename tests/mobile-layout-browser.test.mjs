@@ -122,6 +122,31 @@ test(
         await page.evaluate(() => document.fonts.ready);
         const toolbar = page.getByRole("banner");
         const account = toolbar.getByRole("button", { name: /^Account menu/ });
+        const starter = page.locator(".starter-card").first();
+        await starter.waitFor();
+        const touch = { isPrimary: true, pointerType: "touch", pointerId: 11 };
+        await starter.dispatchEvent("pointerdown", touch);
+        assert.equal(
+          await starter.evaluate((el) => getComputedStyle(el).scale),
+          "none"
+        );
+        await starter.dispatchEvent("pointerup", touch);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await starter
+          .locator(".starter-label")
+          .dispatchEvent("pointerdown", touch);
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(document.querySelector(".starter-card")).scale ===
+            "0.98"
+        );
+        await starter.dispatchEvent("pointercancel", touch);
+        await page.waitForFunction(
+          () =>
+            getComputedStyle(document.querySelector(".starter-card")).scale ===
+            "none"
+        );
+        await page.emulateMedia({ reducedMotion: "reduce" });
         const [tasksBox, accountBox] = await Promise.all([
           assertOnScreen(
             page,

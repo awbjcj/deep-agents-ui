@@ -83,7 +83,7 @@ function DependencyDetails({
         </span>
         <ChevronDown
           aria-hidden="true"
-          className="text-muted-foreground size-4 shrink-0 group-open/dependencies:rotate-180"
+          className="disclosure-motion text-muted-foreground size-4 shrink-0 group-open/dependencies:rotate-180"
         />
       </summary>
       {hasOpened && (

@@ -142,7 +142,7 @@ function AnalysisJobSession({
         <summary className="min-h-touch hover:bg-muted/50 focus-visible:ring-ring flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden="true"
-            className="text-muted-foreground size-4 shrink-0 group-open/job:rotate-90 motion-safe:transition-transform"
+            className="disclosure-motion text-muted-foreground size-4 shrink-0 group-open/job:rotate-90"
           />
           <span className="font-medium">{title}</span>
           <Badge

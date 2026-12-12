@@ -1,4 +1,27 @@
-import type { KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
+
+/** Enter, Space and pointer clicks start at the first action. Up starts at the last. */
+export function useMenuTrigger(open: () => void) {
+  const startAtEnd = useRef(false);
+  return {
+    triggerProps: {
+      onClick() {
+        startAtEnd.current = false;
+      },
+      onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        startAtEnd.current = event.key === "ArrowUp";
+        open();
+      },
+    },
+    focusInitialItem(menu: HTMLElement | null) {
+      focusableMenuItems(menu)
+        .at(startAtEnd.current ? -1 : 0)
+        ?.focus();
+    },
+  };
+}
 
 /** Return enabled, currently rendered menu items inside a Radix popover menu. */
 export function focusableMenuItems(

@@ -80,7 +80,7 @@ export function SelectedRevisions({
                       </span>
                       <ChevronDown
                         aria-hidden="true"
-                        className="size-3 shrink-0 group-open/revision:rotate-180"
+                        className="disclosure-motion size-3 shrink-0 group-open/revision:rotate-180"
                       />
                     </summary>
                     <p className="pb-2 font-mono wrap-anywhere">

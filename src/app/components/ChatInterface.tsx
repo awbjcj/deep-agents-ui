@@ -1,17 +1,10 @@
 "use client";
 import React, { useState, useRef, useMemo, useCallback, Fragment } from "react";
-import {
-  ArrowDown,
-  CheckCircle,
-  Clock,
-  Circle,
-  FileIcon,
-  X,
-} from "lucide-react";
+import { ArrowDown } from "lucide-react";
+import { ConversationWorkPanel } from "./ConversationWorkPanel";
 import { ChatMessage } from "@/app/components/ChatMessage";
 import { NotificationBanner } from "@/app/components/NotificationBanner";
 import { PendingToolApprovals } from "@/app/components/PendingToolApproval";
-import type { TodoItem } from "@/app/types/types";
 import { Assistant } from "@langchain/langgraph-sdk";
 import { useChatContext } from "@/providers/ChatProvider";
 import { useAuth } from "@/providers/AuthProvider";
@@ -118,32 +111,6 @@ interface ChatInterfaceProps {
   onSkillAuthoringRequestConsumed?: (id: string) => void;
 }
 
-const getStatusIcon = (status: TodoItem["status"], className?: string) => {
-  switch (status) {
-    case "completed":
-      return (
-        <CheckCircle
-          size={16}
-          className={cn("text-success/80", className)}
-        />
-      );
-    case "in_progress":
-      return (
-        <Clock
-          size={16}
-          className={cn("text-warning/80", className)}
-        />
-      );
-    default:
-      return (
-        <Circle
-          size={16}
-          className={cn("text-tertiary/70", className)}
-        />
-      );
-  }
-};
-
 export const ChatInterface = React.memo<ChatInterfaceProps>(
   ({
     assistant,
@@ -187,8 +154,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       (text: string) => setEvidenceRequest({ text, threadId, replace: true }),
       [threadId]
     );
-    const [metaOpen, setMetaOpen] = useState<"tasks" | "files" | null>(null);
-    const tasksContainerRef = useRef<HTMLDivElement | null>(null);
 
     const reducedMotion = useReducedMotion();
     const {
@@ -374,33 +339,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       !hasPendingApproval &&
       processedMessages.length === 0 &&
       jobs.length === 0;
-
-    // Single-pass bucket instead of three .filter() calls per render.
-    // ChatInterface re-renders on every stream token; the old form
-    // walked `todos` three times each frame.
-    const groupedTodos = useMemo(() => {
-      const groups: Record<TodoItem["status"], TodoItem[]> = {
-        in_progress: [],
-        pending: [],
-        completed: [],
-      };
-      for (const t of todos) {
-        const bucket = groups[t.status];
-        if (bucket) bucket.push(t);
-      }
-      return groups;
-    }, [todos]);
-
-    const hasTasks = todos.length > 0;
-    const fileKeysCount = Object.keys(files).length;
-    const hasFiles = fileKeysCount > 0;
-
-    React.useEffect(() => setMetaOpen(null), [threadId]);
-    React.useEffect(() => {
-      if (metaOpen === "tasks" && !hasTasks) setMetaOpen(null);
-      // Keep the Files selection through a temporarily empty optimistic
-      // deletion so a failed deletion restores the visible list.
-    }, [metaOpen, hasTasks]);
 
     // Build the message-id → ui[] index once per render instead of running
     // `ui?.filter(...)` inside every `processedMessages.map` iteration
@@ -627,230 +565,21 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
             </div>
           )}
           <div className="composer-surface bg-card @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-(--chat-max-width) min-w-0 flex-col sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
-            {(hasTasks || hasFiles) && (
-              <div className="border-border bg-muted/60 flex max-h-[min(18rem,30dvh)] flex-col overflow-y-auto rounded-t-(--composer-radius) border-b empty:hidden">
-                {!metaOpen && (
-                  <>
-                    {(() => {
-                      const activeTask = todos.find(
-                        (t) => t.status === "in_progress"
-                      );
-
-                      const totalTasks = todos.length;
-                      const isCompleted =
-                        totalTasks === groupedTodos.completed.length;
-
-                      const tasksTrigger = (() => {
-                        if (!hasTasks) return null;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMetaOpen((prev) =>
-                                prev === "tasks" ? null : "tasks"
-                              )
-                            }
-                            className="hover:bg-muted/50 focus-visible:ring-ring grid min-w-0 flex-1 cursor-pointer grid-cols-[auto_minmax(0,auto)_minmax(0,1fr)] items-center gap-2 rounded-tl-2xl px-4 py-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-                            aria-expanded={metaOpen === "tasks"}
-                          >
-                            {(() => {
-                              if (isCompleted) {
-                                return [
-                                  <CheckCircle
-                                    key="icon"
-                                    size={16}
-                                    className="text-success/80"
-                                  />,
-                                  <span
-                                    key="label"
-                                    className="ml-px min-w-0 truncate text-sm"
-                                  >
-                                    All tasks completed
-                                  </span>,
-                                ];
-                              }
-
-                              if (activeTask != null) {
-                                return [
-                                  <div key="icon">
-                                    {getStatusIcon(activeTask.status)}
-                                  </div>,
-                                  <span
-                                    key="label"
-                                    className="ml-px min-w-0 truncate text-sm"
-                                  >
-                                    Task{" "}
-                                    {totalTasks - groupedTodos.pending.length}{" "}
-                                    of {totalTasks}
-                                  </span>,
-                                  <span
-                                    key="content"
-                                    className="text-muted-foreground min-w-0 gap-2 truncate text-sm"
-                                  >
-                                    {activeTask.content}
-                                  </span>,
-                                ];
-                              }
-
-                              return [
-                                <Circle
-                                  key="icon"
-                                  size={16}
-                                  className="text-tertiary/70"
-                                />,
-                                <span
-                                  key="label"
-                                  className="ml-px min-w-0 truncate text-sm"
-                                >
-                                  Task{" "}
-                                  {totalTasks - groupedTodos.pending.length} of{" "}
-                                  {totalTasks}
-                                </span>,
-                              ];
-                            })()}
-                          </button>
-                        );
-                      })();
-
-                      const filesTrigger = (() => {
-                        if (!hasFiles) return null;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setMetaOpen((prev) =>
-                                prev === "files" ? null : "files"
-                              )
-                            }
-                            className="text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-ring flex shrink-0 cursor-pointer items-center gap-2 rounded-tr-2xl px-4 py-3 text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-                            aria-expanded={metaOpen === "files"}
-                          >
-                            <FileIcon
-                              size={16}
-                              aria-hidden="true"
-                            />
-                            Files
-                            <span className="bg-primary text-primary-foreground inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium">
-                              {fileKeysCount}
-                            </span>
-                          </button>
-                        );
-                      })();
-
-                      return (
-                        <div className="flex min-w-0 items-center justify-between">
-                          {tasksTrigger}
-                          {filesTrigger}
-                        </div>
-                      );
-                    })()}
-                  </>
-                )}
-
-                {metaOpen && (
-                  <>
-                    <div className="border-border bg-sidebar sticky top-0 z-10 flex shrink-0 items-center border-b text-sm">
-                      {hasTasks && (
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-expanded:bg-muted/50 aria-expanded:text-foreground px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset aria-expanded:font-semibold"
-                          onClick={() =>
-                            setMetaOpen((prev) =>
-                              prev === "tasks" ? null : "tasks"
-                            )
-                          }
-                          aria-expanded={metaOpen === "tasks"}
-                        >
-                          Tasks
-                        </button>
-                      )}
-                      {hasFiles && (
-                        <button
-                          type="button"
-                          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring aria-expanded:bg-muted/50 aria-expanded:text-foreground inline-flex items-center gap-2 px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset aria-expanded:font-semibold"
-                          onClick={() =>
-                            setMetaOpen((prev) =>
-                              prev === "files" ? null : "files"
-                            )
-                          }
-                          aria-expanded={metaOpen === "files"}
-                        >
-                          Files
-                          <span className="bg-primary text-primary-foreground inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium">
-                            {fileKeysCount}
-                          </span>
-                        </button>
-                      )}
-                      <div
-                        className="flex-1"
-                        aria-hidden="true"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Close panel"
-                        title="Close panel"
-                        onClick={() => setMetaOpen(null)}
-                        className="text-muted-foreground hover:bg-foreground/5 hover:text-foreground focus-visible:ring-ring mr-3 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <div
-                      ref={tasksContainerRef}
-                      className="px-4 pt-3"
-                    >
-                      {metaOpen === "tasks" &&
-                        Object.entries(groupedTodos)
-                          .filter(([_, todos]) => todos.length > 0)
-                          .map(([status, todos]) => (
-                            <div
-                              key={status}
-                              className="mb-4"
-                            >
-                              <h3 className="text-tertiary mb-1 text-xs font-semibold tracking-wider uppercase">
-                                {
-                                  {
-                                    pending: "Pending",
-                                    in_progress: "In Progress",
-                                    completed: "Completed",
-                                  }[status]
-                                }
-                              </h3>
-                              <div className="grid grid-cols-[auto_1fr] gap-3 rounded-sm p-1 pl-0 text-sm">
-                                {todos.map((todo, index) => (
-                                  <Fragment
-                                    key={`${status}_${todo.id}_${index}`}
-                                  >
-                                    {getStatusIcon(todo.status, "mt-0.5")}
-                                    <span className="wrap-break-word text-inherit">
-                                      {todo.content}
-                                    </span>
-                                  </Fragment>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-
-                      {metaOpen === "files" && (
-                        <div className="mb-6">
-                          <FilesPopover
-                            files={files}
-                            pendingFilePaths={pendingFilePaths}
-                            setFiles={setFiles}
-                            sourceImageAttachments={sourceImageAttachments}
-                            sourceAttachmentRecords={sourceAttachmentRecords}
-                            removeSourceImage={removeSourceImage}
-                            editDisabled={
-                              isLoading === true || hasPendingApproval
-                            }
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+            <ConversationWorkPanel
+              key={threadId}
+              todos={todos}
+              fileCount={Object.keys(files).length}
+            >
+              <FilesPopover
+                files={files}
+                pendingFilePaths={pendingFilePaths}
+                setFiles={setFiles}
+                sourceImageAttachments={sourceImageAttachments}
+                sourceAttachmentRecords={sourceAttachmentRecords}
+                removeSourceImage={removeSourceImage}
+                editDisabled={isLoading === true || hasPendingApproval}
+              />
+            </ConversationWorkPanel>
             {showRepositoryWorkspace && (
               <div className="border-border flex items-center border-b px-2 sm:px-3">
                 <RepositoryWorkspace

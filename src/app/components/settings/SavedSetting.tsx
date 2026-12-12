@@ -166,7 +166,7 @@ export function SavedSetting({
         <CredentialStatusBadge status={dates.expired ? "Expired" : status} />
         <ChevronDown
           aria-hidden="true"
-          className={expanded ? "size-4 rotate-180" : "size-4"}
+          className={`disclosure-motion size-4 ${expanded ? "rotate-180" : ""}`}
         />
       </button>
       {expanded && (

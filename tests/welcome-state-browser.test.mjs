@@ -100,16 +100,26 @@ test(
 
       await page.evaluate(() => document.fonts.ready);
       const viewport = page.viewportSize();
-      await page.setViewportSize({ width: 320, height: 568 });
-      const lastPrompt = await welcome.getByRole("button").last().boundingBox();
-      const composer = await page
-        .getByRole("form", { name: "Message composer" })
-        .boundingBox();
-      assert.ok(
-        lastPrompt.y + lastPrompt.height <= composer.y &&
-          composer.y + composer.height <= 568,
-        "Every starter and the message field fit a short phone"
-      );
+      for (const [width, height] of [
+        [320, 568],
+        [375, 680],
+        [375, 720],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const lastPrompt = await welcome
+          .getByRole("button")
+          .last()
+          .boundingBox();
+        const composer = await page
+          .getByRole("form", { name: "Message composer" })
+          .boundingBox();
+        assert.ok(
+          lastPrompt.height >= 44 &&
+            lastPrompt.y + lastPrompt.height <= composer.y &&
+            composer.y + composer.height <= height,
+          `Every starter and the message field fit at ${width}×${height}`
+        );
+      }
       await page.setViewportSize(viewport);
       const branches = welcome.locator(".workflow-routes path");
       const colors = await welcome.evaluate((section) => {
@@ -120,11 +130,91 @@ test(
           );
         return {
           symbols: palette(".starter-symbol", "backgroundColor"),
+          cards: palette(".starter-card", "backgroundColor"),
           routes: palette(".workflow-paths path", "stroke"),
         };
       });
       assert.equal(new Set(colors.symbols).size, 4);
+      assert.equal(new Set(colors.cards).size, 4);
       assert.deepEqual(colors.routes, colors.symbols);
+      const starterGrid = welcome.locator(".starter-grid");
+      assert.equal(
+        await starterGrid.evaluate(
+          (el) => getComputedStyle(el).transitionDelay
+        ),
+        "0.05s"
+      );
+      const account = page.getByRole("button", { name: /Account menu for/ });
+      const chevron = account.locator("svg");
+      await account.click();
+      assert.equal(
+        await chevron.evaluate((el) => getComputedStyle(el).transitionProperty),
+        "rotate"
+      );
+      await page.keyboard.press("Escape");
+      await account.press("ArrowDown");
+      const focusedItem = page
+        .getByRole("menuitem")
+        .and(page.locator(":focus"));
+      assert.equal(
+        await focusedItem.evaluate((el) => getComputedStyle(el).outlineWidth),
+        "2px"
+      );
+      assert.equal(
+        await chevron.evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await page.keyboard.press("Escape");
+      assert.ok(await account.evaluate((el) => el.matches(":focus")));
+      const theme = page.getByRole("button", { name: "Switch to night mode" });
+      const workspace = page.getByRole("button", {
+        name: "Workspace",
+        exact: true,
+      });
+      await workspace.hover();
+      const tip = page.locator('[data-slot="tooltip-content"]');
+      await tip.filter({ hasText: "Workspace" }).waitFor();
+      const themeBox = await theme.boundingBox();
+      await page.mouse.move(
+        themeBox.x + themeBox.width / 2,
+        themeBox.y + themeBox.height / 2,
+        { steps: 12 }
+      );
+      assert.equal(
+        await tip
+          .filter({ hasText: "Switch to night mode" })
+          .getAttribute("data-state"),
+        "instant-open"
+      );
+      await theme.click();
+      const day = page.getByRole("button", { name: "Switch to day mode" });
+      assert.equal(await day.locator(".lucide-sun").count(), 1);
+      assert.equal(
+        await day
+          .locator("svg")
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionProperty),
+        "opacity, scale"
+      );
+      await day.press("Enter");
+      assert.equal(
+        await theme
+          .locator("svg")
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await workspace.click();
+      const tabs = page.locator('.settings-panel [role="tab"]');
+      await tabs.first().press("ArrowRight");
+      assert.equal(
+        await tabs
+          .and(page.locator(":focus"))
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await workspace.click();
+      await tabs.first().waitFor({ state: "hidden" });
       await triage.hover();
       await page.waitForFunction(() => {
         const path = document.querySelector(
@@ -133,6 +223,10 @@ test(
         return path && getComputedStyle(path).opacity === "1";
       });
       assert.equal(await branches.count(), 4);
+      assert.equal(
+        await branches.first().evaluate((el) => getComputedStyle(el).opacity),
+        "0.4"
+      );
       await triage.click();
       const triagePrompt = await message.inputValue();
       assert.match(triagePrompt, /Jira Problems.*\[project\].*Teams message/);
@@ -163,6 +257,12 @@ test(
         "opacity, transform"
       );
       await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(
+        await starterGrid.evaluate(
+          (el) => getComputedStyle(el).transitionDelay
+        ),
+        "0s"
+      );
       assert.notEqual(
         await welcome.evaluate((el) => getComputedStyle(el).transitionProperty),
         "opacity, transform",

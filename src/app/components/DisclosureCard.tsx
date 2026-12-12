@@ -127,7 +127,7 @@ export function DisclosureCard({
           {header}
           <ChevronRight
             aria-hidden="true"
-            className="text-muted-foreground mt-1.5 h-4 w-4 shrink-0 group-open/disclosure:rotate-90"
+            className="disclosure-motion text-muted-foreground mt-1.5 h-4 w-4 shrink-0 group-open/disclosure:rotate-90"
           />
         </summary>
         <div className="border-border space-y-4 border-t px-4 py-4">

@@ -146,7 +146,10 @@ export const ResponseRatingBar = memo(function ResponseRatingBar({
                 Reason tags{tagCount > 0 ? ` (${tagCount})` : ""}
                 <ChevronDown
                   aria-hidden="true"
-                  className={cn("size-3", tagsOpen && "rotate-180")}
+                  className={cn(
+                    "disclosure-motion size-3",
+                    tagsOpen && "rotate-180"
+                  )}
                 />
               </Button>
             )}
@@ -241,7 +244,10 @@ export const ResponseRatingBar = memo(function ResponseRatingBar({
                     {moreOpen ? "Fewer tags" : "More tags"}
                     <ChevronDown
                       aria-hidden="true"
-                      className={cn("size-3", moreOpen && "rotate-180")}
+                      className={cn(
+                        "disclosure-motion size-3",
+                        moreOpen && "rotate-180"
+                      )}
                     />
                   </Button>
                 )}

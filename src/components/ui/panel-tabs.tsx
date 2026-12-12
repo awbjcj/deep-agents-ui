@@ -166,6 +166,7 @@ export function PanelTabs<Id extends string>({
             key={tab.id}
             type="button"
             role="tab"
+            data-slot="panel-tab"
             id={`${idPrefix}-tab-${tab.id}`}
             aria-selected={isActive}
             // Only the selected panel is mounted, so only the selected tab
@@ -184,7 +185,7 @@ export function PanelTabs<Id extends string>({
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "group relative inline-flex items-center justify-center gap-1.5 text-center font-medium whitespace-nowrap transition-colors motion-reduce:transition-none",
+              "group relative inline-flex items-center justify-center gap-1.5 text-center font-medium whitespace-nowrap motion-safe:in-data-pointer-input:transition-colors",
               "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
               isPanel
                 ? cn(
@@ -248,7 +249,7 @@ export function PanelTabs<Id extends string>({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute right-0 -bottom-px left-0 h-[2.5px] rounded-t-full transition-opacity motion-reduce:transition-none",
+                  "absolute right-0 -bottom-px left-0 h-[2.5px] rounded-t-full motion-safe:in-data-pointer-input:transition-opacity",
                   isActive ? "opacity-100" : "opacity-0"
                 )}
                 style={{ background: "var(--aptiv-orange)" }}

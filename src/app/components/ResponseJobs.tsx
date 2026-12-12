@@ -373,7 +373,7 @@ export function ResponseJobs({
                   <summary className="hover:bg-muted/40 focus-visible:ring-ring flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                     View result
                     <ChevronDown
-                      className="text-muted-foreground h-3.5 w-3.5 shrink-0 group-open/result:rotate-180"
+                      className="disclosure-motion text-muted-foreground h-3.5 w-3.5 shrink-0 group-open/result:rotate-180"
                       aria-hidden="true"
                     />
                   </summary>

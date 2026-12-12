@@ -40,7 +40,7 @@ export function AnalysisOptions({
         />{" "}
         <span className="min-w-0 flex-1">Comparison and report options</span>{" "}
         <ChevronDown
-          className="text-muted-foreground ml-auto size-4 group-open/options:rotate-180"
+          className="disclosure-motion text-muted-foreground ml-auto size-4 group-open/options:rotate-180"
           aria-hidden="true"
         />
       </summary>

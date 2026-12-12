@@ -12,7 +12,11 @@
 
 @custom-variant pointer-press {
   @media (prefers-reduced-motion: no-preference) {
-    &:active:not(:focus-visible):not(:disabled):not([aria-disabled="true"]) {
+    &:is(:active, [data-touch-press]):not(
+        :focus-visible,
+        :disabled,
+        [aria-disabled="true"]
+      ) {
       @slot;
     }
   }
@@ -357,6 +361,7 @@
 
     --transition-base: var(--aptiv-motion) var(--aptiv-timing);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
     /* Layout */
     --sidebar-width: 320px;
@@ -380,7 +385,7 @@
     --secondary-foreground: var(--color-text-secondary);
     --muted: var(--color-surface-alt);
     --muted-foreground: var(--aptiv-muted);
-    --accent: var(--aptiv-subtle);
+    --accent: color-mix(in srgb, var(--aptiv-action) 9%, var(--aptiv-surface));
     --accent-foreground: var(--aptiv-action);
     --destructive: var(--aptiv-error);
     --destructive-foreground: var(--aptiv-action-label);
@@ -753,27 +758,33 @@
 
 [data-accent],
 .starter-card {
+  /* Pair a readable foreground with each family, including the sun yellow. */
   --feature-ink: color-mix(
     in srgb,
-    var(--feature-color) 52%,
-    var(--aptiv-text)
+    var(--feature-color) 56%,
+    var(--aptiv-raw-black)
   );
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 13%,
+    var(--feature-color) 16%,
     var(--aptiv-surface)
+  );
+  --feature-highlight: color-mix(
+    in srgb,
+    var(--feature-color) 10%,
+    var(--feature-surface)
   );
 }
 
 .dark :is([data-accent], .starter-card) {
   --feature-ink: color-mix(
     in srgb,
-    var(--feature-color) 68%,
+    var(--feature-color) 62%,
     var(--aptiv-text)
   );
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 19%,
+    var(--feature-color) 24%,
     var(--aptiv-surface)
   );
 }
@@ -786,16 +797,28 @@
     width: 2rem;
     height: 2rem;
     border-radius: var(--radius-md);
-    color: var(--feature-ink);
-    background-color: var(--feature-surface);
+    color: var(--aptiv-raw-black);
+    background-color: var(--feature-color);
   }
 }
 
-.settings-panel [role="tablist"] [aria-selected="true"] {
+.settings-panel [data-slot="panel-tab"][aria-selected="true"] {
   background: var(--feature-surface);
 }
 
-.settings-panel [role="tablist"] [aria-selected="true"] svg {
+/* Keep the selected section identifiable independently of its tint. */
+.settings-panel [data-slot="panel-tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 0.75rem);
+  width: 1.5rem;
+  height: 3px;
+  border-radius: var(--radius-full);
+  background: var(--feature-ink);
+}
+
+.settings-panel [data-slot="panel-tab"][aria-selected="true"] svg {
   color: var(--feature-ink);
 }
 
@@ -843,7 +866,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .app-header button[data-accent]:hover {
-    background: color-mix(in srgb, var(--feature-color) 20%, var(--card));
+    background: var(--feature-highlight);
     color: var(--aptiv-text);
   }
 }
@@ -852,13 +875,18 @@
 .welcome-canvas {
   background:
     radial-gradient(
-      ellipse 45% 56% at 33% 31%,
-      color-mix(in srgb, var(--agent-accent) 10%, transparent),
+      ellipse 45% 54% at 28% 24%,
+      color-mix(in srgb, var(--conversation-accent) 17%, transparent),
       transparent
     ),
     radial-gradient(
-      ellipse 43% 60% at 68% 42%,
-      color-mix(in srgb, var(--workspace-accent) 12%, transparent),
+      ellipse 40% 48% at 50% 13%,
+      color-mix(in srgb, var(--agent-accent) 13%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 45% 56% at 74% 29%,
+      color-mix(in srgb, var(--workspace-accent) 18%, transparent),
       transparent
     ),
     var(--background);
@@ -886,19 +914,27 @@
 
 .workflow-paths path {
   stroke: var(--feature-color);
-  opacity: 0.82;
+  opacity: 0.95;
 }
 
-.welcome-state:has(.starter-card:first-child:is(:hover, :focus-visible))
+.welcome-state:has(
+    .starter-card:first-child:is(:active, [data-touch-press], :focus-visible)
+  )
   .workflow-routes
   path:nth-child(1),
-.welcome-state:has(.starter-card:nth-child(2):is(:hover, :focus-visible))
+.welcome-state:has(
+    .starter-card:nth-child(2):is(:active, [data-touch-press], :focus-visible)
+  )
   .workflow-routes
   path:nth-child(2),
-.welcome-state:has(.starter-card:nth-child(3):is(:hover, :focus-visible))
+.welcome-state:has(
+    .starter-card:nth-child(3):is(:active, [data-touch-press], :focus-visible)
+  )
   .workflow-routes
   path:nth-child(3),
-.welcome-state:has(.starter-card:nth-child(4):is(:hover, :focus-visible))
+.welcome-state:has(
+    .starter-card:nth-child(4):is(:active, [data-touch-press], :focus-visible)
+  )
   .workflow-routes
   path:nth-child(4) {
   opacity: 1;
@@ -935,19 +971,19 @@
 .starter-card {
   position: relative;
   isolation: isolate;
-  border: 1px solid var(--color-border-light);
-  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--feature-color) 34%, var(--card));
+  background: var(--feature-surface);
   color: var(--aptiv-text);
   box-shadow: var(--shadow-sm);
 }
 
 .starter-symbol {
   background: var(--feature-color);
-  color: var(--aptiv-raw-ink);
+  color: var(--aptiv-raw-black);
 }
 
 .starter-arrow {
-  color: var(--aptiv-muted);
+  color: var(--feature-ink);
 }
 
 .starter-card::before {
@@ -957,13 +993,17 @@
   z-index: -1;
   border: 1px solid color-mix(in srgb, var(--feature-color) 65%, var(--card));
   border-radius: inherit;
-  background: var(--feature-surface);
+  background: var(--feature-highlight);
   opacity: 0;
 }
 
 .starter-card:focus-visible {
   outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
   outline-offset: -2px;
+}
+
+.starter-card:is(:active, [data-touch-press])::before {
+  opacity: 1;
 }
 
 @container welcome (min-width: 48rem) {
@@ -1026,6 +1066,21 @@
   }
 }
 
+/* The four stacked prompts need more room above the composer on short phones. */
+@container welcome (width < 32rem) {
+  @media (max-height: 760px) {
+    .starter-card {
+      padding-block: var(--aptiv-gap-2xs);
+    }
+  }
+
+  @media (max-height: 710px) {
+    .workflow-routes {
+      display: none;
+    }
+  }
+}
+
 @container welcome (max-width: 21rem) {
   .starter-card {
     padding-inline: var(--aptiv-gap-xs);
@@ -1049,18 +1104,36 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .starter-card:hover::before {
+  /* Keep the route geometry steady as the pointer crosses the prompt grid. */
+  .welcome-state:not(:focus-within):has(.starter-card:hover)
+    .workflow-paths
+    path {
+    opacity: 0.4;
+  }
+
+  .welcome-state:not(:focus-within):has(.starter-card:first-child:hover)
+    .workflow-paths
+    path:nth-child(1),
+  .welcome-state:not(:focus-within):has(.starter-card:nth-child(2):hover)
+    .workflow-paths
+    path:nth-child(2),
+  .welcome-state:not(:focus-within):has(.starter-card:nth-child(3):hover)
+    .workflow-paths
+    path:nth-child(3),
+  .welcome-state:not(:focus-within):has(.starter-card:nth-child(4):hover)
+    .workflow-paths
+    path:nth-child(4) {
     opacity: 1;
   }
 
-  .starter-card:hover .starter-arrow {
-    color: var(--feature-ink);
+  .starter-card:hover::before {
+    opacity: 1;
   }
 }
 
 .composer-surface {
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--aptiv-line) 38%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--aptiv-action) 32%, var(--card));
   border-radius: var(--composer-radius);
   box-shadow: var(--shadow-md);
 }
@@ -1079,6 +1152,25 @@
 
 .composer-surface:focus-within::after {
   opacity: 1;
+}
+
+.composer-drop-target {
+  opacity: 0;
+  user-select: none;
+  color: var(--aptiv-action);
+  background: var(--aptiv-surface);
+  border: 2px dashed currentColor;
+}
+
+.composer-drop-target[data-active="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  .composer-drop-target {
+    background: color-mix(in srgb, var(--aptiv-surface) 90%, transparent);
+    backdrop-filter: blur(8px);
+  }
 }
 
 /* Keep the buttons reachable by touch and Tab. Hidden actions must not
@@ -1124,14 +1216,21 @@
     }
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    .welcome-state:not(:focus-within) .workflow-routes path,
-    .starter-card::before {
-      transition: opacity var(--aptiv-transition) var(--ease-out);
-    }
+  .starter-card:not(:focus-visible) {
+    transition: scale 100ms var(--ease-out);
+  }
 
-    .starter-card:not(:focus-visible) {
-      transition: scale 120ms var(--ease-out);
+  .starter-card:not(:focus-visible):is(:active, [data-touch-press]) {
+    transition-duration: 120ms;
+  }
+
+  .starter-card:not(:focus-visible)::before {
+    transition: opacity var(--aptiv-transition) var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .welcome-state:not(:focus-within) .workflow-routes path {
+      transition: opacity var(--aptiv-transition) var(--ease-out);
     }
 
     .starter-arrow {
@@ -1145,6 +1244,26 @@
 
   [data-pointer-input] .composer-surface::after {
     transition: opacity var(--aptiv-transition) var(--ease-out);
+  }
+
+  .composer-drop-target {
+    transition: opacity 100ms var(--ease-out);
+  }
+
+  .composer-drop-target[data-active="true"] {
+    transition-duration: var(--aptiv-transition);
+  }
+
+  [data-pointer-input] .attachment-chip {
+    transition-property: border-color, background-color, opacity, scale;
+    transition-timing-function: var(--ease-out);
+  }
+
+  @starting-style {
+    [data-pointer-input] .attachment-chip {
+      opacity: 0;
+      scale: 0.97;
+    }
   }
 
   .loading-track::before {
@@ -1949,10 +2068,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* Press feedback: the control confirms it heard the click. */
-  :is(.auth-button, .auth-theme-toggle, .auth-field__action):active:not(
-      :disabled,
-      :focus-visible
-    ) {
+  :is(.auth-button, .auth-theme-toggle, .auth-field__action):is(
+      :active,
+      [data-touch-press]
+    ):not(:disabled, :focus-visible) {
     transform: scale(0.97);
     transition-duration: var(--duration-press);
   }
@@ -1982,8 +2101,42 @@
   }
 }
 
+/* An inset outline stays visible against both the selected fill and the
+   clipped edge of the scrollable menu. */
+[data-slot="popover-content"] [role="menuitem"]:focus-visible,
+[data-slot="select-content"] [role="option"]:focus-visible {
+  outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
+  outline-offset: calc(-1 * var(--aptiv-focus-width));
+}
+
 /* ─── Animations ────────────────────────────────────────────────────── */
+.state-icons {
+  display: inline-grid;
+  place-items: center;
+}
+
+.state-icons > svg {
+  grid-area: 1 / 1;
+}
+
+.state-icons[data-copied="false"] > :last-child,
+.state-icons[data-copied="true"] > :first-child,
+:root:not(.dark) .theme-icons > :last-child,
+.dark .theme-icons > :first-child {
+  opacity: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    scale: 0.95;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  [data-pointer-input] .state-icons > svg {
+    transition:
+      opacity var(--aptiv-transition) var(--ease-out),
+      scale var(--aptiv-transition) var(--ease-out);
+  }
+
   /* Radix can remove closed surfaces immediately and restore focus on close. */
   [data-pointer-input] :is(.menu-enter, .dialog-enter, .dialog-overlay-enter) {
     transition:
@@ -2018,7 +2171,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   [data-pointer-input] :is(button, summary) .disclosure-motion {
-    transition: rotate 150ms var(--ease-out);
+    transition: rotate var(--aptiv-transition) var(--ease-out);
   }
 
   [data-pointer-input] .status-enter {
@@ -2037,11 +2190,14 @@
 
 @media (width < 80rem) and (prefers-reduced-motion: no-preference) {
   [data-pointer-input] [data-compact-overlay] {
-    transition: translate 200ms var(--ease-out);
+    transition:
+      opacity var(--aptiv-motion) var(--ease-out),
+      translate var(--aptiv-motion) var(--ease-drawer);
   }
 
   @starting-style {
     [data-pointer-input] [data-compact-overlay] {
+      opacity: 0;
       translate: 8px 0;
     }
 
@@ -2072,10 +2228,23 @@
       transform var(--aptiv-motion) var(--ease-out);
   }
 
+  .welcome-state .starter-grid {
+    transition: opacity var(--aptiv-transition) var(--ease-out) 50ms;
+  }
+
+  .welcome-state:focus-within,
+  .welcome-state .starter-grid:focus-within {
+    transition: none;
+  }
+
   @starting-style {
     .welcome-state {
       opacity: 0;
       transform: translateY(6px);
+    }
+
+    .welcome-state .starter-grid {
+      opacity: 0;
     }
   }
 
@@ -2171,7 +2340,7 @@
   [data-pointer-input] :is(.settings-panel, .thread-list) {
     transition:
       opacity var(--aptiv-motion) var(--ease-out),
-      translate var(--aptiv-motion) var(--ease-out);
+      translate var(--aptiv-motion) var(--ease-drawer);
   }
 
   @starting-style {

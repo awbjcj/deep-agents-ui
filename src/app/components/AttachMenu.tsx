@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link2, Paperclip, Upload } from "lucide-react";
 import {
-  focusableMenuItems,
   handlePopoverMenuKeyDown,
+  useMenuTrigger,
 } from "@/app/utils/popoverMenu";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +15,7 @@ import {
 import { ComposerMenuOption } from "./ComposerMenuOption";
 
 const ITEM =
-  "group flex w-full rounded-lg px-2 py-2 text-left outline-none transition-colors duration-150 hover:bg-primary/5 focus-visible:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent motion-reduce:transition-none";
+  "group flex w-full rounded-lg px-2 py-2 text-left outline-none motion-safe:in-data-pointer-input:transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 const TILE =
   "bg-primary/10 text-(--color-primary) group-hover:bg-primary/15 group-focus-visible:bg-primary/15 group-disabled:bg-primary/10";
 
@@ -42,6 +42,9 @@ export function AttachMenu({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const { triggerProps, focusInitialItem } = useMenuTrigger(() =>
+    setOpen(true)
+  );
 
   function close() {
     setOpen(false);
@@ -61,12 +64,13 @@ export function AttachMenu({
       <PopoverTrigger asChild>
         <Button
           ref={trigger}
+          {...triggerProps}
           type="button"
           variant="ghost"
           size="icon"
           aria-label="Attach files"
           aria-haspopup="menu"
-          className="bg-muted text-foreground hover:text-aptiv-action aria-expanded:bg-accent aria-expanded:text-foreground dark:aria-expanded:bg-accent/60 h-9 w-9 rounded-full [&_svg]:size-[18px]"
+          className="bg-accent text-aptiv-action hover:bg-primary/15 aria-expanded:bg-primary aria-expanded:text-primary-foreground h-9 w-9 rounded-full [&_svg]:size-[18px]"
           disabled={disabled}
           title={disabledReason}
         >
@@ -85,7 +89,7 @@ export function AttachMenu({
         collisionPadding={8}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          focusableMenuItems(menu.current)[0]?.focus();
+          focusInitialItem(menu.current);
         }}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
