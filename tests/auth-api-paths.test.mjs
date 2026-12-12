@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+test("password recovery stops if a different account has signed in", async (t) => {
+  const { apiRequestPasswordResetEmail } = await import("../src/lib/auth.ts");
+  const previousWindow = globalThis.window;
+  globalThis.window = {
+    localStorage: {
+      getItem: () => JSON.stringify({ user_id: "other-account" }),
+    },
+  };
+  const fetch = t.mock.method(globalThis, "fetch", async () => new Response());
+  try {
+    await assert.rejects(
+      apiRequestPasswordResetEmail("original-account"),
+      /account changed/
+    );
+    assert.equal(fetch.mock.callCount(), 0);
+  } finally {
+    globalThis.window = previousWindow;
+  }
+});
+
 test("admin API helpers encode identifiers as single path segments", async () => {
   const previousFetch = globalThis.fetch;
   const urls = [];

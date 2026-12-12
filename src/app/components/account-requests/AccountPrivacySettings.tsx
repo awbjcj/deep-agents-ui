@@ -2,14 +2,10 @@
 
 import { useId, useState } from "react";
 import { BadgeCheck, Mail, Shield } from "lucide-react";
-import useSWR from "swr";
+import { useAccountProfile } from "@/app/hooks/useAccountProfile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  apiCancelEmailChange,
-  apiGetProfile,
-  type VerifiedEmailChange,
-} from "@/lib/auth";
+import { apiCancelEmailChange, type VerifiedEmailChange } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 import { requestDate } from "@/lib/account-requests";
 import { DataExportDialog } from "./DataExportDialog";
@@ -22,10 +18,7 @@ export function AccountPrivacySettings() {
     data: profile,
     error: profileError,
     mutate,
-  } = useSWR(
-    user?.user_id ? ["account-privacy-profile", user.user_id] : null,
-    () => apiGetProfile()
-  );
+  } = useAccountProfile(user?.user_id);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
