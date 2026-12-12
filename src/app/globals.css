@@ -132,8 +132,7 @@
     --aptiv-sky-strong: var(--aptiv-focus);
     --role-badge-user: var(--aptiv-action);
 
-    /* Product accents from the Aptiv secondary palette. Saturated colors
-       belong to symbols and illustrations. Mix with text for legible ink. */
+    /* Aptiv secondary colors are the base for the feature tints and ink. */
     --conversation-accent: var(--aptiv-raw-sky);
     --workspace-accent: var(--aptiv-raw-true-blue);
     --agent-accent: var(--aptiv-raw-turquoise);
@@ -744,11 +743,13 @@
 :is(.starter-card, .workflow-paths path):nth-child(2),
 [data-accent="workspace"] {
   --feature-color: var(--workspace-accent);
+  --feature-strength: 72%;
 }
 
 :is(.starter-card, .workflow-paths path):nth-child(3),
 [data-accent="agent"] {
   --feature-color: var(--agent-accent);
+  --feature-strength: 60%;
 }
 
 :is(.starter-card, .workflow-paths path):nth-child(4),
@@ -756,14 +757,21 @@
   --feature-color: var(--schedule-accent);
 }
 
-[data-accent],
-.starter-card {
-  /* Pair a readable foreground with each family, including the sun yellow. */
+:is([data-accent], .starter-card, .workflow-paths path) {
+  /* Sky and Sun need more shading than True Blue and Turquoise. */
   --feature-ink: color-mix(
     in srgb,
-    var(--feature-color) 56%,
+    var(--feature-color) var(--feature-strength, 54%),
     var(--aptiv-raw-black)
   );
+}
+
+.dark :is([data-accent], .starter-card, .workflow-paths path) {
+  --feature-ink: color-mix(in srgb, var(--feature-color), var(--aptiv-text));
+}
+
+[data-accent],
+.starter-card {
   --feature-surface: color-mix(
     in srgb,
     var(--feature-color) 16%,
@@ -774,14 +782,14 @@
     var(--feature-color) 10%,
     var(--feature-surface)
   );
+  --feature-border: color-mix(
+    in srgb,
+    var(--feature-ink) 75%,
+    var(--feature-surface)
+  );
 }
 
 .dark :is([data-accent], .starter-card) {
-  --feature-ink: color-mix(
-    in srgb,
-    var(--feature-color) 62%,
-    var(--aptiv-text)
-  );
   --feature-surface: color-mix(
     in srgb,
     var(--feature-color) 24%,
@@ -797,9 +805,13 @@
     width: 2rem;
     height: 2rem;
     border-radius: var(--radius-md);
-    color: var(--aptiv-raw-black);
-    background-color: var(--feature-color);
   }
+}
+
+.section-symbol,
+.starter-symbol {
+  color: var(--aptiv-surface);
+  background-color: var(--feature-ink);
 }
 
 .settings-panel [data-slot="panel-tab"][aria-selected="true"] {
@@ -825,10 +837,11 @@
 .settings-panel > header,
 .task-page > header,
 .thread-list > :first-child {
+  border-bottom-color: var(--feature-border);
   background-image: linear-gradient(
     110deg,
-    var(--feature-surface),
-    transparent 75%
+    var(--feature-highlight),
+    transparent
   );
 }
 
@@ -913,7 +926,7 @@
 }
 
 .workflow-paths path {
-  stroke: var(--feature-color);
+  stroke: var(--feature-ink);
   opacity: 0.95;
 }
 
@@ -971,15 +984,10 @@
 .starter-card {
   position: relative;
   isolation: isolate;
-  border: 1px solid color-mix(in srgb, var(--feature-color) 34%, var(--card));
+  border: 1px solid var(--feature-border);
   background: var(--feature-surface);
   color: var(--aptiv-text);
   box-shadow: var(--shadow-sm);
-}
-
-.starter-symbol {
-  background: var(--feature-color);
-  color: var(--aptiv-raw-black);
 }
 
 .starter-arrow {
@@ -991,7 +999,7 @@
   position: absolute;
   inset: -1px;
   z-index: -1;
-  border: 1px solid color-mix(in srgb, var(--feature-color) 65%, var(--card));
+  border: 1px solid var(--feature-ink);
   border-radius: inherit;
   background: var(--feature-highlight);
   opacity: 0;
@@ -999,7 +1007,7 @@
 
 .starter-card:focus-visible {
   outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 
 .starter-card:is(:active, [data-touch-press])::before {

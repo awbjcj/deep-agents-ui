@@ -8,6 +8,52 @@ import {
 import { loadPlaywright } from "./browser-fixtures.mjs";
 import { agentWelcome } from "../src/lib/agent-welcome.ts";
 
+async function assertFeatureContrast(page) {
+  const symbols = page.locator(
+    ".starter-symbol, .settings-panel .section-symbol"
+  );
+  await page.locator(".settings-panel .section-symbol").waitFor();
+  const samples = await symbols.evaluateAll((tiles) => {
+    // Resolve both rgb() and color-mix() results to sRGB channels.
+    const ctx = document.createElement("canvas").getContext("2d");
+    function luminance(color) {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) throw new Error(`Expected opaque color, got ${color}`);
+      const linear = (v) =>
+        v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return (
+        0.2126 * linear(r / 255) +
+        0.7152 * linear(g / 255) +
+        0.0722 * linear(b / 255)
+      );
+    }
+    function contrast(foreground, background) {
+      const a = luminance(foreground);
+      const b = luminance(background);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+    return tiles.map((tile) => {
+      const icon = getComputedStyle(tile.querySelector("svg"));
+      const card = tile.closest(".starter-card");
+      const style = card && getComputedStyle(card);
+      return {
+        name: tile.parentElement.textContent,
+        icon: contrast(icon.stroke, getComputedStyle(tile).backgroundColor),
+        border: style && contrast(style.borderTopColor, style.backgroundColor),
+      };
+    });
+  });
+  assert.equal(samples.length, 5);
+  for (const { name, icon, border } of samples) {
+    assert.ok(icon >= 6, `${name} icon contrast is ${icon}`);
+    if (border !== null)
+      assert.ok(border >= 3, `${name} border contrast is ${border}`);
+  }
+}
+
 const saved = {
   values: {
     messages: [
@@ -196,6 +242,8 @@ test(
           .evaluate((el) => getComputedStyle(el).transitionProperty),
         "opacity, scale"
       );
+      await workspace.click();
+      await assertFeatureContrast(page);
       await day.press("Enter");
       assert.equal(
         await theme
@@ -204,7 +252,7 @@ test(
           .evaluate((el) => getComputedStyle(el).transitionDuration),
         "0s"
       );
-      await workspace.click();
+      await assertFeatureContrast(page);
       const tabs = page.locator('.settings-panel [role="tab"]');
       await tabs.first().press("ArrowRight");
       assert.equal(
