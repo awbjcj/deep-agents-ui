@@ -9,17 +9,15 @@
 
 ---
 
-## Sources
+## Where to look
 
-| Source                    | Location                                                                        | Notes                                                    |
-| ------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Aptiv Master Theme (PPTX) | `uploads/Aptiv_Master_Theme With Instructions.pptx`                             | 48-slide deck with all layout templates and instructions |
-| Aptiv Geo Theme (PPTX)    | `uploads/Aptiv_Geo_Theme.pptx`                                                  | Alternate geometric slide theme                          |
-| Brand color/visual guides | `uploads/859e19ec-*.webp`, `uploads/c66bd70c-*.webp`, `uploads/9c10c549-*.webp` | Color palette screenshots and data viz examples          |
-| Logo files (PNG + SVG)    | `assets/`                                                                       | 4 logo variants                                          |
-| VSDA Deep Agent codebase  | GitHub: `awbjcj/vsda-deep-agent` (branch: `main`)                               | Next.js frontend in `src/frontends/app/`                 |
+- [Application tokens, Formular and motion](../src/app/globals.css) and [Tailwind configuration](../tailwind.config.mjs)
+- [Logo files](../public/assets/) in color, black, white and reversed orange versions
+- [UI primitives](../src/components/ui/), [app components](../src/app/components/) and [chat shell](../src/app/page.tsx)
 
----
+The original brand references included the Aptiv Master and Geo PowerPoint themes
+and palette screenshots. Those files and the standalone prototype kit are external
+to this repository. The slide guidance below applies to presentations.
 
 ## CONTENT FUNDAMENTALS
 
@@ -70,35 +68,17 @@
 | True Blue       | `#6579E2` |
 | Pink            | `#E21957` |
 
-**App-specific (VSDA Deep Agent):**
+### Application colors
 
-| Name               | Hex       | Usage                            |
-| ------------------ | --------- | -------------------------------- |
-| App Primary        | `#2F6868` | Buttons, active states           |
-| App Primary Dark   | `#1c3c3c` | Header backgrounds, hover states |
-| Background (light) | `#f9f9f9` | App background                   |
-| Background (dark)  | `#0f0f0f` | Dark mode background             |
-| Surface (dark)     | `#1a1a1a` | Dark mode cards/panels           |
-| Border (dark)      | `#2d2d2d` | Dark mode borders                |
+Use the semantic surface, foreground, border, primary and focus tokens defined
+in the app stylesheet. Their values change between light and dark themes.
 
 ### Typography
 
 - **Brand font:** Arial — used for all headings and body in slides and brand materials
-- **App font:** System font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial`)
+- **App font**. Use the bundled Formular faces with the system fallbacks in `--font-family-base`.
 - **Monospace (app):** `"SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas`
-- _Note: Arial is a system font and needs no web import. For Google Fonts substitution, use `Barlow` (geometric, similar feel)._
-
-**Type Scale:**
-
-| Level            | Size            | Weight | Notes                     |
-| ---------------- | --------------- | ------ | ------------------------- |
-| Display (slides) | 48–72px         | 700    | ALL CAPS, headline slides |
-| H1               | 30px (1.875rem) | 600    |                           |
-| H2               | 24px (1.5rem)   | 600    |                           |
-| H3               | 20px (1.25rem)  | 600    |                           |
-| Body             | 16px            | 400    |                           |
-| Small            | 14px            | 400    | Labels, captions          |
-| XSmall           | 12px            | 400    | Footnotes                 |
+- **Slides**. Use 48-72px bold display type for headline slides. Application sizes come from the CSS and Tailwind type scales.
 
 ### Backgrounds
 
@@ -115,24 +95,12 @@
 - Orange dots flank the •APTIV• logo wordmark — always shown on slides.
 - Content text flows left to right in a columnar layout.
 
-### Animation & Interaction (App)
+### Interaction and components
 
-- Subtle `fadeIn` and `slideIn` (scale + translateY) animations at `200ms ease`
-- Hover states: opacity decrease (`opacity: 0.8`) for links
-- No bounces, no spring physics — linear or ease only
-- Loading states use spinner (`Loader2` from Lucide, `animate-spin`)
-
-### Cards & Components (App)
-
-- Border radius: `0.375rem` (md), `0.5rem` (lg)
-- Cards have `border border-border bg-card shadow-lg`
-- No colored left-border accent cards
-- Inputs: `border border-border bg-background` with `outline-color: hsl(var(--primary))`
-- Scrollbars: 6px width, rounded thumb, transparent track
-
-### Iconography
-
-See ICONOGRAPHY section below.
+Reuse [Button](../src/components/ui/button.tsx), [Popover](../src/components/ui/popover.tsx)
+and [Tooltip](../src/components/ui/tooltip.tsx) for shared focus, press and menu behavior.
+Keep keyboard actions immediate and honor reduced motion. Use the existing
+card and border tokens with modest radii. Avoid colored left-border accents.
 
 ### Imagery
 
@@ -155,48 +123,4 @@ The VSDA Deep Agent UI currently uses a **teal primary** (`#2F6868`) that is ins
 - Style: 16–20px, stroke-based (`size={16}` or `size={20}`), `currentColor` stroke
 - No icon font, no emoji, no PNG icons
 - Key icons used: `Settings`, `MessagesSquare`, `SquarePen`, `Key`, `Users`, `Square`, `ArrowUp`, `CheckCircle`, `Clock`, `Circle`, `FileIcon`, `Loader2`
-- Load from CDN: `https://unpkg.com/lucide@latest/dist/umd/lucide.js`
-
----
-
-## FILE INDEX
-
-```
-README.md                        ← You are here
-SKILL.md                         ← Agent skill definition
-colors_and_type.css              ← CSS custom properties for all colors + type
-assets/
-  aptiv_logo_color.svg/png       ← Color logo (black text + orange dots)
-  aptiv_logo_black.svg/png       ← All-black logo
-  aptiv_logo_white.svg/png       ← All-white logo (for dark backgrounds)
-  aptiv_logo_rev_orange.svg/png  ← Reversed with orange dots (for dark bg)
-preview/
-  colors-primary.html            ← Primary color swatches
-  colors-secondary.html          ← Secondary color palette
-  colors-semantic.html           ← Semantic/app color tokens
-  type-scale.html                ← Typography scale specimen
-  type-brand.html                ← Brand display type
-  spacing-tokens.html            ← Spacing + radius + shadow tokens
-  logo-variants.html             ← All logo versions
-  components-buttons.html        ← Button variants
-  components-inputs.html         ← Form inputs
-  components-chat.html           ← Chat message components
-  components-sidebar.html        ← Sidebar / thread list
-  components-toolcall.html       ← Tool call box component
-slides/
-  index.html                     ← Slide template demo
-  TitleSlide.jsx                 ← Title slide component
-  DividerSlide.jsx               ← Section divider component
-  ContentSlide.jsx               ← Body content slide
-  CalloutSlide.jsx               ← Large callout / stat slide
-ui_kits/vsda-deep-agent/
-  README.md                      ← UI kit documentation
-  index.html                     ← Interactive prototype (login → chat)
-  Login.jsx                      ← Login screen component
-  AppShell.jsx                   ← Header + resizable layout shell
-  ThreadList.jsx                 ← Left sidebar thread list
-  ChatInterface.jsx              ← Main chat area
-  ChatMessage.jsx                ← Individual message component
-  ToolCallBox.jsx                ← Tool call display
-  Sidebar.jsx                    ← Right utility sidebar (tokens/users)
-```
+- Import icons from the installed `lucide-react` package.

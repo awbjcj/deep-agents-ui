@@ -1,9 +1,10 @@
 ---
 name: aptiv-design
-description: Use this skill to generate well-branded interfaces and assets for Aptiv, either for production or throwaway prototypes/mocks/etc. Contains essential design guidelines, colors, type, fonts, assets, and UI kit components for prototyping the Aptiv brand and VSDA Deep Agent product.
+description: Use for Aptiv brand identity, logos, presentation styling, or VSDA-specific visual tokens.
 user-invocable: true
 ---
 
-Read the README.md file within this skill, and explore the other available files.
-If creating visual artifacts (slides, mocks, throwaway prototypes, etc), copy assets out and create static HTML files for the user to view. If working on production code, you can copy assets and read the rules here to become an expert in designing with this brand.
-If the user invokes this skill without any other guidance, ask them what they want to build or design, ask some questions, and act as an expert designer who outputs HTML artifacts _or_ production code, depending on the need.
+Read the relevant section of [the brand guide](README.md). The product uses
+the assets, fonts and UI primitives in this checkout. Follow the application
+tokens for UI work and the presentation guidance for slides. Preserve the
+approved logo proportions. Use the deliverable format requested by the user.
