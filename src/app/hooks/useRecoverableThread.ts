@@ -40,10 +40,19 @@ async function loadHistory<StateType extends Record<string, unknown>>(
   const signal = AbortSignal.timeout(HISTORY_TIMEOUT_MS);
   try {
     // Each checkpoint contains the full state. Only the latest is needed.
-    return await client.threads.getHistory<StateType>(threadId, {
+    const history = await client.threads.getHistory<StateType>(threadId, {
       limit: 1,
       signal,
     });
+    // History records answered interrupts until every sibling finishes the
+    // step. The SDK treats all task interrupts as pending on reload.
+    for (const state of history) {
+      for (const task of state.tasks ?? []) {
+        if (task.result != null && task.interrupts?.length)
+          task.interrupts = [];
+      }
+    }
+    return history;
   } catch (error) {
     // A failed history read can be temporary. Check the account-scoped
     // thread list before clearing the selection.

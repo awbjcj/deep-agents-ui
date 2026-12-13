@@ -33,6 +33,7 @@ async function fixture(
     holdStream = false,
     failStream = false,
     staleHistory = false,
+    completedHistoryId,
     priorTool = false,
     afterResume,
   }
@@ -110,7 +111,12 @@ async function fixture(
         });
       if (path.endsWith("/threads/reviews/history")) {
         if (priorTool && submissions.length) return json([state(old, [human])]);
-        return json([state(staleHistory || !readCurrent ? old : pending)]);
+        const history = state(staleHistory || !readCurrent ? old : pending);
+        for (const task of history.tasks) {
+          if (task.interrupts[0].id === completedHistoryId)
+            task.result = { messages: [{ type: "tool", content: "Done" }] };
+        }
+        return json([history]);
       }
       if (path.endsWith("/threads/reviews/state")) {
         readCurrent = true;
@@ -314,6 +320,30 @@ test(
       .getByText("The approval is still pending. Review it and try again.")
       .waitFor();
     assert.equal(submissions.length, 1);
+  }
+);
+
+test(
+  "the history of a completed task cannot reopen its approval alongside a waiting sibling",
+  options,
+  async (t) => {
+    const continuation = review(firstId, "continue_run");
+    const h = await fixture(t, {
+      old: [continuation, review(secondId, "search_jira_tickets")],
+      current: [continuation],
+      completedHistoryId: secondId,
+    });
+    await h.page
+      .getByRole("article", { name: "Approval for continue_run" })
+      .waitFor();
+    assert.equal(
+      await h.page
+        .getByRole("article", { name: "Approval for search_jira_tickets" })
+        .count(),
+      0
+    );
+    assert.equal(h.submissions.length, 0);
+    assert.deepEqual(h.pageErrors, []);
   }
 );
 
