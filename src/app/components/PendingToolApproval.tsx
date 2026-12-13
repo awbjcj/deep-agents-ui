@@ -1,6 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Clock3 } from "lucide-react";
 import { actionApprovalPermissions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
@@ -90,6 +96,35 @@ type SubmitReview = (
   reviewed: readonly ApprovalInterrupt[]
 ) => void;
 
+function queuedActionNames(
+  actions: ToolApprovalInterruptData["action_requests"]
+) {
+  const counts = new Map<string, number>();
+  for (const { name } of actions) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return Array.from(counts, ([name, count]) =>
+    count > 1 ? `${name} ×${count}` : name
+  ).join(", ");
+}
+
+function QueueAge() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setSeconds(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span
+      aria-hidden="true"
+      className="shrink-0 tabular-nums"
+    >
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
+
 /** Keep a batch's reviewed choices mounted while its request waits in the queue. */
 function QueuedReview({
   queued,
@@ -141,13 +176,12 @@ function QueuedReview({
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <span>
+          <span className="min-w-0">
             Decision queued for{" "}
-            <code className="wrap-anywhere">
-              {actions.map((action) => action.name).join(", ")}
-            </code>
-            . Waiting for the current run.
+            <code className="wrap-anywhere">{queuedActionNames(actions)}</code>.
+            Waiting for the current run to pause or finish.
           </span>
+          <QueueAge />
         </p>
       )}
       <div

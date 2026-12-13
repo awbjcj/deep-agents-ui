@@ -557,14 +557,15 @@ test(
     await h.page.getByRole("option", { name: /^Allow reads/ }).click();
     await h.started;
     await write.getByRole("button", { name: "Approve", exact: true }).click();
-    await h.page
+    const queued = h.page
       .getByRole("status")
-      .filter({ hasText: "Decision queued for send_email" })
-      .waitFor();
+      .filter({ hasText: "Decision queued for send_email" });
+    await queued.waitFor();
     assert.equal(await write.count(), 0);
     h.accept();
     await h.page.getByText("Working after approval").waitFor();
     await read.waitFor({ state: "detached" });
+    await queued.getByText(/^0:0[1-9]$/).waitFor();
     assert.equal(h.isStreamOpen(), true);
     h.finish();
     await h.page
