@@ -462,7 +462,13 @@ test(
         siblingBox.y >= reportBox.y + reportBox.height,
         "subagent panels stack on desktop"
       );
-      assert.ok(reportBox.width > 800 && reportBox.height > 400);
+      assert.equal(
+        reportBox.width,
+        await report.evaluate((panel) => panel.parentElement.clientWidth),
+        "the report fills the available transcript column"
+      );
+      assert.equal(siblingBox.width, reportBox.width);
+      assert.ok(reportBox.height > 400);
       const tableViewport = report.getByRole("region", {
         name: "Markdown table",
       });
@@ -497,7 +503,8 @@ test(
         .getByRole("button", { name: "Open polarion-report.csv", exact: true })
         .click({ timeout: 5000 });
       const sheet = page.getByRole("dialog", { name: "polarion-report.csv" });
-      await sheet.getByRole("cell", { name: "Timing", exact: true }).waitFor();
+      // Wait for the nested dialog to accept input before dismissing it.
+      await sheet.getByRole("cell", { name: "Timing", exact: true }).click();
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached" });
       await viewer
