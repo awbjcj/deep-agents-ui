@@ -1,4 +1,5 @@
 import type { Client, Run, StreamMode } from "@langchain/langgraph-sdk";
+import type { ApprovalDecisions } from "./interruptResume";
 
 type StreamModeRequest = StreamMode | StreamMode[] | undefined;
 type RunStreamPayload = NonNullable<Parameters<Client["runs"]["stream"]>[2]>;
@@ -17,7 +18,7 @@ export const APPROVAL_DISPATCH_GUARD: unique symbol =
 export const PARTIAL_STREAM_VALUES: unique symbol = Symbol("partial-values");
 export interface ApprovalDispatchGuard {
   signal: AbortSignal;
-  onDispatch: () => void;
+  onDispatch: () => ApprovalDecisions | void;
   onAccepted?: () => void;
 }
 
@@ -106,7 +107,9 @@ async function* streamApproval(
   guard: ApprovalDispatchGuard
 ) {
   guard.signal.throwIfAborted();
-  guard.onDispatch();
+  // The SDK can defer this call. Recheck permission for accompanying reads
+  // at the last cancellable point before starting the HTTP request.
+  const resume = guard.onDispatch();
   const request = new AbortController();
   const signal = payload.signal
     ? AbortSignal.any([payload.signal, request.signal])
@@ -161,6 +164,7 @@ async function* streamApproval(
 
   const options: RunStreamPayload = {
     ...payload,
+    ...(resume && { command: { ...payload.command, resume } }),
     signal,
     // Proxies can omit Content-Location and delay the first event.
     onConnected: (info) => {

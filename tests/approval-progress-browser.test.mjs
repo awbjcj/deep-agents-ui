@@ -155,7 +155,7 @@ async function fixture(
         return json({
           default_mode: "interactive",
           available_modes: ["interactive", "allow_read"],
-          read_tools: ["search_jira_tickets"],
+          read_tools: ["search_jira_tickets", "get_confluence_page"],
         });
       if (path.endsWith("/threads/progress/history")) {
         if (replayed) {
@@ -244,6 +244,65 @@ const options = {
   skip: process.env.APPROVAL_CONCURRENCY_BROWSER_TEST !== "1",
   timeout: 30000,
 };
+
+test(
+  "Allow reads sends pending reads with a manual continuation before a long stream",
+  options,
+  async (t) => {
+    const pages = review("3".repeat(32), "get_confluence_page");
+    pages.value.action_requests = Array.from({ length: 8 }, (_, page_id) => ({
+      name: "get_confluence_page",
+      args: { page_id, full_content: true },
+    }));
+    const h = await fixture(t, {
+      currentReviews: [
+        review(firstId, "continue_run"),
+        review(secondId, "search_jira_tickets"),
+        pages,
+        review("4".repeat(32), "send_email"),
+      ],
+    });
+    const card = (name) =>
+      h.page.getByRole("article", { name: "Approval for " + name });
+    await h.page.evaluate(() =>
+      localStorage.setItem("vsda:run-limit:developer-fixture", "2500")
+    );
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.page
+      .getByRole("combobox", { name: /^Approval mode: Allow reads/ })
+      .waitFor();
+    await card("continue_run")
+      .getByRole("button", { name: "Approve", exact: true })
+      .evaluate((button) => button.click());
+    await h.started;
+    assert.equal(h.submissions[0].config.recursion_limit, 2500);
+    assert.equal(
+      h.submissions[0].config.configurable.approval_mode,
+      "allow_read"
+    );
+    assert.equal(h.submissions[0].multitask_strategy, "reject");
+    assert.deepEqual(
+      h.submissions.map((item) => item.command.resume),
+      [
+        {
+          [firstId]: { decisions: [{ type: "approve" }] },
+          [secondId]: { decisions: [{ type: "approve" }] },
+          [pages.id]: {
+            decisions: Array.from({ length: 8 }, () => ({ type: "approve" })),
+          },
+        },
+      ]
+    );
+    h.accept();
+    await h.page.getByText("Working after approval").waitFor();
+    await card("search_jira_tickets").waitFor({ state: "detached" });
+    await card("send_email").waitFor();
+    assert.equal(h.isStreamOpen(), true);
+    h.finish();
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
 
 test(
   "reconnecting at an approval keeps the conversation visible during a slow history refresh",

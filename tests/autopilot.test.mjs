@@ -151,6 +151,13 @@ test("allow reads leaves malformed, duplicate, and non-approvable reads for the 
     [interrupt("dup", [search]), interrupt("dup", [search])],
     [
       interrupt(
+        "human",
+        [search],
+        [{ action_name: "search_jira_tickets", requires_human_approval: true }]
+      ),
+    ],
+    [
+      interrupt(
         "reject-only",
         [search],
         [{ action_name: "search_jira_tickets", allowed_decisions: ["reject"] }]

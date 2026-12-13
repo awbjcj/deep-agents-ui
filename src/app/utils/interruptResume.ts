@@ -47,8 +47,12 @@ export interface ApprovalInterrupt {
 export type ApprovalDecisions = Record<string, ResumeInterruptValue>;
 
 /** LangGraph recognizes an ID-addressed resume only for 128-bit hex IDs. */
+export function isResumeId(id: string | undefined): id is string {
+  return typeof id === "string" && /^[0-9a-f]{32}$/.test(id);
+}
+
 export function validateResumeIds(ids: readonly string[]): void {
-  if (!ids.length || ids.some((id) => !/^[0-9a-f]{32}$/.test(id))) {
+  if (!ids.length || !ids.every(isResumeId)) {
     throw new ApprovalReviewError(
       "This approval has an invalid ID. Refresh the conversation."
     );

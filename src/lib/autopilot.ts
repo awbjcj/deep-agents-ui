@@ -38,6 +38,11 @@ export function actionApprovalPermissions(
   const reviews = new Map<string, Record<string, unknown>[]>();
   for (const config of configs) {
     if (!record(config)) throw new Error(MANUAL_REVIEW);
+    if (
+      config.requires_human_approval === true ||
+      config.requiresHumanApproval === true
+    )
+      throw new Error(MANUAL_REVIEW);
     const name = config.action_name ?? config.actionName;
     if (typeof name !== "string" || !name.trim())
       throw new Error(MANUAL_REVIEW);
@@ -88,16 +93,6 @@ export function buildAutopilotResume(
   const ids = new Set<string>();
   for (const item of pending) {
     const names = approvableActionNames(item);
-    const value = item.value;
-    if (
-      record(value) &&
-      Array.isArray(value.review_configs) &&
-      value.review_configs.some(
-        (config) => record(config) && config.requires_human_approval === true
-      )
-    ) {
-      throw new Error(MANUAL_REVIEW);
-    }
     const id = item.id as string;
     if (ids.has(id)) throw new Error(MANUAL_REVIEW);
     ids.add(id);

@@ -151,7 +151,7 @@ async function fixture(
             (item) => !(item.id in request.command.resume)
           );
         const streamed = pending;
-        if (afterResume) pending = afterResume;
+        if (afterResume && submissions.length === 1) pending = afterResume;
         return route.fulfill({
           contentType: "text/event-stream",
           body: `event: metadata\ndata: {"run_id":"resume","thread_id":"reviews"}\n\nevent: values\ndata: ${JSON.stringify({ ...state(streamed).values, __interrupt__: streamed })}\n\nevent: end\ndata: {}\n\n`,
@@ -603,6 +603,147 @@ test(
       submissions.map((item) => Object.keys(item.command.resume)),
       [[firstId]]
     );
+  }
+);
+
+test(
+  "a queued continuation includes fresh read reviews from the previous run",
+  options,
+  async (t) => {
+    const continuation = review(firstId, "continue_run");
+    const nextRead = review("3".repeat(32), "search_jira_tickets");
+    const h = await fixture(t, {
+      old: [continuation, review(secondId, "search_jira_tickets")],
+      holdStream: true,
+      afterResume: [continuation, nextRead],
+    });
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.streamStarted;
+    await h.page
+      .getByRole("article", { name: "Approval for continue_run" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    await h.page.getByText(/Decision queued for/).waitFor();
+    h.releaseStream();
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume).sort()),
+      [[secondId], [firstId, nextRead.id]]
+    );
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
+
+test(
+  "a continuation joins an automatic read that is still checking the checkpoint",
+  options,
+  async (t) => {
+    const h = await fixture(t, {
+      old: [
+        review(firstId, "continue_run"),
+        review(secondId, "search_jira_tickets"),
+      ],
+      holdFirstLookup: true,
+    });
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.lookupStarted;
+    await h.page
+      .getByRole("article", { name: "Approval for continue_run" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .click();
+    h.releaseLookup();
+    await h.streamStarted;
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume).sort()),
+      [[firstId, secondId]]
+    );
+    await h.page
+      .getByRole("button", { name: "Send message", exact: true })
+      .waitFor();
+    assert.equal(h.submissions.length, 1);
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
+
+test(
+  "Allow reads respects explicit rejections and skips reads that changed during review",
+  options,
+  async (t) => {
+    const continuation = review(firstId, "continue_run");
+    const rejected = review(secondId, "search_jira_tickets");
+    const read = review("3".repeat(32), "search_jira_tickets");
+    const changed = structuredClone(read);
+    changed.value.action_requests[0].args = { query: "new" };
+    const h = await fixture(t, {
+      old: [continuation, rejected, read],
+      current: [continuation, rejected, changed],
+      holdFirstLookup: true,
+      holdStream: true,
+    });
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.page
+      .getByRole("combobox", { name: /^Approval mode: Allow reads/ })
+      .waitFor();
+    await h.page
+      .getByRole("article", { name: "Approval for continue_run" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .evaluate((button) => button.click());
+    await h.lookupStarted;
+    const ticket = h.page
+      .getByRole("article", { name: "Approval for search_jira_tickets" })
+      .first();
+    await ticket.getByRole("button", { name: "Reject", exact: true }).click();
+    await ticket.getByRole("button", { name: "Confirm reject" }).click();
+    h.releaseLookup();
+    await h.streamStarted;
+    assert.deepEqual(h.submissions[0].command.resume, {
+      [firstId]: { decisions: [{ type: "approve" }] },
+      [secondId]: { decisions: [{ type: "reject" }] },
+    });
+    h.releaseStream();
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
+
+test(
+  "opting out during a manual checkpoint lookup sends only the manual decision",
+  options,
+  async (t) => {
+    const h = await fixture(t, {
+      old: [
+        review(firstId, "continue_run"),
+        review(secondId, "search_jira_tickets"),
+      ],
+      holdFirstLookup: true,
+    });
+    const mode = h.page.getByRole("combobox", { name: /^Approval mode/ });
+    await mode.click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.page
+      .getByRole("combobox", { name: /^Approval mode: Allow reads/ })
+      .waitFor();
+    await h.page
+      .getByRole("article", { name: "Approval for continue_run" })
+      .getByRole("button", { name: "Approve", exact: true })
+      .evaluate((button) => button.click());
+    await h.lookupStarted;
+    await mode.click();
+    await h.page.getByRole("option", { name: /^Interactive/ }).click();
+    h.releaseLookup();
+    await h.postflight;
+    assert.deepEqual(
+      h.submissions.map((item) => Object.keys(item.command.resume)),
+      [[firstId]]
+    );
+    await h.page
+      .getByRole("article", { name: "Approval for search_jira_tickets" })
+      .waitFor();
+    assert.deepEqual(h.pageErrors, []);
   }
 );
 

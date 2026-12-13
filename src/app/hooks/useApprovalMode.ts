@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApprovalPreflightError } from "@/app/utils/interruptResume";
+import {
+  ApprovalPreflightError,
+  currentApprovalDecisions,
+  isResumeId,
+  type ApprovalDecisions,
+} from "@/app/utils/interruptResume";
 import { apiGetProfile } from "@/lib/auth";
 import {
   buildAutopilotResume,
@@ -17,6 +22,12 @@ import {
 } from "@/lib/approval-modes";
 import type { ResumeInterruptValue } from "@/app/types/types";
 
+export interface AutomaticSubmission {
+  mode: AutomaticApprovalMode;
+  signal: AbortSignal;
+  onDispatch: () => void;
+}
+
 interface ApprovalModeOptions {
   scope: string;
   connection?: object;
@@ -29,7 +40,7 @@ interface ApprovalModeOptions {
   submit: (
     resume: Record<string, ResumeInterruptValue>,
     reviewed: readonly AutopilotInterrupt[],
-    automation: { mode: AutomaticApprovalMode; signal: AbortSignal }
+    automation: AutomaticSubmission
   ) => Promise<boolean | readonly string[] | void>;
 }
 
@@ -98,7 +109,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
   const generation = useRef(0);
   const request = useRef<{
     controller: AbortController;
-    ids: string[];
+    dispatched: boolean;
   } | null>(null);
   const selection = useRef<AbortController | null>(null);
   const submitted = useRef(new Set<string>());
@@ -110,6 +121,8 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       ? state.mode
       : "interactive";
   const readTools = mode === "allow_read" ? state.readTools : undefined;
+  const currentReadTools = useRef(readTools);
+  currentReadTools.current = readTools;
   const checking = current ? state.checking : null;
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -131,6 +144,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
   const apply = useCallback(
     (next: ApprovalMode, tools?: ReadonlySet<string>) => {
       abortAutomation();
+      currentReadTools.current = tools;
       setState({
         scope: latest.current.scope,
         connection: latest.current.connection,
@@ -277,16 +291,43 @@ export function useApprovalMode(options: ApprovalModeOptions) {
         reset();
         return "interactive";
       }
-      // Let an unrelated automatic read receive its acknowledgement and verify
-      // its outcome while the manual decision waits for the same thread.
-      if (
-        !request.current ||
-        ids.some((id) => request.current?.ids.includes(id))
-      )
-        abortAutomation();
+      // A read still in preflight can join the manual resume. Once sent,
+      // leave its acknowledgement and verification in flight.
+      if (!request.current?.dispatched) abortAutomation();
       return modeRef.current;
     },
     [abortAutomation, reset, setError]
+  );
+
+  // Share one resume even when a long continuation wins the race with the
+  // automatic read timer. A new policy selection invalidates this closure.
+  const claimReads = useCallback(
+    (
+      shown: readonly AutopilotInterrupt[],
+      pending: readonly AutopilotInterrupt[],
+      reserve: (reads: ApprovalDecisions) => ApprovalDecisions
+    ): ApprovalDecisions => {
+      if (
+        !readTools ||
+        currentReadTools.current !== readTools ||
+        latest.current.failed ||
+        !latest.current.ready
+      )
+        return {};
+      const eligible = shown.filter(
+        ({ id }) => isResumeId(id) && !submitted.current.has(id)
+      );
+      const reads = reserve(
+        currentApprovalDecisions(
+          buildReadOnlyResume(eligible, readTools),
+          eligible,
+          pending
+        )
+      );
+      for (const id of Object.keys(reads)) submitted.current.add(id);
+      return reads;
+    },
+    [readTools]
   );
 
   const automatic: AutomaticApprovalMode | null =
@@ -326,7 +367,11 @@ export function useApprovalMode(options: ApprovalModeOptions) {
     const connection = options.connection;
     const controller = new AbortController();
     let didSubmit = false;
-    const activeRequest = { controller, ids: [] as string[] };
+    const activeRequest = {
+      controller,
+      ids: [] as string[],
+      dispatched: false,
+    };
     const timer = setTimeout(async () => {
       request.current = activeRequest;
       try {
@@ -365,6 +410,9 @@ export function useApprovalMode(options: ApprovalModeOptions) {
         const dispatched = await latest.current.submit(resume, candidates, {
           mode: automatic,
           signal: controller.signal,
+          onDispatch: () => {
+            activeRequest.dispatched = true;
+          },
         });
         if (dispatched === false || Array.isArray(dispatched)) {
           Object.keys(resume).forEach((id) => {
@@ -425,6 +473,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       cancel,
       reset,
       onManualResume,
+      claimReads,
     }),
     [
       mode,
@@ -436,6 +485,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       cancel,
       reset,
       onManualResume,
+      claimReads,
     ]
   );
 }

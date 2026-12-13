@@ -30,7 +30,11 @@ import {
 } from "@/app/utils/interruptResume";
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
-import { useApprovalMode } from "@/app/hooks/useApprovalMode";
+import {
+  useApprovalMode,
+  type ApprovalModeState,
+  type AutomaticSubmission,
+} from "@/app/hooks/useApprovalMode";
 import { useApprovalSubmission } from "@/app/hooks/useApprovalSubmission";
 import { usePendingApprovals } from "@/app/hooks/usePendingApprovals";
 import type { ApprovalMode, AutomaticApprovalMode } from "@/lib/approval-modes";
@@ -1512,7 +1516,8 @@ export function useChat({
     async (
       resume: ApprovalDecisions,
       reviewed: readonly ApprovalInterrupt[],
-      automation?: { mode: AutomaticApprovalMode; signal: AbortSignal }
+      automation?: AutomaticSubmission,
+      claimReads?: ApprovalModeState["claimReads"]
     ): Promise<false | readonly string[]> => {
       const { mode, signal } = automation ?? {};
       const requestedIds = Object.keys(resume);
@@ -1531,6 +1536,7 @@ export function useChat({
             signal: actionSignal,
             onAccepted,
             takeReviews,
+            reserveReads,
             releaseUnmatched,
           }) => {
             if (!threadId) throw new Error("No conversation is selected.");
@@ -1598,6 +1604,11 @@ export function useChat({
               }
             }
             const ids = Object.keys(current);
+            // Capture the visible reads before publishing a refreshed checkpoint.
+            // A changed or dropped review must never become an automatic retry.
+            const shown = pendingApprovalsRef.current.filter(
+              (item) => item.id && !droppedIds.includes(item.id)
+            );
             if (stale) {
               await publishHead(snapshot, pending);
               if (!isCurrent() || threadIdRef.current !== threadId)
@@ -1627,7 +1638,15 @@ export function useChat({
                     [APPROVAL_DISPATCH_GUARD]: {
                       signal: actionSignal,
                       onDispatch: () => {
+                        automation?.onDispatch();
+                        const reads = claimReads?.(
+                          shown,
+                          pending,
+                          reserveReads
+                        );
+                        if (reads) ids.push(...Object.keys(reads));
                         dispatchedIds = ids;
+                        return reads ? { ...reads, ...current } : current;
                       },
                       onAccepted: () => onAccepted(ids),
                     },
@@ -1766,7 +1785,7 @@ export function useChat({
     submit: submitApproval,
   });
   approvalModeRef.current = approvals.mode;
-  const { onManualResume, reset: resetApprovalMode } = approvals;
+  const { onManualResume, claimReads, reset: resetApprovalMode } = approvals;
 
   const resumeInterrupts = useCallback(
     (resume: ApprovalDecisions, reviewed: readonly ApprovalInterrupt[]) => {
@@ -1783,19 +1802,21 @@ export function useChat({
         return;
       }
       approvalModeRef.current = onManualResume(ids);
-      void submitApproval(resume, reviewed).catch((error: unknown) => {
-        toast.error(
-          "Could not submit the approval. Review the current action and try again.",
-          {
-            description:
-              error instanceof ApprovalReviewError
-                ? error.message
-                : "Check the connection and review the current action before trying again.",
-          }
-        );
-      });
+      void submitApproval(resume, reviewed, undefined, claimReads).catch(
+        (error: unknown) => {
+          toast.error(
+            "Could not submit the approval. Review the current action and try again.",
+            {
+              description:
+                error instanceof ApprovalReviewError
+                  ? error.message
+                  : "Check the connection and review the current action before trying again.",
+            }
+          );
+        }
+      );
     },
-    [onManualResume, submitApproval]
+    [onManualResume, claimReads, submitApproval]
   );
   const stopStream = useCallback(async () => {
     resetApprovalMode();
