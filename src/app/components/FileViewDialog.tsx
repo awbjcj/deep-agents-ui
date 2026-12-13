@@ -2,7 +2,6 @@
 
 import React, { useMemo, useCallback, useState } from "react";
 import {
-  Copy,
   Download,
   Edit,
   ExternalLink,
@@ -20,9 +19,11 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { CopyFeedback } from "@/components/ui/copy-feedback";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { useCopyFeedback } from "@/app/hooks/useCopyFeedback";
 import { FileContentView } from "@/app/components/FileContentView";
 import { ImagePreview } from "@/app/components/ImagePreview";
 import { PdfView } from "@/app/components/PdfView";
@@ -110,14 +111,10 @@ function FileViewDialogSession({
     ? { url: safeSourcePageUrl(file.source.url), label: file.source.label }
     : null;
 
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(displayedContent);
-      toast.success("File copied");
-    } catch {
-      toast.error("Could not copy the file. Try downloading it instead.");
-    }
-  }, [displayedContent]);
+  const { copied, copy: handleCopy } = useCopyFeedback(
+    displayedContent,
+    "Could not copy the file. Try downloading it instead."
+  );
 
   const handleDownload = useCallback(() => {
     try {
@@ -296,16 +293,12 @@ function FileViewDialogSession({
                 )}
                 {!isImage && !isBinary && (
                   <Button
-                    onClick={handleCopy}
+                    onClick={() => void handleCopy()}
                     variant="ghost"
                     size="sm"
                     className="h-8 px-2"
                   >
-                    <Copy
-                      size={16}
-                      className="mr-1"
-                    />
-                    Copy
+                    <CopyFeedback copied={copied} />
                   </Button>
                 )}
                 {sourceLink?.url && (

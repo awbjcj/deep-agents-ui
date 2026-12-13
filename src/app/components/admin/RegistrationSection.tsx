@@ -5,9 +5,11 @@ import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatTimestamp } from "@/app/utils/utils";
 import { Button } from "@/components/ui/button";
+import { CopyFeedback } from "@/components/ui/copy-feedback";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { useCopyFeedback } from "@/app/hooks/useCopyFeedback";
 import {
   apiCreateInvitationCode,
   apiGetRegistrationSettings,
@@ -37,6 +39,10 @@ export function RegistrationSection() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedInvitationCode | null>(
     null
+  );
+  const { copied: copiedCode, copy: copyInvitationCode } = useCopyFeedback(
+    lastCreated?.code ?? "",
+    "Failed to copy invitation code"
   );
 
   useEffect(() => {
@@ -108,19 +114,6 @@ export function RegistrationSection() {
       );
     } finally {
       setIsGenerating(false);
-    }
-  };
-
-  const handleCopy = async (value: string) => {
-    if (!navigator.clipboard?.writeText) {
-      toast.error("Clipboard unavailable in this browser");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success("Invitation code copied to clipboard");
-    } catch {
-      toast.error("Failed to copy invitation code");
     }
   };
 
@@ -244,10 +237,12 @@ export function RegistrationSection() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleCopy(lastCreated.code)}
+                  onClick={() => void copyInvitationCode()}
                 >
-                  <KeyRound className="mr-1.5 h-3.5 w-3.5" />
-                  Copy
+                  <CopyFeedback
+                    copied={copiedCode}
+                    icon={KeyRound}
+                  />
                 </Button>
               </div>
             </div>

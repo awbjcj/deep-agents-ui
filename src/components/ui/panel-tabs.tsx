@@ -201,13 +201,11 @@ export function PanelTabs<Id extends string>({
                 : "h-8 justify-center rounded-sm px-3 text-xs",
               isSoft && "rounded-md",
               isActive
-                ? isSoft
-                  ? "text-foreground bg-(--workspace-surface) font-semibold"
-                  : isRail
-                    ? "text-foreground bg-(--workspace-surface)"
-                    : isUnderline
-                      ? "text-foreground bg-(--workspace-surface)"
-                      : "text-foreground bg-(--workspace-surface) shadow-sm"
+                ? cn(
+                    "text-foreground bg-(--workspace-surface)",
+                    isSoft && "font-semibold",
+                    !isPanel && "shadow-sm"
+                  )
                 : isPanel
                   ? "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -217,10 +215,7 @@ export function PanelTabs<Id extends string>({
           >
             {Icon ? (
               <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  (isGrid || isSideGrid) && "size-4"
-                )}
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
             ) : null}

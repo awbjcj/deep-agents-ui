@@ -60,11 +60,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
@@ -669,31 +664,27 @@ function HomePageInner({
               <span className="max-xl:hidden">Tasks</span>
             </HeaderButton>
             {/* Keep the agent picker reachable when the toolbar becomes compact. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HeaderButton
-                  type="button"
-                  onClick={() => setConfigDialogOpen(true)}
-                  data-accent="agent"
-                  aria-label={`Switch agent: ${agentLabel}`}
-                  aria-haspopup="dialog"
-                  className="max-[86rem]:size-touch max-[86rem]:p-0"
-                >
-                  <Bot
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden max-w-32 truncate font-medium min-[86rem]:inline 2xl:max-w-40">
-                    {agentLabel}
-                  </span>
-                  <ChevronDown
-                    className="text-muted-foreground hidden h-3.5 w-3.5 min-[86rem]:block"
-                    aria-hidden="true"
-                  />
-                </HeaderButton>
-              </TooltipTrigger>
-              <TooltipContent>{agentName}</TooltipContent>
-            </Tooltip>
+            <HeaderButton
+              type="button"
+              onClick={() => setConfigDialogOpen(true)}
+              data-accent="agent"
+              hint={agentName}
+              aria-label={`Switch agent: ${agentLabel}`}
+              aria-haspopup="dialog"
+              className="max-[86rem]:size-touch max-[86rem]:p-0"
+            >
+              <Bot
+                className="h-4 w-4"
+                aria-hidden="true"
+              />
+              <span className="hidden max-w-32 truncate font-medium min-[86rem]:inline 2xl:max-w-40">
+                {agentLabel}
+              </span>
+              <ChevronDown
+                className="text-muted-foreground hidden h-3.5 w-3.5 min-[86rem]:block"
+                aria-hidden="true"
+              />
+            </HeaderButton>
             <span
               ref={sidePanel.boundaryRef}
               aria-hidden="true"
@@ -723,49 +714,45 @@ function HomePageInner({
               <span className="max-xl:hidden">Workspace</span>
             </HeaderButton>
             {isAdmin && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <HeaderButton
-                    variant="ghost"
-                    iconOnly
-                    onClick={() => {
-                      if (!allowSettingsLeave()) return;
-                      setExpandedPanel(null);
-                      setAdminOpen(!adminOpen);
-                      if (!adminOpen) {
-                        setWorkspaceOpen(false);
-                        setWorkspaceTab(undefined);
-                        if (compactLayout) void setSidebar(null);
-                      }
-                    }}
-                    aria-label="Admin console"
-                    aria-description={
-                      pendingRequests > 0
-                        ? pendingRequests + " pending requests"
-                        : undefined
-                    }
-                    aria-pressed={adminOpen}
-                    className="text-muted-foreground hover:text-foreground"
-                  >
-                    <span
-                      className="relative"
-                      aria-hidden="true"
-                    >
-                      <Shield className="h-4 w-4" />
-                      {pendingRequests > 0 && (
-                        <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
-                          {pendingRequests > 99 ? "99+" : pendingRequests}
-                        </span>
-                      )}
+              <HeaderButton
+                variant="ghost"
+                iconOnly
+                onClick={() => {
+                  if (!allowSettingsLeave()) return;
+                  setExpandedPanel(null);
+                  setAdminOpen(!adminOpen);
+                  if (!adminOpen) {
+                    setWorkspaceOpen(false);
+                    setWorkspaceTab(undefined);
+                    if (compactLayout) void setSidebar(null);
+                  }
+                }}
+                hint={
+                  pendingRequests > 0
+                    ? `Admin console · ${pendingRequests} pending requests`
+                    : "Admin console"
+                }
+                aria-label="Admin console"
+                aria-description={
+                  pendingRequests > 0
+                    ? pendingRequests + " pending requests"
+                    : undefined
+                }
+                aria-pressed={adminOpen}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <span
+                  className="relative"
+                  aria-hidden="true"
+                >
+                  <Shield className="h-4 w-4" />
+                  {pendingRequests > 0 && (
+                    <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                      {pendingRequests > 99 ? "99+" : pendingRequests}
                     </span>
-                  </HeaderButton>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Admin console
-                  {pendingRequests > 0 &&
-                    " · " + pendingRequests + " pending requests"}
-                </TooltipContent>
-              </Tooltip>
+                  )}
+                </span>
+              </HeaderButton>
             )}
             <HeaderButton
               variant="secondary"

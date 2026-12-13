@@ -1,4 +1,3 @@
-import { blackA, green, mauve, slate, violet } from "@radix-ui/colors";
 import plugin from "tailwindcss/plugin";
 import typography from "@tailwindcss/typography";
 import forms from "@tailwindcss/forms";
@@ -83,46 +82,29 @@ export default {
         // opacity modifiers (`bg-primary/10`, `bg-primary/90`) render the
         // brand teal. Overriding it here previously mapped `bg-primary` to the
         // app background and silently dropped all opacity variants.
-        "primary-hover": "var(--bg-primary_hover)",
         secondary: "var(--bg-secondary)",
-        "secondary-hover": "var(--bg-secondary_hover)",
         tertiary: "var(--bg-tertiary)",
         quaternary: "var(--bg-quaternary)",
 
-        "brand-primary": "var(--bg-brand-primary)",
-        "brand-primary-hover": "var(--bg-brand-primary_hover)",
-        "brand-secondary": "var(--bg-brand-secondary)",
         "brand-tertiary": "var(--bg-brand-tertiary)",
-        purple: "var(--bg-purple)",
 
         "success-primary": "var(--bg-success-primary)",
         "success-secondary": "var(--bg-success-secondary)",
-        "success-strong": "var(--bg-success-strong)",
         "error-primary": "var(--bg-error-primary)",
         "error-secondary": "var(--bg-error-secondary)",
-        "error-strong": "var(--bg-error-strong)",
-        "error-strong-hover": "var(--bg-error-strong-hover)",
         "warning-primary": "var(--bg-warning-primary)",
         "warning-secondary": "var(--bg-warning-secondary)",
-        "warning-strong": "var(--bg-warning-strong)",
       },
       borderColor: {
         primary: "var(--border-primary)",
-        secondary: "var(--border-secondary)",
-        tertiary: "var(--border-tertiary)",
         error: "var(--border-error)",
         "error-strong": "var(--border-error-strong)",
         brand: "var(--border-brand)",
-        "brand-strong": "var(--border-brand-strong)",
         "brand-subtle": "var(--border-brand-subtle)",
         strong: "var(--border-strong)",
         warning: "var(--border-warning)",
         success: "var(--border-success)",
-        purple: "var(--border-purple)",
-        "status-green": "var(--border-status-green)",
         "status-orange": "var(--border-status-orange)",
-        "status-yellow": "var(--border-status-yellow)",
-        "status-red": "var(--border-status-red)",
       },
       textColor: {
         primary: "var(--text-primary)",
@@ -132,23 +114,12 @@ export default {
         // absent because the `primary` override replaced the nested object.
         "primary-foreground": "var(--primary-foreground)",
         "secondary-foreground": "var(--secondary-foreground)",
-        secondary: "var(--text-secondary)",
-        tertiary: "var(--text-tertiary)",
-        quaternary: "var(--text-quaternary)",
-        disabled: "var(--text-disabled)",
         error: "var(--text-error)",
         warning: "var(--text-warning)",
         success: "var(--text-success)",
-        placeholder: "var(--text-placeholder)",
-        purple: "var(--text-purple)",
         "brand-primary": "var(--text-brand-primary)",
         "brand-secondary": "var(--text-brand-secondary)",
-        "brand-tertiary": "var(--text-brand-tertiary)",
-        "brand-disabled": "var(--text-brand-disabled)",
-        "status-green": "var(--text-status-green)",
         "status-orange": "var(--text-status-orange)",
-        "status-yellow": "var(--text-status-yellow)",
-        "status-red": "var(--text-status-red)",
         "button-primary": "var(--text-button-primary)",
       },
       colors: {
@@ -188,114 +159,6 @@ export default {
         sidebar: {
           DEFAULT: "var(--sidebar)",
         },
-        chart: {
-          1: "var(--chart-1)",
-          2: "var(--chart-2)",
-          3: "var(--chart-3)",
-          4: "var(--chart-4)",
-          5: "var(--chart-5)",
-        },
-        ls: {
-          blue: "hsl(211.5, 91.8%, 61.8%)",
-          black: "hsl(var(--ls-black))",
-          green: {
-            600: "hsl(122, 63%, 38%)",
-          },
-          white: "var(--white)",
-          black: "var(--black)",
-          red: {
-            25: "var(--red-25)",
-            50: "var(--red-50)",
-            100: "var(--red-100)",
-            200: "var(--red-200)",
-            300: "var(--red-300)",
-            400: "var(--red-400)",
-            500: "var(--red-500)",
-            600: "var(--red-600)",
-            700: "var(--red-700)",
-            800: "var(--red-800)",
-            900: "var(--red-900)",
-            950: "var(--red-950)",
-          },
-          orange: {
-            25: "var(--orange-25)",
-            50: "var(--orange-50)",
-            100: "var(--orange-100)",
-            200: "var(--orange-200)",
-            300: "var(--orange-300)",
-            400: "var(--orange-400)",
-            500: "var(--orange-500)",
-            600: "var(--orange-600)",
-            700: "var(--orange-700)",
-            800: "var(--orange-800)",
-            900: "var(--orange-900)",
-            950: "var(--orange-950)",
-          },
-          gray: {
-            50: "var(--gray-50)",
-            100: "var(--gray-100)",
-            200: "var(--gray-200)",
-            300: "var(--gray-300)",
-            400: "var(--gray-400)",
-            500: "var(--gray-500)",
-            600: "var(--gray-600)",
-            700: "var(--gray-700)",
-            800: "var(--gray-800)",
-            900: "var(--gray-900)",
-            950: "var(--gray-950)",
-          },
-          green: {
-            25: "var(--green-25)",
-            50: "var(--green-50)",
-            100: "var(--green-100)",
-            200: "var(--green-200)",
-            300: "var(--green-300)",
-            400: "var(--green-400)",
-            500: "var(--green-500)",
-            600: "var(--green-600)",
-            700: "var(--green-700)",
-            800: "var(--green-800)",
-            900: "var(--green-900)",
-            950: "var(--green-950)",
-          },
-        },
-        brand: {
-          green: {
-            25: "var(--brand-25)",
-            50: "var(--brand-50)",
-            100: "var(--brand-100)",
-            200: "var(--brand-200)",
-            300: "var(--brand-300)",
-            400: "var(--brand-400)",
-            500: "var(--brand-500)",
-            600: "var(--brand-600)",
-            700: "var(--brand-700)",
-            800: "var(--brand-800)",
-            900: "var(--brand-900)",
-            950: "var(--brand-950)",
-          },
-        },
-      },
-      keyframes: {
-        hide: {
-          from: { opacity: 1 },
-          to: { opacity: 0 },
-        },
-        slideIn: {
-          from: {
-            transform: "translateX(calc(100% + var(--viewport-padding)))",
-          },
-          to: { transform: "translateX(0)" },
-        },
-        swipeOut: {
-          from: { transform: "translateX(var(--radix-toast-swipe-end-x))" },
-          to: { transform: "translateX(calc(100% + var(--viewport-padding)))" },
-        },
-      },
-      animation: {
-        hide: "hide 100ms ease-in",
-        slideIn: "slideIn 150ms cubic-bezier(0.16, 1, 0.3, 1)",
-        swipeOut: "swipeOut 100ms ease-out",
       },
       typography: {
         playground: {
@@ -395,7 +258,7 @@ export default {
           {
             background: "var(--bg-primary)",
           },
-        "html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-track, *::-webkit-scrollbar-thumb":
+        "html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb, *::-webkit-scrollbar-thumb":
           {
             background: "var(--scrollbar-thumb)",
             "border-radius": "4px",
@@ -404,14 +267,6 @@ export default {
           {
             background: "var(--scrollbar-thumb-hover)",
           },
-      });
-      addUtilities({
-        ".no-scrollbar": {
-          "scrollbar-width": "none",
-          "&::-webkit-scrollbar": {
-            display: "none",
-          },
-        },
       });
 
       // https://github.com/tailwindlabs/tailwindcss/discussions/12127
@@ -423,68 +278,6 @@ export default {
           "@supports not (overflow-wrap: anywhere)": {
             "word-break": "break-word",
           },
-        },
-      });
-
-      addUtilities({
-        ".no-number-spinner": {
-          MozAppearance: "textfield",
-          "&::-webkit-outer-spin-button": {
-            WebkitAppearance: "none !important",
-            margin: 0,
-          },
-          "&::-webkit-inner-spin-button": {
-            WebkitAppearance: "none !important",
-            margin: 0,
-          },
-        },
-      });
-
-      addUtilities({
-        ".text-security": {
-          textSecurity: "disc",
-          WebkitTextSecurity: "disc",
-          MozTextSecurity: "disc",
-        },
-      });
-
-      addUtilities({
-        ".display-sm": {
-          fontSize: "1rem", // 16px
-          lineHeight: "1.5rem", // 24px
-          fontWeight: "600", // semibold
-        },
-        ".display-base": {
-          fontSize: "1.5rem", // 24px
-          lineHeight: "2rem", // 32px
-          letterSpacing: "-0.01em", // tracking-tight
-        },
-        ".display-lg": {
-          fontSize: "1.875rem", // 30px
-          lineHeight: "2.375rem", // 38px
-          letterSpacing: "-0.01em", // tracking-tight
-        },
-        ".display-xl": {
-          fontSize: "2.25rem", // 36px
-          lineHeight: "2.75rem", // 44px
-          letterSpacing: "-0.01em", // tracking-tight
-        },
-        ".display-2xl": {
-          fontSize: "3rem", // 48px
-          lineHeight: "3.75rem", // 60px
-          letterSpacing: "-0.01em", // tracking-tight
-        },
-        ".caps-label-sm": {
-          fontSize: "0.875rem", // 14px
-          lineHeight: "1.25rem", // 20px
-          letterSpacing: "0.02625rem", // 0.42px
-          textTransform: "uppercase",
-        },
-        ".caps-label-xs": {
-          fontSize: "0.75rem", // 14px
-          lineHeight: "1.125rem", // 20px
-          letterSpacing: "0.0225rem", // 0.42px
-          textTransform: "uppercase",
         },
       });
     }),

@@ -156,13 +156,11 @@ function SelectionControl({
   indeterminate = false,
   label,
   onToggle,
-  showLabel = false,
 }: {
   checked: boolean;
   indeterminate?: boolean;
   label: string;
   onToggle: () => void;
-  showLabel?: boolean;
 }) {
   return (
     <button
@@ -170,16 +168,11 @@ function SelectionControl({
       role="checkbox"
       aria-checked={indeterminate ? "mixed" : checked}
       aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onToggle();
-      }}
-      onKeyDown={(event) => event.stopPropagation()}
+      onClick={onToggle}
       className={cn(
-        "text-muted-foreground inline-flex min-w-0 items-center gap-2 rounded-md text-xs font-medium outline-none",
+        "text-muted-foreground hover:text-foreground inline-flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-xs font-medium outline-none",
         "focus-visible:ring-primary/40 focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2",
-        "pointer-press:duration-150 pointer-press:scale-[0.97] transition-[color,scale] duration-100 [transition-timing-function:var(--ease-out)]",
-        showLabel && "hover:text-foreground px-1 py-1"
+        "pointer-press:duration-150 pointer-press:scale-[0.97] transition-[color,scale] duration-100 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none"
       )}
     >
       <span
@@ -198,7 +191,7 @@ function SelectionControl({
           <Check className="size-3" />
         )}
       </span>
-      {showLabel && <span className="truncate">{label}</span>}
+      <span className="truncate">{label}</span>
     </button>
   );
 }
@@ -552,7 +545,6 @@ export function ThreadList({
             size="sm"
             onClick={handleToggleManaging}
             aria-pressed={isManaging}
-            className="pointer-press:duration-150 pointer-press:scale-[0.97] transition-[color,background-color,border-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
           >
             <ListChecks className="size-4" />
             {isManaging ? "Done" : "Manage"}
@@ -571,7 +563,6 @@ export function ThreadList({
             indeterminate={someLoadedSelected}
             label={allLoadedSelected ? "Clear selection" : "Select loaded"}
             onToggle={handleToggleAllLoaded}
-            showLabel
           />
           <span className="text-muted-foreground ml-auto text-xs font-medium tabular-nums">
             {selectedThreads.length} selected
@@ -581,7 +572,7 @@ export function ThreadList({
             size="sm"
             disabled={selectedThreads.length === 0}
             onClick={() => setIsBatchDeleteOpen(true)}
-            className="pointer-press:duration-150 pointer-press:scale-[0.97] h-7 transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
+            className="h-7"
           >
             <Trash2 className="size-3.5" />
             Delete
@@ -766,7 +757,6 @@ export function ThreadList({
               variant="destructive"
               onClick={handleBatchDelete}
               disabled={isBatchDeleting || selectedThreads.length === 0}
-              className="pointer-press:duration-150 pointer-press:scale-[0.97] transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)]"
             >
               {isBatchDeleting && <Loader2 className="size-4 animate-spin" />}
               Delete {selectedThreads.length}

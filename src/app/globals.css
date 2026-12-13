@@ -131,9 +131,6 @@
     --aptiv-slate: var(--aptiv-raw-slate);
     --aptiv-turquoise-dark: var(--aptiv-raw-dark-turquoise);
     --aptiv-turquoise: var(--aptiv-raw-turquoise);
-    --aptiv-night: var(--aptiv-raw-night);
-    --aptiv-sky: var(--aptiv-raw-sky);
-    --aptiv-sky-strong: var(--aptiv-focus);
     --role-badge-user: var(--aptiv-action);
 
     /* Aptiv secondary colors are the base for the feature tints and ink. */
@@ -162,15 +159,11 @@
     --color-primary-hover: var(--aptiv-action-hover);
     --color-accent: var(--aptiv-accent);
     --color-accent-text: var(--aptiv-action);
-    --color-user-message: var(--aptiv-action);
     --color-user-message-bg: #ebf0f3;
-    --color-avatar-bg: var(--aptiv-subtle);
-    --color-secondary: var(--aptiv-action);
     --color-success: var(--aptiv-success);
     --color-warning: var(--aptiv-caution);
     --color-error: var(--aptiv-error);
     --color-background: var(--aptiv-canvas);
-    --color-subagent-hover: var(--aptiv-nav-hover);
     --color-surface: var(--aptiv-surface);
     --color-surface-alt: color-mix(
       in srgb,
@@ -199,44 +192,23 @@
 
     /* Aliases expected by tailwind.config.mjs textColor/backgroundColor/borderColor */
     --text-primary: var(--color-text-primary);
-    --text-secondary: var(--color-text-secondary);
-    --text-tertiary: var(--color-text-tertiary);
-    --text-quaternary: var(--aptiv-muted);
-    --text-disabled: var(--aptiv-disabled-label);
-    --text-placeholder: var(--aptiv-field-placeholder);
     --text-error: var(--color-error);
     --text-warning: var(--color-warning);
     --text-success: var(--color-success);
-    --text-purple: #6e3bb9;
     --text-brand-primary: var(--color-primary);
     --text-brand-secondary: var(--aptiv-action);
-    --text-brand-tertiary: var(--aptiv-muted);
-    --text-brand-disabled: var(--aptiv-disabled-label);
-    --text-status-green: var(--color-success);
     --text-status-orange: var(--aptiv-caution);
-    --text-status-yellow: var(--color-warning);
-    --text-status-red: var(--color-error);
     --text-button-primary: var(--aptiv-action-label);
 
     --bg-primary: var(--color-background);
-    --bg-primary_hover: var(--color-surface-alt);
     --bg-secondary: var(--color-surface);
-    --bg-secondary_hover: var(--color-surface-alt);
     --bg-tertiary: var(--color-surface-alt);
     --bg-quaternary: var(--aptiv-subtle);
-    --bg-brand-primary: var(--color-primary);
-    --bg-brand-primary_hover: var(--color-primary-hover);
-    --bg-brand-secondary: color-mix(
-      in srgb,
-      var(--color-primary) 12%,
-      transparent
-    );
     --bg-brand-tertiary: color-mix(
       in srgb,
       var(--color-primary) 6%,
       transparent
     );
-    --bg-purple: #efe6fb;
     --bg-success-primary: color-mix(
       in srgb,
       var(--color-success) 12%,
@@ -247,15 +219,12 @@
       var(--color-success) 20%,
       transparent
     );
-    --bg-success-strong: var(--color-success);
     --bg-error-primary: color-mix(in srgb, var(--color-error) 12%, transparent);
     --bg-error-secondary: color-mix(
       in srgb,
       var(--color-error) 20%,
       transparent
     );
-    --bg-error-strong: var(--color-error);
-    --bg-error-strong-hover: #b91c1c;
     --bg-warning-primary: color-mix(
       in srgb,
       var(--color-warning) 14%,
@@ -266,16 +235,12 @@
       var(--color-warning) 22%,
       transparent
     );
-    --bg-warning-strong: var(--color-warning);
 
     --border-primary: var(--color-border);
-    --border-secondary: var(--color-border-light);
-    --border-tertiary: var(--color-border-light);
     --border-strong: var(--aptiv-line);
     --border-error: color-mix(in srgb, var(--color-error) 40%, transparent);
     --border-error-strong: var(--color-error);
     --border-brand: var(--color-primary);
-    --border-brand-strong: var(--color-primary-dark);
     --border-brand-subtle: color-mix(
       in srgb,
       var(--color-primary) 25%,
@@ -283,18 +248,18 @@
     );
     --border-warning: color-mix(in srgb, var(--color-warning) 45%, transparent);
     --border-success: color-mix(in srgb, var(--color-success) 45%, transparent);
-    --border-purple: #c9a8f0;
-    --border-status-green: var(--color-success);
     --border-status-orange: var(--aptiv-orange);
-    --border-status-yellow: var(--color-warning);
-    --border-status-red: var(--color-error);
 
-    --scrollbar-thumb: #c9c7c2;
-    --scrollbar-thumb-hover: #a8a6a1;
-
-    /* Communications strip */
-    --comms-strip-bg: var(--color-surface);
-    --comms-strip-accent: var(--aptiv-orange);
+    --scrollbar-thumb: color-mix(
+      in srgb,
+      var(--aptiv-line) 55%,
+      var(--aptiv-canvas)
+    );
+    --scrollbar-thumb-hover: color-mix(
+      in srgb,
+      var(--aptiv-line) 82%,
+      var(--aptiv-canvas)
+    );
 
     /* Aptiv slider tokens (light) */
     --slider-track-bg: color-mix(in srgb, var(--aptiv-slate) 22%, transparent);
@@ -303,19 +268,13 @@
       var(--color-text-secondary) 62%,
       var(--color-surface)
     );
-    --slider-thumb-bg: #ffffff;
-
-    --white: #ffffff;
-    --black: #000000;
+    --slider-thumb-bg: var(--aptiv-surface);
 
     /* Typography */
     --font-family-base: var(--aptiv-family);
     --font-family-heading: var(--aptiv-family);
     --font-family-mono:
       "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas,
-      "Liberation Mono", "Courier New", monospace;
-    --font-family-brand-mono:
-      "Formular", "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas,
       "Liberation Mono", "Courier New", monospace;
 
     /* Font scale */
@@ -328,27 +287,10 @@
     --font-size-2xl: var(--aptiv-heading-3);
     --font-size-3xl: var(--aptiv-heading-2);
 
-    --font-weight-medium: 500;
-    --font-weight-semibold: 600;
-    --font-weight-bold: var(--aptiv-display-weight);
-
-    --line-height-tight: 1.2;
-    --line-height-normal: var(--aptiv-ui-leading);
-    --line-height-relaxed: 1.75;
-
-    /* Spacing */
-    --spacing-xs: var(--aptiv-gap-2xs);
-    --spacing-sm: var(--aptiv-gap-xs);
-    --spacing-md: var(--aptiv-gap);
-    --spacing-lg: var(--aptiv-gap-lg);
-    --spacing-xl: var(--aptiv-gap-xl);
-    --spacing-2xl: 3rem;
-
     /* Borders & shadows */
     --radius-sm: 0.375rem;
     --radius-md: var(--aptiv-radius);
     --radius-lg: var(--aptiv-panel-radius);
-    --radius-xl: 1.125rem;
     --radius-2xl: 1.375rem;
     --radius-full: 9999px;
 
@@ -359,18 +301,12 @@
     --shadow-md:
       0 2px 4px color-mix(in srgb, var(--shadow-ink) 4%, transparent),
       0 12px 32px -12px color-mix(in srgb, var(--shadow-ink) 14%, transparent);
-    --shadow-lg: var(--aptiv-shadow-overlay);
-    --shadow-xl: var(--aptiv-shadow-overlay);
 
-    --transition-base: var(--aptiv-motion) var(--aptiv-timing);
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
     /* Layout */
-    --sidebar-width: 320px;
-    --sidebar-collapsed-width: 60px;
     --header-height: 52px;
-    --panel-width: 40vw;
     --chat-max-width: 48rem;
     --composer-radius: 1.5rem;
 
@@ -396,11 +332,6 @@
     --input: var(--aptiv-field-border);
     --ring: var(--aptiv-field-ring);
     --sidebar: var(--color-surface-alt);
-    --chart-1: var(--aptiv-chart-a);
-    --chart-2: var(--aptiv-chart-b);
-    --chart-3: var(--aptiv-chart-c);
-    --chart-4: var(--aptiv-chart-d);
-    --chart-5: var(--aptiv-caution);
 
     /* Code surfaces and syntax colors share the active page theme. */
     --code-block-bg: #f0f3f6;
@@ -431,12 +362,6 @@
     --color-user-message-bg: #1f2835;
 
     --shadow-ink: var(--aptiv-raw-black);
-    --text-purple: #dac6f8;
-    --bg-purple: #30283d;
-    --border-purple: #7d5abf;
-    --bg-error-strong-hover: #ffcbcd;
-    --scrollbar-thumb: #545761;
-    --scrollbar-thumb-hover: #838795;
     --slider-track-bg: color-mix(in srgb, var(--aptiv-slate) 14%, transparent);
     --slider-thumb-bg: var(--aptiv-text);
 
@@ -748,14 +673,6 @@
   color: var(--color-accent-text);
 }
 
-.aptiv-rule {
-  display: block;
-  width: 28px;
-  height: 2px;
-  margin: 6px 0 12px;
-  background: var(--aptiv-orange);
-}
-
 /* Accent families link each prompt with the corresponding route. */
 :is(.starter-card, .workflow-paths path):nth-child(1),
 [data-accent="conversation"] {
@@ -846,12 +763,16 @@
   background-color: var(--feature-ink);
 }
 
-.settings-panel [data-slot="panel-tab"][aria-selected="true"] {
+.settings-panel
+  [data-slot="settings-nav"]
+  [data-slot="panel-tab"][aria-selected="true"] {
   background: var(--feature-surface);
 }
 
 /* Keep the selected section identifiable independently of its tint. */
-.settings-panel [data-slot="panel-tab"][aria-selected="true"]::after {
+.settings-panel
+  [data-slot="settings-nav"]
+  [data-slot="panel-tab"][aria-selected="true"]::after {
   content: "";
   position: absolute;
   bottom: 0;
@@ -862,7 +783,10 @@
   background: var(--feature-ink);
 }
 
-.settings-panel [data-slot="panel-tab"][aria-selected="true"] svg {
+.settings-panel
+  [data-slot="settings-nav"]
+  [data-slot="panel-tab"][aria-selected="true"]
+  svg {
   color: var(--feature-ink);
 }
 
@@ -1735,25 +1659,6 @@
     transform 100ms var(--ease-out);
 }
 
-.auth-theme-toggle .auth-icon {
-  grid-area: 1 / 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  [data-pointer-input] .auth-theme-toggle .auth-icon {
-    transition: opacity var(--aptiv-transition) var(--ease-out);
-  }
-}
-
-.auth-theme-toggle .auth-icon--sun,
-.dark .auth-theme-toggle .auth-icon--moon {
-  opacity: 0;
-}
-
-.dark .auth-theme-toggle .auth-icon--sun {
-  opacity: 1;
-}
-
 .auth-panel__content {
   display: flex;
   flex: 1;
@@ -2337,30 +2242,6 @@
   }
 }
 
-/* ─── Scrollbar ─────────────────────────────────────────────────────── */
-.scrollbar-pretty {
-  overflow-y: scroll;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) transparent;
-}
-
-.scrollbar-pretty::-webkit-scrollbar {
-  width: 5px;
-}
-
-.scrollbar-pretty::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-pretty::-webkit-scrollbar-thumb {
-  background-color: var(--color-border);
-  border-radius: 9999px;
-}
-
-.scrollbar-pretty::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-text-tertiary);
-}
-
 /* Keep content visible while the panel enters. Tab changes animate the
    summary alone so form state and scroll position survive navigation. */
 @media (prefers-reduced-motion: no-preference) {
@@ -2522,23 +2403,4 @@
   font-size: 0.9em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-/* ─── Diff highlighting ─────────────────────────────────────────────── */
-.word-added {
-  background-color: var(--bg-success-primary);
-  color: var(--aptiv-success);
-  padding: 2px 4px;
-  border-radius: 3px;
-  font-weight: 600;
-}
-
-.word-removed {
-  background-color: var(--bg-error-primary);
-  color: var(--aptiv-error);
-  padding: 2px 4px;
-  border-radius: 3px;
-  font-weight: 600;
-  text-decoration: line-through;
-  text-decoration-color: var(--aptiv-error);
 }

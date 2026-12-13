@@ -24,9 +24,7 @@ export function useMenuTrigger(open: () => void) {
 }
 
 /** Return enabled, currently rendered menu items inside a Radix popover menu. */
-export function focusableMenuItems(
-  menu: HTMLElement | null
-): HTMLButtonElement[] {
+function focusableMenuItems(menu: HTMLElement | null): HTMLButtonElement[] {
   return Array.from(
     menu?.querySelectorAll<HTMLButtonElement>(
       '[role="menuitem"]:not(:disabled)'
