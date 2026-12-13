@@ -85,7 +85,7 @@ function TargetRow({
         onClick={onToggle}
         className={cn(
           "focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.99] flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
-          blocked ? "cursor-not-allowed opacity-55" : "hover:bg-card"
+          blocked ? "cursor-not-allowed opacity-55" : "hover:bg-muted/60"
         )}
       >
         {checked ? (
@@ -186,7 +186,7 @@ function BatchCard({
       {/* Transform-based progress keeps the transition on the compositor and
           avoids relayout on every poll update. */}
       <div
-        className="bg-card mt-2 h-1.5 w-full overflow-hidden rounded-full"
+        className="bg-muted mt-2 h-1.5 w-full overflow-hidden rounded-full"
         role="progressbar"
         aria-valuenow={progress.percent}
         aria-valuemin={0}

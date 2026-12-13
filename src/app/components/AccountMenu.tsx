@@ -63,6 +63,7 @@ export function AccountMenu({
           ref={triggerRef}
           id={`${id}-trigger`}
           variant={toolbar ? "ghost" : "outline"}
+          size={toolbar ? "toolbar" : "default"}
           type="button"
           {...triggerProps}
           aria-haspopup="menu"
@@ -70,7 +71,7 @@ export function AccountMenu({
           className={cn(
             "min-h-touch gap-2 pr-3 pl-2",
             toolbar &&
-              "h-touch min-w-touch max-md:size-touch rounded-full border-0 bg-transparent px-2 shadow-none max-md:gap-0 max-md:p-0",
+              "max-md:size-touch rounded-full border-0 bg-transparent px-2 shadow-none max-md:gap-0 max-md:p-0",
             open && "bg-accent text-accent-foreground ring-border ring-1"
           )}
         >

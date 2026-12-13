@@ -12,7 +12,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-sm hover:bg-(--aptiv-button-hover) active:bg-(--aptiv-button-pressed) disabled:bg-(--aptiv-button-disabled) disabled:text-(--aptiv-button-disabled-fg) disabled:opacity-100",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90 focus-visible:ring-destructive/25 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-destructive-foreground shadow-none hover:bg-destructive/90",
         outline:
           "border border-border bg-card text-foreground shadow-sm hover:border-brand hover:bg-accent hover:text-accent-foreground",
         secondary:
@@ -24,6 +24,7 @@ const buttonVariants = cva(
         default: "h-touch px-4 py-2 has-[>svg]:px-3",
         sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
         lg: "h-12 rounded-md px-6 has-[>svg]:px-4",
+        toolbar: "h-touch min-w-touch px-3",
         icon: "size-9",
       },
     },

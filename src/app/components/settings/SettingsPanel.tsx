@@ -119,6 +119,7 @@ export function SettingsPanel<Id extends string>({
         )}
       >
         <div
+          data-slot="settings-nav"
           className={cn(
             "bg-card shrink-0",
             layout === "rail" &&

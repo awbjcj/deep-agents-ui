@@ -544,13 +544,20 @@ function DeviceAuthorization({
           size="sm"
           variant="outline"
           onClick={() => void copy()}
-          aria-label="Copy device code"
         >
           <CopyFeedback
             copied={copied}
             icon={Clipboard}
           />
+          <span className="sr-only"> device code</span>
         </Button>
+        <span
+          role="status"
+          aria-live="polite"
+          className="sr-only"
+        >
+          {copied ? "Device code copied" : ""}
+        </span>
       </div>
       {safeVerificationUrl ? (
         <Button

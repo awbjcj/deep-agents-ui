@@ -55,7 +55,7 @@ export default function RootLayout({
         />
         <link
           rel="preload"
-          href="/fonts/Formular-Light.woff2"
+          href="/fonts/Formular-Medium.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

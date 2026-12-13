@@ -314,56 +314,58 @@ export function ReferenceInput({
           />
         </SuggestionPanel>
       )}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
+      <div className="relative min-w-0">
         <div
-          ref={highlightRef}
-          className={cn(textLayout, "text-transparent")}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          <SkillReferenceText
-            text={value}
-            references={skillReferences}
-            fileReferences={fileReferences}
-            decorationOnly
-          />
-          {"\n"}
+          <div
+            ref={highlightRef}
+            className={cn(textLayout, "text-transparent")}
+          >
+            <SkillReferenceText
+              text={value}
+              references={skillReferences}
+              fileReferences={fileReferences}
+              decorationOnly
+            />
+            {"\n"}
+          </div>
         </div>
+        <textarea
+          ref={inputRef}
+          value={value}
+          onChange={(event) => {
+            setDismissed(null);
+            onChange(event.target.value);
+            updateSelection();
+          }}
+          onSelect={updateSelection}
+          onFocus={() => {
+            setFocused(true);
+            updateSelection();
+          }}
+          onKeyDown={handleKeyDown}
+          onScroll={(event) => {
+            if (highlightRef.current)
+              highlightRef.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
+          }}
+          aria-label="Message"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-controls={mode ? listId : undefined}
+          aria-activedescendant={activeId}
+          aria-describedby={`${id}-hint`}
+          placeholder={
+            isLoading ? "Add a follow-up…" : "Ask a question or start a task…"
+          }
+          className={cn(
+            textLayout,
+            "text-foreground placeholder:text-muted-foreground relative block field-sizing-content max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0 [@media(max-height:640px)]:min-h-14"
+          )}
+          rows={1}
+        />
       </div>
-      <textarea
-        ref={inputRef}
-        value={value}
-        onChange={(event) => {
-          setDismissed(null);
-          onChange(event.target.value);
-          updateSelection();
-        }}
-        onSelect={updateSelection}
-        onFocus={() => {
-          setFocused(true);
-          updateSelection();
-        }}
-        onKeyDown={handleKeyDown}
-        onScroll={(event) => {
-          if (highlightRef.current)
-            highlightRef.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
-        }}
-        aria-label="Message"
-        aria-autocomplete="list"
-        aria-haspopup="listbox"
-        aria-controls={mode ? listId : undefined}
-        aria-activedescendant={activeId}
-        aria-describedby={`${id}-hint`}
-        placeholder={
-          isLoading ? "Add a follow-up…" : "Ask a question or start a task…"
-        }
-        className={cn(
-          textLayout,
-          "text-foreground placeholder:text-muted-foreground relative block field-sizing-content max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0 [@media(max-height:640px)]:min-h-14"
-        )}
-        rows={1}
-      />
       <span
         id={`${id}-hint`}
         className="sr-only"

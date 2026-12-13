@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   CheckCircle,
   Circle,
@@ -65,6 +72,10 @@ export function ConversationWorkPanel({
   }, [todos]);
 
   const total = todos.length;
+  useEffect(() => {
+    if (selection === "tasks" && total === 0) setSelection(null);
+  }, [selection, total]);
+
   if (!total && !fileCount) return null;
 
   // An optimistic last-file deletion may fail. Restore the user's selection

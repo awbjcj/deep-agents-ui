@@ -20,9 +20,9 @@ export function HeaderButton({
   const control = (
     <Button
       variant={variant}
-      size={iconOnly ? "icon" : "default"}
+      size={iconOnly ? "icon" : "toolbar"}
       className={cn(
-        "h-touch min-w-touch gap-2 rounded-full border-0 px-3 text-xs shadow-none",
+        "gap-2 rounded-full border-0 text-xs shadow-none",
         "aria-pressed:bg-accent aria-pressed:text-aptiv-action [&_svg]:size-[18px]",
         iconOnly && "size-touch p-0",
         className
