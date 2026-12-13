@@ -186,7 +186,10 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
           await page.evaluate(() =>
             localStorage.setItem("vsda_token_setup_dismissed_account-b", "1")
           );
-          await page.getByRole("button", { name: "Account settings" }).click();
+          await page.getByRole("button", { name: /Account menu for/ }).click();
+          await page
+            .getByRole("menuitem", { name: "Account settings", exact: true })
+            .click();
           const dialog = page.getByRole("dialog", {
             name: "Account",
             exact: true,
@@ -889,7 +892,10 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
           await page
             .getByRole("button", { name: "Workspace", exact: true })
             .click();
-          await page.getByRole("button", { name: "Account settings" }).click();
+          await page.getByRole("button", { name: /Account menu for/ }).click();
+          await page
+            .getByRole("menuitem", { name: "Account settings", exact: true })
+            .click();
           const dialog = page.getByRole("dialog", {
             name: "Account",
             exact: true,

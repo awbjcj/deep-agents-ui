@@ -912,7 +912,10 @@ test(
         )
       );
       policy.switchAccountOnProfileUpdate("switched-admin-account");
-      await page.getByRole("button", { name: "Account settings" }).click();
+      await page.getByRole("button", { name: /Account menu for/ }).click();
+      await page
+        .getByRole("menuitem", { name: "Account settings", exact: true })
+        .click();
       const accountDialog = page.getByRole("dialog", { name: "Account" });
       await accountDialog.getByLabel("New username").fill("switched-admin");
       await accountDialog

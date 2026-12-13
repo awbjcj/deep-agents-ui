@@ -122,6 +122,10 @@
 
   /* ─── Aptiv brand tokens (light mode) ─────────────────────────────── */
   :root {
+    /* Refined workbench surfaces: subtle cool-stone canvas so white cards lift cleanly. */
+    --aptiv-canvas: #f4f6f8;
+    --aptiv-subtle: #edf1f4;
+
     /* The kit owns both palettes. Legacy utilities and shadcn use the same roles. */
     --aptiv-orange: var(--aptiv-accent);
     --aptiv-slate: var(--aptiv-raw-slate);
@@ -159,7 +163,7 @@
     --color-accent: var(--aptiv-accent);
     --color-accent-text: var(--aptiv-action);
     --color-user-message: var(--aptiv-action);
-    --color-user-message-bg: var(--conversation-surface);
+    --color-user-message-bg: #ebf0f3;
     --color-avatar-bg: var(--aptiv-subtle);
     --color-secondary: var(--aptiv-action);
     --color-success: var(--aptiv-success);
@@ -170,17 +174,17 @@
     --color-surface: var(--aptiv-surface);
     --color-surface-alt: color-mix(
       in srgb,
-      var(--aptiv-subtle) 68%,
+      var(--aptiv-subtle) 78%,
       var(--aptiv-canvas)
     );
     --color-border: color-mix(
       in srgb,
-      var(--aptiv-line) 25%,
+      var(--aptiv-line) 32%,
       var(--aptiv-surface)
     );
     --color-border-light: color-mix(
       in srgb,
-      var(--aptiv-line) 16%,
+      var(--aptiv-line) 20%,
       var(--aptiv-surface)
     );
     --color-text-primary: var(--aptiv-text);
@@ -365,9 +369,9 @@
     /* Layout */
     --sidebar-width: 320px;
     --sidebar-collapsed-width: 60px;
-    --header-height: 64px;
+    --header-height: 52px;
     --panel-width: 40vw;
-    --chat-max-width: 56rem;
+    --chat-max-width: 48rem;
     --composer-radius: 1.5rem;
 
     /* Complete color values keep Tailwind opacity modifiers theme-aware. */
@@ -399,9 +403,9 @@
     --chart-5: var(--aptiv-caution);
 
     /* Code surfaces and syntax colors share the active page theme. */
-    --code-block-bg: #f6f7f8;
+    --code-block-bg: #f0f3f6;
     --code-block-fg: #24292f;
-    --code-block-border: #d8dee4;
+    --code-block-border: #d4dce3;
     --code-comment: #57606a;
     --code-keyword: #6639ba;
     --code-string: #116329;
@@ -413,6 +417,19 @@
 
   /* ─── Aptiv brand tokens (dark mode) ──────────────────────────────── */
   .dark {
+    /* Calm, desaturated slate hierarchy for long workbench sessions. */
+    --aptiv-canvas: #11161e;
+    --aptiv-surface: #181f29;
+    --aptiv-subtle: #212a36;
+    --aptiv-text: #f3f6f9;
+    --aptiv-muted: #93a1ae;
+    --aptiv-action: #4cc9ba;
+    --aptiv-action-hover: #6ad7c9;
+    --aptiv-action-active: #3bb5a7;
+    --aptiv-action-label: #0b1416;
+    --aptiv-success: #6ee0a8;
+    --color-user-message-bg: #1f2835;
+
     --shadow-ink: var(--aptiv-raw-black);
     --text-purple: #dac6f8;
     --bg-purple: #30283d;
@@ -423,9 +440,9 @@
     --slider-track-bg: color-mix(in srgb, var(--aptiv-slate) 14%, transparent);
     --slider-thumb-bg: var(--aptiv-text);
 
-    --code-block-bg: #111111;
+    --code-block-bg: #0d1117;
     --code-block-fg: #e0e4eb;
-    --code-block-border: #2d2d2d;
+    --code-block-border: #26303d;
     --code-comment: #a0a7b4;
     --code-keyword: #d2a8ff;
     --code-string: #9ecea1;
@@ -471,7 +488,6 @@
     font-family: var(--font-family-heading);
     font-weight: 700;
     line-height: 1.15;
-    letter-spacing: -0.015em;
     color: var(--color-text-primary);
   }
 
@@ -482,21 +498,27 @@
 
   h1 {
     font-size: var(--font-size-3xl);
+    letter-spacing: -0.025em;
   }
   h2 {
     font-size: var(--font-size-2xl);
+    letter-spacing: -0.025em;
   }
   h3 {
     font-size: var(--font-size-xl);
+    letter-spacing: -0.015em;
   }
   h4 {
     font-size: var(--font-size-lg);
+    letter-spacing: -0.015em;
   }
   h5 {
     font-size: var(--font-size-base);
+    letter-spacing: 0;
   }
   h6 {
     font-size: var(--font-size-xs);
+    letter-spacing: 0;
   }
 
   p {
@@ -774,25 +796,35 @@
 .starter-card {
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 16%,
+    var(--feature-color) 7%,
     var(--aptiv-surface)
   );
   --feature-highlight: color-mix(
     in srgb,
-    var(--feature-color) 10%,
-    var(--feature-surface)
+    var(--feature-color) 11%,
+    var(--aptiv-surface)
   );
   --feature-border: color-mix(
     in srgb,
-    var(--feature-ink) 75%,
-    var(--feature-surface)
+    var(--aptiv-line) 42%,
+    var(--aptiv-surface)
   );
 }
 
 .dark :is([data-accent], .starter-card) {
   --feature-surface: color-mix(
     in srgb,
-    var(--feature-color) 24%,
+    var(--feature-color) 10%,
+    var(--aptiv-surface)
+  );
+  --feature-highlight: color-mix(
+    in srgb,
+    var(--feature-color) 15%,
+    var(--aptiv-surface)
+  );
+  --feature-border: color-mix(
+    in srgb,
+    var(--aptiv-line) 36%,
     var(--aptiv-surface)
   );
 }
@@ -837,12 +869,7 @@
 .settings-panel > header,
 .task-page > header,
 .thread-list > :first-child {
-  border-bottom-color: var(--feature-border);
-  background-image: linear-gradient(
-    110deg,
-    var(--feature-highlight),
-    transparent
-  );
+  border-bottom-color: var(--color-border);
 }
 
 @media (prefers-reduced-transparency: no-preference) {
@@ -867,39 +894,50 @@
   background-color: var(--card);
 }
 
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  .app-header {
+    background-color: color-mix(in srgb, var(--card) 84%, transparent);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+}
+
+.app-header button[data-accent] {
+  color: var(--muted-foreground);
+}
+
 .app-header button[data-accent] svg:first-child {
-  color: var(--feature-ink);
+  color: currentColor;
 }
 
 .app-header
   button[data-accent]:is([aria-pressed="true"], [aria-haspopup="dialog"]) {
-  background: var(--feature-surface);
+  background: var(--muted);
   color: var(--aptiv-text);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .app-header button[data-accent]:hover {
-    background: var(--feature-highlight);
+    background: var(--muted);
     color: var(--aptiv-text);
   }
 }
 
-/* Keep color around the first prompt and out of long reading sessions. */
+/* Keep color subtle around the first prompt and out of long reading sessions. */
 .welcome-canvas {
   background:
     radial-gradient(
       ellipse 45% 54% at 28% 24%,
-      color-mix(in srgb, var(--conversation-accent) 17%, transparent),
+      color-mix(in srgb, var(--conversation-accent) 5%, transparent),
       transparent
     ),
     radial-gradient(
       ellipse 40% 48% at 50% 13%,
-      color-mix(in srgb, var(--agent-accent) 13%, transparent),
+      color-mix(in srgb, var(--agent-accent) 5%, transparent),
       transparent
     ),
     radial-gradient(
       ellipse 45% 56% at 74% 29%,
-      color-mix(in srgb, var(--workspace-accent) 18%, transparent),
+      color-mix(in srgb, var(--workspace-accent) 5%, transparent),
       transparent
     ),
     var(--background);
@@ -985,13 +1023,13 @@
   position: relative;
   isolation: isolate;
   border: 1px solid var(--feature-border);
-  background: var(--feature-surface);
+  background: var(--card);
   color: var(--aptiv-text);
   box-shadow: var(--shadow-sm);
 }
 
 .starter-arrow {
-  color: var(--feature-ink);
+  color: var(--muted-foreground);
 }
 
 .starter-card::before {
@@ -999,9 +1037,9 @@
   position: absolute;
   inset: -1px;
   z-index: -1;
-  border: 1px solid var(--feature-ink);
+  border: 1px solid var(--border-strong);
   border-radius: inherit;
-  background: var(--feature-highlight);
+  background: var(--feature-surface);
   opacity: 0;
 }
 
@@ -1141,7 +1179,7 @@
 
 .composer-surface {
   position: relative;
-  border: 1px solid color-mix(in srgb, var(--aptiv-action) 32%, var(--card));
+  border: 1px solid var(--border);
   border-radius: var(--composer-radius);
   box-shadow: var(--shadow-md);
 }
@@ -2328,18 +2366,20 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-pointer-input] .settings-description,
   [data-pointer-input] .disclosure-card[open] > summary + div,
+  [data-pointer-input] .disclosure-reveal,
   .task-page > header + div {
     transition:
-      opacity var(--aptiv-motion) var(--ease-out),
-      translate var(--aptiv-motion) var(--ease-out);
+      opacity var(--aptiv-transition) var(--ease-out),
+      translate var(--aptiv-transition) var(--ease-out);
   }
 
   @starting-style {
     [data-pointer-input] .settings-description,
     [data-pointer-input] .disclosure-card[open] > summary + div,
+    [data-pointer-input] .disclosure-reveal,
     .task-page > header + div {
       opacity: 0;
-      translate: 0 4px;
+      translate: 0 3px;
     }
   }
 }

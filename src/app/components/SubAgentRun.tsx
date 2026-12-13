@@ -46,7 +46,12 @@ export const SubAgentRun = memo(function SubAgentRun({
   threadRatings,
   onUseEvidence,
 }: SubAgentRunProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(
+    () =>
+      subAgent.status === "pending" ||
+      subAgent.status === "active" ||
+      subAgent.status === "waiting"
+  );
   const [view, setView] = useState<SubAgentView | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const fullscreen = view === "fullscreen";
@@ -194,7 +199,7 @@ export const SubAgentRun = memo(function SubAgentRun({
           </Button>
         </div>
         {expanded && view === null && (
-          <div className="border-border/70 bg-muted/30 border-t">
+          <div className="disclosure-reveal border-border/70 bg-muted/30 border-t">
             {activity}
           </div>
         )}

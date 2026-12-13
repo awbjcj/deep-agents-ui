@@ -793,8 +793,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                 }
                 className={cn(
                   "size-9 shrink-0 rounded-full font-medium sm:size-10 [&_svg]:size-5",
-                  !isLoading &&
-                    "disabled:bg-primary/15 disabled:text-aptiv-action disabled:shadow-none"
+                  !(isLoading && !showDelivery) &&
+                    "bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/85 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
                 )}
                 disabled={
                   isStopping || ((!isLoading || showDelivery) && sendDisabled)

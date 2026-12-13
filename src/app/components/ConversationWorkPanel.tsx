@@ -34,9 +34,9 @@ const taskGroups = [
 ] as const;
 
 const trigger =
-  "group focus-visible:ring-ring hover:bg-(--feature-surface) aria-expanded:bg-(--feature-surface) flex min-h-touch cursor-pointer items-center gap-2 rounded-xl px-2 text-left text-sm font-medium focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-safe:in-data-pointer-input:transition-colors @[26rem]/composer:px-3";
+  "group focus-visible:ring-ring hover:bg-muted/80 aria-expanded:bg-muted flex min-h-touch cursor-pointer items-center gap-2 rounded-xl px-2 text-left text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-safe:in-data-pointer-input:transition-colors @[26rem]/composer:px-3";
 const count =
-  "bg-(--feature-surface) text-(--feature-ink) group-aria-expanded:bg-(--feature-ink) group-aria-expanded:text-card inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums";
+  "bg-muted text-muted-foreground group-aria-expanded:bg-foreground group-aria-expanded:text-background inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold tabular-nums";
 
 /** Keep both disclosure buttons mounted so opening the panel preserves focus. */
 export function ConversationWorkPanel({
@@ -127,7 +127,10 @@ export function ConversationWorkPanel({
             <TaskIcon
               size={17}
               aria-hidden="true"
-              className={cn("shrink-0 text-(--feature-ink)", compactIcons)}
+              className={cn(
+                "text-muted-foreground group-aria-expanded:text-foreground shrink-0",
+                compactIcons
+              )}
             />
             {done === total && !open ? (
               <span className="min-w-0 flex-1 text-balance">
@@ -176,7 +179,10 @@ export function ConversationWorkPanel({
             <Folder
               size={17}
               aria-hidden="true"
-              className={cn("text-(--feature-ink)", compactIcons)}
+              className={cn(
+                "text-muted-foreground group-aria-expanded:text-foreground",
+                compactIcons
+              )}
             />
             Files
             <span className={count}>{fileCount}</span>
@@ -200,7 +206,7 @@ export function ConversationWorkPanel({
       {open && (
         <div
           id={panelId}
-          className="px-4 py-3"
+          className="disclosure-reveal px-4 py-3"
         >
           {open === "files"
             ? children

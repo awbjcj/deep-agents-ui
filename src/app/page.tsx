@@ -55,7 +55,6 @@ import {
   MessagesSquare,
   Shield,
   SquarePen,
-  UserCog,
   CalendarClock,
   GitBranch,
   AlertTriangle,
@@ -568,7 +567,7 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="app-header relative z-40 flex min-h-16 shrink-0 flex-col gap-1 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-4">
+        <header className="app-header relative z-40 flex min-h-13 shrink-0 flex-col gap-1 px-3 py-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-3">
           <div className="min-h-touch flex min-w-0 items-center gap-1 lg:gap-2 xl:gap-4">
             <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
               <AptivLogo />
@@ -768,22 +767,8 @@ function HomePageInner({
                 </TooltipContent>
               </Tooltip>
             )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HeaderButton
-                  variant="ghost"
-                  iconOnly
-                  onClick={() => setAccountDialogOpen(true)}
-                  aria-label="Account settings"
-                  className="text-muted-foreground hover:text-foreground max-md:hidden"
-                >
-                  <UserCog className="h-4 w-4" />
-                </HeaderButton>
-              </TooltipTrigger>
-              <TooltipContent>Account settings</TooltipContent>
-            </Tooltip>
             <HeaderButton
-              variant="default"
+              variant="secondary"
               onClick={() => {
                 void setThreadId(null);
                 refreshNotifications();
@@ -791,7 +776,7 @@ function HomePageInner({
               disabled={!threadId}
               hint="New Thread"
               aria-label="New Thread"
-              className="max-lg:size-touch max-lg:p-0"
+              className="text-foreground bg-muted/80 hover:bg-muted disabled:bg-muted/40 disabled:text-muted-foreground max-lg:size-touch max-lg:p-0"
             >
               <SquarePen
                 className="h-4 w-4"

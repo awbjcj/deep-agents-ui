@@ -126,10 +126,7 @@ export function AccountMenu({
               close();
               onOpenSettings();
             }}
-            className={cn(
-              "min-h-touch hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm outline-none",
-              toolbar && "md:hidden"
-            )}
+            className="min-h-touch hover:bg-accent focus-visible:bg-accent flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm outline-none"
           >
             <UserCog
               className="size-4"

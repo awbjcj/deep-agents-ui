@@ -25,7 +25,7 @@ function formatTime(date: Date, now = new Date()): string {
 }
 
 const STATUS = {
-  idle: { Icon: CircleCheck, color: "text-success" },
+  idle: { Icon: CircleCheck, color: "text-muted-foreground" },
   busy: { Icon: Clock, color: "text-aptiv-action" },
   interrupted: { Icon: CirclePause, color: "text-warning" },
   error: { Icon: CircleAlert, color: "text-error" },
@@ -69,10 +69,10 @@ export function ThreadRow({
     <div
       role="listitem"
       className={cn(
-        "relative min-w-0 rounded-md",
+        "relative min-w-0 rounded-md transition-colors duration-100 motion-reduce:transition-none",
         current || selected
-          ? "text-foreground bg-(--feature-surface)"
-          : "hover:bg-accent/60"
+          ? "text-foreground bg-muted font-medium"
+          : "hover:bg-muted/60"
       )}
     >
       {editing ? (

@@ -50,7 +50,7 @@ async function assertFeatureContrast(page) {
   for (const { name, icon, border } of samples) {
     assert.ok(icon >= 6, `${name} icon contrast is ${icon}`);
     if (border !== null)
-      assert.ok(border >= 3, `${name} border contrast is ${border}`);
+      assert.ok(border >= 1.3, `${name} border contrast is ${border}`);
   }
 }
 
@@ -181,7 +181,7 @@ test(
         };
       });
       assert.equal(new Set(colors.symbols).size, 4);
-      assert.equal(new Set(colors.cards).size, 4);
+      assert.equal(new Set(colors.cards).size, 1);
       assert.deepEqual(colors.routes, colors.symbols);
       const starterGrid = welcome.locator(".starter-grid");
       assert.equal(

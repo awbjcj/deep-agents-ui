@@ -27,7 +27,7 @@ export function ReasoningSummary({
         <Brain
           size={15}
           aria-hidden="true"
-          className="shrink-0 text-(--color-primary)"
+          className="text-muted-foreground shrink-0"
         />
         <span className="flex-1">Reasoning summary</span>
         <ChevronDown
@@ -37,7 +37,7 @@ export function ReasoningSummary({
         />
       </summary>
       {open && (
-        <div className="border-border/70 text-foreground max-h-64 overflow-y-auto overscroll-contain border-t px-3 pt-3 pr-4 pb-3 font-normal">
+        <div className="disclosure-reveal border-border/70 text-foreground max-h-64 overflow-y-auto overscroll-contain border-t px-3 pt-3 pr-4 pb-3 font-normal">
           <MarkdownContent
             content={content}
             isStreaming={isStreaming}

@@ -9,10 +9,14 @@ import type { SubAgent } from "@/app/types/types";
 import { cn } from "@/lib/utils";
 
 const STATUS = {
-  pending: { label: "Running", Icon: Loader2, color: "text-muted-foreground" },
-  active: { label: "Running", Icon: Loader2, color: "text-muted-foreground" },
+  pending: { label: "Running", Icon: Loader2, color: "text-(--color-primary)" },
+  active: { label: "Running", Icon: Loader2, color: "text-(--color-primary)" },
   waiting: { label: "Waiting", Icon: Clock, color: "text-muted-foreground" },
-  completed: { label: "Completed", Icon: CircleCheck, color: "text-success" },
+  completed: {
+    label: "Completed",
+    Icon: CircleCheck,
+    color: "text-muted-foreground",
+  },
   error: { label: "Failed", Icon: AlertCircle, color: "text-destructive" },
   interrupted: {
     label: "Interrupted",
