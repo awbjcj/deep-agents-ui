@@ -36,7 +36,7 @@ export const OPTION_TILE_TONE = {
   neutral:
     "bg-muted text-muted-foreground group-[[data-highlighted][data-state=unchecked]]:text-foreground group-data-[state=checked]:bg-foreground group-data-[state=checked]:text-background",
   primary:
-    "bg-primary/10 text-(--color-primary) group-[[data-highlighted][data-state=unchecked]]:bg-primary/15 group-data-[state=checked]:bg-(--color-primary) group-data-[state=checked]:text-white",
+    "bg-primary/10 text-(--color-primary) group-[[data-highlighted][data-state=unchecked]]:bg-primary/15 group-data-[state=checked]:bg-(--color-primary) group-data-[state=checked]:text-primary-foreground",
   destructive:
     "bg-destructive/10 text-destructive group-[[data-highlighted][data-state=unchecked]]:bg-destructive/15 group-data-[state=checked]:bg-destructive group-data-[state=checked]:text-destructive-foreground",
 } as const;
