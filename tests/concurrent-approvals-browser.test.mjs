@@ -1075,3 +1075,43 @@ test(
     assert.deepEqual(pageErrors, []);
   }
 );
+
+test(
+  "Allow reads leaves a large Jira log for the user alongside automatic reads",
+  options,
+  async (t) => {
+    const log = review(secondId, "get_jira_attachment");
+    log.value.action_requests[0].args = {
+      ticket_key: "ABC-7",
+      attachment_id: "42",
+      log_analysis: { filename: "capture.mf4", size_bytes: 10000001 },
+    };
+    log.value.review_configs[0].requires_human_approval = true;
+    const { page, submissions, pageErrors } = await fixture(t, {
+      old: [review(firstId, "search_jira_tickets"), log],
+    });
+    const prompt = page.getByRole("article", {
+      name: "Approval for get_jira_attachment",
+    });
+    await page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await page.getByRole("option", { name: /^Allow reads/ }).click();
+    await page
+      .getByRole("article", { name: "Approval for search_jira_tickets" })
+      .waitFor({ state: "detached" });
+    await prompt.waitFor();
+    assert.deepEqual(
+      submissions.map((s) => Object.keys(s.command.resume)),
+      [[firstId]]
+    );
+    assert.equal(
+      await prompt.getByRole("button", { name: "Edit", exact: true }).count(),
+      0
+    );
+    await prompt.getByRole("button", { name: "Approve", exact: true }).click();
+    await prompt.waitFor({ state: "detached" });
+    assert.deepEqual(submissions[1].command.resume, {
+      [secondId]: { decisions: [{ type: "approve" }] },
+    });
+    assert.deepEqual(pageErrors, []);
+  }
+);
