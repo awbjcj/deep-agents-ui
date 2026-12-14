@@ -1114,7 +1114,10 @@ test(
             "/request-hub-desktop.png",
         });
       }
+      // Wait for the nested dialog to own keyboard focus before dismissing it.
+      await desktopHub.locator(":focus").waitFor();
       await notices.keyboard.press("Escape");
+      await desktopHub.waitFor({ state: "hidden" });
       await notices.getByRole("tab", { name: "Privacy" }).click();
       await notices.getByText("new@aptiv.com", { exact: true }).waitFor();
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {
