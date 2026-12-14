@@ -120,3 +120,22 @@ test("cancelling an approval during retry backoff prevents a second checkpoint G
   await assert.rejects(pending, { name: "AbortError" });
   assert.equal(attempts, 1);
 });
+
+test("conflicting reviews under one ID cannot pass preflight", async () => {
+  const { currentApprovalDecisions } =
+    await import("../src/app/utils/interruptResume.ts");
+  const read = {
+    id: "one",
+    value: { action_requests: [{ name: "search", args: {} }] },
+  };
+  const write = {
+    id: "one",
+    value: { action_requests: [{ name: "send_email", args: {} }] },
+  };
+  const conflicts = pendingApprovalInterrupts({
+    tasks: [{ interrupts: [write] }, { interrupts: [read] }],
+  });
+  const resume = { one: { decisions: [{ type: "approve" }] } };
+  assert.deepEqual(currentApprovalDecisions(resume, [read], conflicts), {});
+  assert.deepEqual(currentApprovalDecisions(resume, conflicts, [read]), {});
+});

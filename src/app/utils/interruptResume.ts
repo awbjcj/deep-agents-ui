@@ -63,7 +63,7 @@ export function validateResumeIds(ids: readonly string[]): void {
 export function pendingApprovalInterrupts(
   state: unknown
 ): { id: string; value?: unknown }[] {
-  const found = new Map<string, { id: string; value?: unknown }>();
+  const found: { id: string; value?: unknown }[] = [];
   const visit = (value: unknown): void => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return;
     const node = value as Record<string, unknown>;
@@ -72,7 +72,7 @@ export function pendingApprovalInterrupts(
         if (item && typeof item === "object" && !Array.isArray(item)) {
           const interrupt = item as { id?: unknown };
           if (typeof interrupt.id === "string" && interrupt.id)
-            found.set(interrupt.id, item as { id: string; value?: unknown });
+            found.push(item as { id: string; value?: unknown });
         }
       }
     }
@@ -80,7 +80,7 @@ export function pendingApprovalInterrupts(
     visit(node.state);
   };
   visit(state);
-  return [...found.values()];
+  return distinctApprovalReviews(found);
 }
 
 function reviewValue(value: unknown): unknown {
@@ -142,14 +142,35 @@ export function approvalReviewKey(interrupt: ApprovalInterrupt): string {
   );
 }
 
+/** Parallel tasks can surface the same review more than once. Preserve
+ * conflicting versions so they cannot pass automatic approval or preflight. */
+export function distinctApprovalReviews<T extends ApprovalInterrupt>(
+  reviews: readonly T[]
+): T[] {
+  const seen = new Set<string>();
+  return reviews.filter((review) => {
+    if (!review.id) return true;
+    const key = approvalReviewKey(review);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** Keep only decisions whose reviewed interrupt is still the same on the server. */
 export function currentApprovalDecisions(
   resume: ApprovalDecisions,
   reviewed: readonly ApprovalInterrupt[],
   current: readonly ApprovalInterrupt[]
 ): ApprovalDecisions {
-  const old = new Map(reviewed.map((item) => [item.id, item]));
-  const live = new Map(current.map((item) => [item.id, item]));
+  const byId = (items: readonly ApprovalInterrupt[]) => {
+    const result = new Map<string, ApprovalInterrupt | null>();
+    for (const item of items)
+      if (item.id) result.set(item.id, result.has(item.id) ? null : item);
+    return result;
+  };
+  const old = byId(reviewed);
+  const live = byId(current);
   return Object.fromEntries(
     Object.entries(resume).filter(([id]) => {
       const before = old.get(id);

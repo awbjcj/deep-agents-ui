@@ -22,6 +22,7 @@ import {
   ApprovalPreflightError,
   ApprovalReviewError,
   currentApprovalDecisions,
+  distinctApprovalReviews,
   pendingApprovalInterrupts,
   readApprovalCheckpoint,
   validateResumeIds,
@@ -579,8 +580,10 @@ export function useChat({
       : undefined;
   // The SDK also reports a breakpoint when a checkpoint lists next nodes
   // without an interrupt. Only explicit interrupts need review controls.
-  const reviewInterrupts = stream.interrupts.filter(
-    (interrupt) => interrupt.id || interrupt.value !== undefined
+  const reviewInterrupts = distinctApprovalReviews(
+    stream.interrupts.filter(
+      (interrupt) => interrupt.id || interrupt.value !== undefined
+    )
   );
   const pendingApprovals = usePendingApprovals(
     reviewInterrupts,
