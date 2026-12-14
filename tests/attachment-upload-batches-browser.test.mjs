@@ -301,15 +301,19 @@ test(
 
       await reset();
       assert.ok(uploads.ACCEPT_ATTR.split(",").includes(".csv"));
+      assert.ok(uploads.ACCEPT_ATTR.split(",").includes(".mat"));
+      assert.ok(!uploads.SUPPORTED_DOC_EXTS.includes("mat"));
       await page.evaluate(() => {
         const pdf = new Uint8Array(10_000_000);
         window.attachments.addFiles([
           new File(["Name,Value\nExample,1"], "report.csv"),
+          new File([new Uint8Array(2_788_617)], "capture.MAT"),
+          new File([pdf, "x"], "over-limit.mat"),
           new File([pdf], "at-limit.pdf"),
           new File([pdf, "x"], "over-limit.pdf"),
         ]);
       });
-      for (const filename of ["report.csv", "at-limit.pdf"]) {
+      for (const filename of ["report.csv", "capture.MAT", "at-limit.pdf"]) {
         await page.waitForFunction(
           (name) =>
             window.pending.length === 1 && window.started.at(-1)?.[1] === name,
@@ -320,6 +324,7 @@ test(
       await page.waitForFunction(() => !window.attachments.hasUploading);
       assert.deepEqual(await page.evaluate(() => window.started), [
         ["A", "report.csv"],
+        ["A", "capture.MAT"],
         ["A", "at-limit.pdf"],
       ]);
       assert.deepEqual(errors, []);

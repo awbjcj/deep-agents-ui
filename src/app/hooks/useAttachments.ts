@@ -11,8 +11,6 @@ import { v4 as uuidv4 } from "uuid";
 import { toast } from "sonner";
 import {
   ACCEPT_ATTR,
-  SUPPORTED_DOC_EXTS,
-  SUPPORTED_IMAGE_EXTS,
   UPLOAD_MAX_MB,
   UPLOAD_MAX_PER_SEND,
   deleteUpload,
@@ -89,10 +87,7 @@ interface UseAttachmentsOpts {
   onFilesChanged?: (threadId: string) => void;
 }
 
-const ALL_EXTS = new Set<string>([
-  ...SUPPORTED_DOC_EXTS,
-  ...SUPPORTED_IMAGE_EXTS,
-]);
+const ALL_EXTS = new Set(ACCEPT_ATTR.split(",").map((ext) => ext.slice(1)));
 
 function extOf(name: string): string {
   const idx = name.lastIndexOf(".");
@@ -467,8 +462,10 @@ export function useAttachments({
         const detail =
           meta.kind === "image"
             ? undefined
-            : `${meta.markdown_chars} chars` +
-              (meta.engine ? `, engine=${meta.engine}` : "");
+            : extOf(meta.filename) === "mat"
+              ? `MAT recording, ${meta.byte_size} bytes`
+              : `${meta.markdown_chars} chars` +
+                (meta.engine ? `, engine=${meta.engine}` : "");
         const imageUrl =
           meta.kind === "image" && meta.image
             ? `data:${meta.image.media_type};base64,${meta.image.data_b64}`
