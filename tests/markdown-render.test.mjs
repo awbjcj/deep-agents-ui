@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { MarkdownRenderer as MarkdownContent } from "../src/app/components/MarkdownRenderer.tsx";
+import { StructuredToolResult } from "../src/app/components/StructuredToolResult.tsx";
 import { normalizeAssistantMarkdown } from "../src/app/utils/markdown.ts";
 
 /**
@@ -391,19 +392,25 @@ test("renders GFM tables as a labelled scrollable region", () => {
   assert.match(html, /aria-label="Markdown table"/);
   assert.match(html, /<table/);
   assert.match(html, /w-max min-w-full/);
-  assert.doesNotMatch(html, /markdown-wide-tables/);
+  assert.match(html, /<th scope="col">a<\/th>/);
+  assert.match(html, /tabindex="0"[^>]+overflow-auto/);
 });
 
-test("enables wide-table canvas breakout only when allowWideTables is set", () => {
+test("structured results use the same labelled table viewport", () => {
   const html = renderToStaticMarkup(
-    React.createElement(MarkdownContent, {
-      content: "| Col A | Col B |\n| --- | --- |\n| One | Two |",
-      allowWideTables: true,
+    React.createElement(StructuredToolResult, {
+      presentation: {
+        title: "Checks",
+        blocks: [{ type: "table", columns: ["Status"], rows: [["Passed"]] }],
+      },
     })
   );
-  assert.match(html, /markdown-wide-tables/);
-  assert.match(html, /markdown-table-shell/);
-  assert.doesNotMatch(html, /<div class="[^"]*prose[^"]*overflow-hidden/);
+  assert.match(
+    html,
+    /aria-label="Checks table" tabindex="0"[^>]+overflow-auto/
+  );
+  assert.match(html, /<th scope="col">Status<\/th>/);
+  assert.match(html, /<td>Passed<\/td>/);
 });
 
 test("preserves inline code pipes and column alignment in assistant tables", () => {

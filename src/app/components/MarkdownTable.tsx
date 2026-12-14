@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Maximize2 } from "lucide-react";
+import { Maximize2, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -9,27 +9,92 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-const TABLE_CLASS =
-  "my-0 w-max min-w-full border-collapse text-sm leading-relaxed " +
-  "[&_strong]:font-semibold [&_strong]:text-current " +
-  "[&_em]:text-current [&_em]:italic " +
-  "[&_code]:border-border/60 [&_code]:rounded-sm [&_code]:border " +
-  "[&_code]:bg-background [&_code]:px-1 [&_code]:py-0.5 " +
-  "[&_code]:font-mono [&_code]:text-[0.95em] [&_code]:font-medium";
-
-interface TableMetrics {
-  overflows: boolean;
-  columnCount: number;
+interface TableViewportProps {
+  children: React.ReactNode;
+  label: string;
+  expanded?: boolean;
+  onOverflowChange?: (summary: string | null) => void;
 }
 
-/**
- * Renders a Markdown table with automatic canvas breakout (via `.markdown-table-shell`
- * inside `.markdown-wide-tables`) and an expand-to-dialog view when horizontal
- * scrolling is still needed for very wide or dense tables.
- */
+function TableViewport({
+  children,
+  label,
+  expanded,
+  onOverflowChange,
+}: TableViewportProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    const table = tableRef.current;
+    if (!scroller || !table) return;
+
+    const header = table.tHead;
+    const measure = () => {
+      const horizontal = scroller.scrollWidth > scroller.clientWidth;
+      const vertical = scroller.scrollHeight > scroller.clientHeight;
+      const headerHeight = header?.offsetHeight ?? 0;
+
+      // Leave room for the data even when a long heading wraps over many lines.
+      // Scroll focused links into view below the pinned header.
+      if (header) {
+        const pin = vertical && headerHeight < scroller.clientHeight / 2;
+        header.style.position = pin ? "sticky" : "static";
+        scroller.style.scrollPaddingTop = pin ? `${headerHeight}px` : "";
+      }
+
+      if (!onOverflowChange) return;
+      const rows = table.tBodies[0]?.rows.length ?? 0;
+      const columns = table.rows[0]?.cells.length ?? 0;
+      onOverflowChange(
+        horizontal || vertical
+          ? `${rows} ${rows === 1 ? "row" : "rows"} · ${columns} ${columns === 1 ? "column" : "columns"}`
+          : null
+      );
+    };
+
+    if (typeof ResizeObserver === "undefined") return measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    observer.observe(table);
+    if (header) observer.observe(header);
+    return () => observer.disconnect();
+  }, [children, onOverflowChange]);
+
+  return (
+    <div
+      ref={scrollRef}
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      className={cn(
+        "markdown-table-viewport bg-card focus-visible:outline-ring @container min-h-0 w-full min-w-0 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2",
+        expanded
+          ? "border-border flex-1 overscroll-contain border-t xl:rounded-lg xl:border"
+          : "max-h-[clamp(9rem,68cqh,36rem)] overscroll-x-contain"
+      )}
+      onWheel={(event) => {
+        // Scrolling back through rows shouldn't turn off transcript following.
+        if (expanded || (event.deltaY < 0 && event.currentTarget.scrollTop > 0))
+          event.stopPropagation();
+      }}
+    >
+      <table
+        ref={tableRef}
+        className="my-0 w-max min-w-full border-separate border-spacing-0 text-left text-sm leading-6 tabular-nums"
+      >
+        {children}
+      </table>
+    </div>
+  );
+}
+
+/** The frame follows the message width. Only the table inside it can grow wider. */
 export function MarkdownTable({
   children,
   ariaLabel = "Markdown table",
@@ -37,121 +102,63 @@ export function MarkdownTable({
   children: React.ReactNode;
   ariaLabel?: string;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const tableRef = useRef<HTMLTableElement>(null);
-  const [metrics, setMetrics] = useState<TableMetrics>({
-    overflows: false,
-    columnCount: 0,
-  });
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const scroller = scrollRef.current;
-    const table = tableRef.current;
-    if (!scroller || !table) return;
-
-    const measure = () => {
-      const overflows = scroller.scrollWidth > scroller.clientWidth + 2;
-      const firstRow = table.querySelector("tr");
-      const columnCount = firstRow ? firstRow.children.length : 0;
-      setMetrics((previous) =>
-        previous.overflows === overflows && previous.columnCount === columnCount
-          ? previous
-          : { overflows, columnCount }
-      );
-    };
-
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    observer.observe(table);
-    return () => observer.disconnect();
-  }, [children]);
+  const [summary, setSummary] = useState<string | null>(null);
 
   return (
     <div
       data-slot="markdown-table"
-      data-overflows={metrics.overflows ? "true" : undefined}
-      className="markdown-table-shell not-prose border-border bg-secondary my-4 max-w-full overflow-hidden rounded-lg border shadow-xs"
+      data-overflows={summary ? "true" : undefined}
+      className="not-prose border-border bg-card my-4 w-full min-w-0 overflow-hidden rounded-lg border shadow-xs first:mt-0 last:mb-0"
     >
-      {metrics.overflows && (
-        <div
-          data-slot="markdown-table-toolbar"
-          className="border-border/80 bg-card/85 flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs"
-        >
-          <span className="text-muted-foreground min-w-0 truncate">
-            {metrics.columnCount > 0
-              ? `${metrics.columnCount} columns · Scroll horizontally`
-              : "Scroll horizontally"}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setExpanded(true)}
-            aria-label={`Expand ${ariaLabel.toLowerCase()}`}
-            className="text-muted-foreground hover:text-foreground pointer-coarse:min-h-touch h-7 shrink-0 gap-1.5 px-2 text-xs font-medium"
+      {summary && (
+        <Dialog>
+          <div
+            data-slot="markdown-table-toolbar"
+            className="border-border flex items-center justify-between gap-2 border-b py-1 pr-1.5 pl-3"
           >
-            <Maximize2
-              className="size-3.5"
-              aria-hidden="true"
-            />
-            Expand
-          </Button>
-        </div>
-      )}
-      <div
-        ref={scrollRef}
-        className="focus-visible:ring-ring max-w-full overflow-x-auto overscroll-x-contain focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-        role="region"
-        aria-label={ariaLabel}
-        tabIndex={0}
-      >
-        {/* Re-assert inline-text emphasis inside table cells. The `not-prose`
-            wrapper above strips ALL prose-internal styles (intentional, to
-            stop prose padding/margins from disrupting table layout), but
-            that also kills strong/em/code styling — so we explicitly opt
-            those back in for descendants of the table. */}
-        <table
-          ref={tableRef}
-          className={TABLE_CLASS}
-        >
-          {children}
-        </table>
-      </div>
-      {expanded && (
-        <Dialog
-          open={expanded}
-          onOpenChange={setExpanded}
-        >
-          <DialogContent className="flex max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[96vw] flex-col gap-3 overflow-hidden p-4 sm:max-w-[96vw] sm:p-5">
-            <DialogHeader className="shrink-0">
-              <DialogTitle>{ariaLabel}</DialogTitle>
-              <DialogDescription>
-                {metrics.columnCount > 0
-                  ? `${metrics.columnCount} columns · Scroll to inspect all rows and columns.`
-                  : "Scroll to inspect all rows and columns."}
-              </DialogDescription>
-            </DialogHeader>
-            <div
-              role="region"
-              aria-label={`Expanded ${ariaLabel.toLowerCase()}`}
-              tabIndex={0}
-              className="border-border bg-secondary focus-visible:ring-ring min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-            >
-              <table
-                className={cn(
-                  TABLE_CLASS,
-                  "[&_thead_th]:bg-tertiary [&_td]:max-w-[min(44rem,80vw)] [&_th]:max-w-[min(32rem,75vw)] [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10"
-                )}
+            <span className="text-muted-foreground flex items-center gap-2 text-xs tabular-nums">
+              <Table2
+                className="text-aptiv-action size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {summary}
+            </span>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label={`Expand ${ariaLabel.toLowerCase()}`}
+                className="text-aptiv-action pointer-coarse:min-h-touch text-xs"
               >
-                {children}
-              </table>
-            </div>
+                <Maximize2
+                  className="size-3.5"
+                  aria-hidden="true"
+                />
+                Expand
+              </Button>
+            </DialogTrigger>
+          </div>
+          <DialogContent className="flex max-h-dvh w-full flex-col gap-3 overflow-hidden rounded-none border-0 p-0 sm:max-w-none sm:p-0 xl:max-h-[90dvh] xl:max-w-[96vw] xl:rounded-2xl xl:border xl:p-5">
+            <DialogHeader className="shrink-0 pt-4 pr-12 pl-4 xl:pt-0 xl:pl-0">
+              <DialogTitle>{ariaLabel}</DialogTitle>
+              <DialogDescription>{summary}</DialogDescription>
+            </DialogHeader>
+            <TableViewport
+              expanded
+              label={`Expanded ${ariaLabel.toLowerCase()}`}
+            >
+              {children}
+            </TableViewport>
           </DialogContent>
         </Dialog>
       )}
+      <TableViewport
+        label={ariaLabel}
+        onOverflowChange={setSummary}
+      >
+        {children}
+      </TableViewport>
     </div>
   );
 }

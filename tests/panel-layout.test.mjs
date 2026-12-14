@@ -54,10 +54,10 @@ test("header alignment yields to readable columns when space is constrained", ()
   const settingsWidth =
     (narrow.settings.defaultSize * narrow.availableWidth) / 100;
   assert.ok(settingsWidth >= PANEL_WIDTHS.settings.min && settingsWidth < 690);
-  assert.ok(
-    1280 - 2 - PANEL_WIDTHS.threads.preferred - settingsWidth >=
-      PANEL_WIDTHS.chat.min
-  );
+  const threadWidth =
+    (narrow.threads.defaultSize * narrow.availableWidth) / 100;
+  assert.ok(Math.abs(threadWidth - 288) < 0.01);
+  assert.ok(narrow.availableWidth - threadWidth - settingsWidth >= 512);
 });
 
 test("the admin default matches the no-wrap tab budget when columns allow it", () => {

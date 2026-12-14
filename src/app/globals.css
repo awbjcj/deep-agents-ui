@@ -848,6 +848,7 @@
 
 /* Keep color subtle around the first prompt and out of long reading sessions. */
 .welcome-canvas {
+  --chat-max-width: 64rem;
   background:
     radial-gradient(
       ellipse 45% 54% at 28% 24%,
@@ -990,7 +991,7 @@
     }
 
     .starter-label {
-      max-width: 22ch;
+      max-width: 16ch;
     }
 
     .starter-arrow {
@@ -1099,6 +1100,33 @@
   .starter-card:hover::before {
     opacity: 1;
   }
+}
+
+/* Share a center line across the transcript, notices and composer. The outer
+   gutters follow the chat pane as the adjacent panels resize. */
+.chat-column,
+.chat-transcript {
+  --chat-gutter: clamp(0.75rem, 2.5cqi, 1.5rem);
+  --column-width: min(
+    100%,
+    100cqi - 2 * var(--chat-gutter),
+    clamp(64rem, 85cqi, var(--chat-max-width))
+  );
+}
+
+.chat-column {
+  width: var(--column-width);
+  margin-inline: auto;
+}
+
+/* Resolve the column against the same pane as the composer, before the
+   transcript reserves space for a non-overlay scrollbar. */
+.chat-transcript {
+  display: grid;
+  grid-template-columns: var(--column-width);
+  grid-auto-rows: max-content;
+  justify-content: center;
+  scrollbar-gutter: stable both-edges;
 }
 
 .composer-surface {
@@ -2294,20 +2322,46 @@
   }
 }
 
-/* Wide top-level assistant tables expand into the available conversation canvas
-   while staying symmetrically centered and never overflowing the scroll pane. */
-.markdown-wide-tables > .markdown-table-shell {
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  min-width: 100%;
-  max-width: calc(100cqi - 1.5rem);
+/* Markdown and structured tool results use the same table in both views. */
+.markdown-table-viewport {
+  scrollbar-color: var(--aptiv-line) var(--aptiv-subtle);
 }
 
-@media (min-width: 640px) {
-  .markdown-wide-tables > .markdown-table-shell {
-    max-width: calc(100cqi - 3rem);
+.markdown-table-viewport thead {
+  top: 0;
+  z-index: 1;
+  background: var(--aptiv-subtle);
+}
+
+.markdown-table-viewport :is(th, td) {
+  max-width: min(36rem, 80cqi);
+  padding: 0.5rem 0.75rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.markdown-table-viewport th {
+  max-width: min(28rem, 75cqi);
+  vertical-align: bottom;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-table-viewport :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid var(--color-border-light);
+}
+
+.markdown-table-viewport tbody tr + tr td {
+  border-top: 1px solid var(--color-border-light);
+}
+
+.markdown-table-viewport tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--aptiv-subtle) 50%, var(--card));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .markdown-table-viewport tbody tr:hover {
+    background: var(--conversation-surface);
   }
 }
 

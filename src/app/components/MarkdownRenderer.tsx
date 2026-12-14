@@ -530,39 +530,14 @@ const COMPONENTS: Components = {
   table({ children }) {
     return <MarkdownTable>{children}</MarkdownTable>;
   },
-  thead({ children }) {
-    return <thead className="bg-tertiary text-left">{children}</thead>;
-  },
-  tbody({ children }) {
-    return (
-      <tbody className="[&>tr:hover]:bg-quaternary [&>tr:nth-child(even)]:bg-tertiary">
-        {children}
-      </tbody>
-    );
-  },
-  tr({ children }) {
-    return (
-      <tr className="border-border border-b last:border-b-0">{children}</tr>
-    );
-  },
   th({ style, children }) {
     return (
       <th
+        scope="col"
         style={style}
-        className="border-border border-r-border/50 max-w-[min(28rem,70vw)] border-r border-b px-3.5 py-2.5 align-bottom font-semibold wrap-anywhere last:border-r-0"
       >
         {children}
       </th>
-    );
-  },
-  td({ style, children }) {
-    return (
-      <td
-        style={style}
-        className="border-r-border/50 max-w-[min(36rem,75vw)] border-r px-3.5 py-2.5 align-top wrap-anywhere last:border-r-0 [&_p]:mb-1 [&_p:last-child]:mb-0"
-      >
-        {children}
-      </td>
     );
   },
   img({ src, alt, node: _node, ...props }) {
@@ -945,7 +920,6 @@ export const MarkdownRenderer = React.memo<MarkdownContentProps>(
     mode = "assistant",
     files,
     isStreaming = false,
-    allowWideTables = false,
   }) => {
     const { frontmatter, body: normalizedContent } = useMemo(
       () =>
@@ -957,13 +931,7 @@ export const MarkdownRenderer = React.memo<MarkdownContentProps>(
 
     const isLarge = normalizedContent.length > LARGE_CONTENT_THRESHOLD;
     return (
-      <div
-        className={cn(
-          PROSE_CLASS,
-          allowWideTables ? "markdown-wide-tables" : "overflow-hidden",
-          className
-        )}
-      >
+      <div className={cn(PROSE_CLASS, "overflow-hidden", className)}>
         {isLarge && (
           <div className="not-prose border-warning/40 bg-warning/10 text-foreground/80 mb-3 rounded-md border px-3 py-2 text-xs">
             Rendering a large document (

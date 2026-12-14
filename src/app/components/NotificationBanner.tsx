@@ -218,7 +218,7 @@ export function NotificationBanner() {
   if (shortViewport) {
     const countLabel = `${notifications.length} ${notifications.length === 1 ? "notification" : "notifications"}`;
     return (
-      <div className="row-start-1 mx-auto w-full max-w-[calc(var(--chat-max-width)+2rem)] min-w-0 px-3 py-1 sm:px-4">
+      <div className="chat-column row-start-1 min-w-0 py-1">
         <span
           role="status"
           className="sr-only"
@@ -261,7 +261,7 @@ export function NotificationBanner() {
 
   return (
     <div
-      className="focus-visible:ring-ring @container/notices row-start-1 mx-auto flex max-h-72 min-h-0 w-full max-w-[calc(var(--chat-max-width)+2rem)] flex-col gap-2 overflow-y-auto overscroll-contain px-3 pt-2 pb-1 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-4"
+      className="focus-visible:ring-ring chat-column @container/notices row-start-1 flex max-h-72 min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain pt-2 pb-1 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       role="region"
       aria-label="Notifications"
       tabIndex={0}

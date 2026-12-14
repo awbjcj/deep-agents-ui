@@ -38,32 +38,23 @@ export function StructuredToolResult({
           )}
           {block.type === "table" && (
             <MarkdownTable ariaLabel={`${presentation.title} table`}>
-              <thead className="bg-tertiary text-left">
-                <tr className="border-border border-b">
+              <thead>
+                <tr>
                   {block.columns.map((column, i) => (
                     <th
                       key={i}
                       scope="col"
-                      className="border-border border-r-border/50 max-w-[min(28rem,70vw)] border-r border-b px-3.5 py-2.5 align-bottom font-semibold wrap-anywhere last:border-r-0"
                     >
                       {column}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="[&>tr:hover]:bg-quaternary [&>tr:nth-child(even)]:bg-tertiary">
+              <tbody>
                 {block.rows.map((row, i) => (
-                  <tr
-                    key={i}
-                    className="border-border border-b last:border-b-0"
-                  >
+                  <tr key={i}>
                     {row.map((cell, j) => (
-                      <td
-                        key={j}
-                        className="border-r-border/50 max-w-[min(36rem,75vw)] border-r px-3.5 py-2.5 align-top wrap-anywhere last:border-r-0"
-                      >
-                        {cell}
-                      </td>
+                      <td key={j}>{cell}</td>
                     ))}
                   </tr>
                 ))}

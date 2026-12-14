@@ -25,6 +25,12 @@ export function getPanelLayout({
   const availableWidth =
     Math.max(1280, width) - Number(threadsOpen) - Number(settingsOpen);
   const percent = (pixels: number) => (pixels / availableWidth) * 100;
+  // On smaller laptops give the difference to chat, keeping the settings
+  // budget below anchored to the full 320px thread list.
+  const threadsDefault = Math.min(
+    PANEL_WIDTHS.threads.preferred,
+    Math.round(availableWidth * 0.225)
+  );
   const threadsMax = Math.min(
     PANEL_WIDTHS.threads.max,
     availableWidth -
@@ -53,7 +59,7 @@ export function getPanelLayout({
   return {
     availableWidth,
     threads: {
-      defaultSize: percent(PANEL_WIDTHS.threads.preferred),
+      defaultSize: percent(threadsDefault),
       minSize: percent(PANEL_WIDTHS.threads.min),
       maxSize: percent(threadsMax),
     },

@@ -359,7 +359,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     return (
       <div
         className={cn(
-          "relative grid min-h-0 min-w-0 flex-1 overflow-hidden",
+          "@container/chat relative grid min-h-0 min-w-0 flex-1 overflow-hidden",
           // In empty chats, equal spacers center the prompts and composer together.
           // Only the prompt row shrinks and scrolls when the keyboard opens.
           showWelcome
@@ -375,8 +375,10 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         <div
           key={showWelcome ? "welcome" : "transcript"}
           className={cn(
-            "focus-visible:ring-ring @container/conversation min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
-            showWelcome ? "row-start-3" : "row-start-2"
+            "chat-transcript focus-visible:ring-ring min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+            showWelcome
+              ? "row-start-3"
+              : "[container-type:size] row-start-2 scroll-pb-14"
           )}
           id="conversation"
           role="region"
@@ -390,12 +392,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
           }}
         >
           <div
-            className={cn(
-              "mx-auto w-full px-3 pt-3 sm:pt-4",
-              showWelcome
-                ? "max-w-[calc(var(--chat-max-width)+2rem)] pb-4 sm:px-4 sm:pb-6"
-                : "max-w-[calc(var(--chat-max-width)+3rem)] pb-6 sm:px-6"
-            )}
+            className="min-w-0 pt-3 pb-4 sm:pt-4 sm:pb-6"
             ref={showWelcome ? undefined : contentRef}
           >
             {historyError && (
@@ -510,10 +507,10 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </FileOpenerProvider>
             )}
             {analysisError && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <p
                   role="status"
-                  className="text-muted-foreground text-sm"
+                  className="text-muted-foreground mb-0 text-sm"
                 >
                   Analysis progress is unavailable.
                   {analysisRetrying && " Retrying automatically."}
@@ -564,7 +561,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               </Button>
             </div>
           )}
-          <div className="composer-surface bg-card @container/composer pointer-events-auto mx-auto mb-3 flex w-[calc(100%-24px)] max-w-(--chat-max-width) min-w-0 flex-col sm:mb-5 sm:w-[calc(100%-32px)] [@media(max-height:480px)]:mb-2">
+          <div className="chat-column composer-surface bg-card @container/composer pointer-events-auto mb-[clamp(0.5rem,2dvh,1.25rem)] flex min-w-0 flex-col">
             <ConversationWorkPanel
               key={threadId}
               todos={todos}
