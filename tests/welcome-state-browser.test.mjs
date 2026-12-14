@@ -145,6 +145,12 @@ test(
       });
 
       await page.evaluate(() => document.fonts.ready);
+      // A translating 44px button can measure just under 44px mid-transition.
+      await welcome.evaluate((section) =>
+        Promise.all(
+          section.getAnimations().map((animation) => animation.finished)
+        )
+      );
       const viewport = page.viewportSize();
       for (const [width, height] of [
         [320, 568],
