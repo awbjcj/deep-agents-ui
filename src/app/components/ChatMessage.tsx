@@ -349,8 +349,8 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     return (
       <div
         className={cn(
-          "flex w-full max-w-full overflow-x-hidden",
-          isUser && !summary && "flex-row-reverse"
+          "flex w-full max-w-full",
+          isUser && !summary && "flex-row-reverse overflow-x-hidden"
         )}
       >
         <div
@@ -547,6 +547,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                     content={messageContent}
                     files={files}
                     isStreaming={isStreaming}
+                    allowWideTables
                   />
                 ) : null}
               </div>

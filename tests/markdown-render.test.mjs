@@ -387,8 +387,23 @@ test("renders strikethrough and horizontal rules", () => {
 
 test("renders GFM tables as a labelled scrollable region", () => {
   const html = render("| a | b |\n| --- | --- |\n| 1 | 2 |");
+  assert.match(html, /data-slot="markdown-table"/);
   assert.match(html, /aria-label="Markdown table"/);
   assert.match(html, /<table/);
+  assert.match(html, /w-max min-w-full/);
+  assert.doesNotMatch(html, /markdown-wide-tables/);
+});
+
+test("enables wide-table canvas breakout only when allowWideTables is set", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(MarkdownContent, {
+      content: "| Col A | Col B |\n| --- | --- |\n| One | Two |",
+      allowWideTables: true,
+    })
+  );
+  assert.match(html, /markdown-wide-tables/);
+  assert.match(html, /markdown-table-shell/);
+  assert.doesNotMatch(html, /<div class="[^"]*prose[^"]*overflow-hidden/);
 });
 
 test("preserves inline code pipes and column alignment in assistant tables", () => {

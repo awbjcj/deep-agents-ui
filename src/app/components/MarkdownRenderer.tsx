@@ -23,6 +23,7 @@ import { ThemedSyntaxHighlighter as SyntaxHighlighter } from "./ThemedSyntaxHigh
 import { ImagePreviewDialog } from "./ImagePreviewDialog";
 import { useFileOpener, type FileOpener } from "./FileOpener";
 import { SpreadsheetView } from "./SpreadsheetView";
+import { MarkdownTable } from "./MarkdownTable";
 
 // File context updates should reach artifact links and previews without
 // running the Markdown parser again for unchanged message text.
@@ -42,7 +43,7 @@ const PROSE_CLASS =
   // continue to drive text color, but we keep prose's structural styles
   // (lists, tables, code) and explicitly re-affirm italic + bold so they
   // remain visually distinct across both themes.
-  "prose dark:prose-invert min-w-0 max-w-full overflow-hidden wrap-break-word text-base leading-7 text-inherit " +
+  "prose dark:prose-invert min-w-0 max-w-full wrap-break-word text-base leading-7 text-inherit " +
   "prose-strong:font-semibold prose-strong:text-current " +
   "prose-em:italic prose-em:text-current " +
   "prose-code:text-current prose-headings:text-current prose-p:text-current prose-li:text-current " +
@@ -527,32 +528,7 @@ const COMPONENTS: Components = {
     );
   },
   table({ children }) {
-    return (
-      <div
-        className="not-prose border-border bg-secondary my-4 max-w-full overflow-x-auto rounded-md border"
-        role="region"
-        aria-label="Markdown table"
-        tabIndex={0}
-      >
-        {/* Re-assert inline-text emphasis inside table cells. The `not-prose`
-            wrapper above strips ALL prose-internal styles (intentional, to
-            stop prose padding/margins from disrupting table layout), but
-            that also kills strong/em/code styling — so we explicitly opt
-            those back in for descendants of the table. */}
-        <table
-          className={
-            "my-0 w-full border-collapse text-sm " +
-            "[&_strong]:font-semibold [&_strong]:text-current " +
-            "[&_em]:text-current [&_em]:italic " +
-            "[&_code]:border-border/60 [&_code]:rounded-sm [&_code]:border " +
-            "[&_code]:bg-background [&_code]:px-1 [&_code]:py-0.5 " +
-            "[&_code]:font-mono [&_code]:text-[0.95em] [&_code]:font-medium"
-          }
-        >
-          {children}
-        </table>
-      </div>
-    );
+    return <MarkdownTable>{children}</MarkdownTable>;
   },
   thead({ children }) {
     return <thead className="bg-tertiary text-left">{children}</thead>;
@@ -573,7 +549,7 @@ const COMPONENTS: Components = {
     return (
       <th
         style={style}
-        className="border-border max-w-[40rem] min-w-32 border-b px-3 py-2 font-semibold wrap-anywhere"
+        className="border-border border-r-border/50 max-w-[min(28rem,70vw)] border-r border-b px-3.5 py-2.5 align-bottom font-semibold wrap-anywhere last:border-r-0"
       >
         {children}
       </th>
@@ -583,7 +559,7 @@ const COMPONENTS: Components = {
     return (
       <td
         style={style}
-        className="max-w-[40rem] min-w-32 px-3 py-2 align-top wrap-anywhere [&_p]:mb-1 [&_p:last-child]:mb-0"
+        className="border-r-border/50 max-w-[min(36rem,75vw)] border-r px-3.5 py-2.5 align-top wrap-anywhere last:border-r-0 [&_p]:mb-1 [&_p:last-child]:mb-0"
       >
         {children}
       </td>
@@ -969,6 +945,7 @@ export const MarkdownRenderer = React.memo<MarkdownContentProps>(
     mode = "assistant",
     files,
     isStreaming = false,
+    allowWideTables = false,
   }) => {
     const { frontmatter, body: normalizedContent } = useMemo(
       () =>
@@ -980,7 +957,13 @@ export const MarkdownRenderer = React.memo<MarkdownContentProps>(
 
     const isLarge = normalizedContent.length > LARGE_CONTENT_THRESHOLD;
     return (
-      <div className={cn(PROSE_CLASS, className)}>
+      <div
+        className={cn(
+          PROSE_CLASS,
+          allowWideTables ? "markdown-wide-tables" : "overflow-hidden",
+          className
+        )}
+      >
         {isLarge && (
           <div className="not-prose border-warning/40 bg-warning/10 text-foreground/80 mb-3 rounded-md border px-3 py-2 text-xs">
             Rendering a large document (

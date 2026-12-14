@@ -375,7 +375,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         <div
           key={showWelcome ? "welcome" : "transcript"}
           className={cn(
-            "focus-visible:ring-ring min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+            "focus-visible:ring-ring @container/conversation min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
             showWelcome ? "row-start-3" : "row-start-2"
           )}
           id="conversation"
@@ -394,7 +394,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
               "mx-auto w-full px-3 pt-3 sm:pt-4",
               showWelcome
                 ? "max-w-[calc(var(--chat-max-width)+2rem)] pb-4 sm:px-4 sm:pb-6"
-                : "max-w-[calc(var(--chat-max-width)+2rem)] pb-6 sm:px-6"
+                : "max-w-[calc(var(--chat-max-width)+3rem)] pb-6 sm:px-6"
             )}
             ref={showWelcome ? undefined : contentRef}
           >

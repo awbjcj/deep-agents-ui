@@ -19,6 +19,8 @@ export interface MarkdownContentProps {
   mode?: "assistant" | "document";
   /** Stabilize incomplete emphasis while this message is receiving tokens. */
   isStreaming?: boolean;
+  /** Let top-level wide tables expand into the surrounding conversation canvas. */
+  allowWideTables?: boolean;
 }
 
 const Renderer = lazy(() =>

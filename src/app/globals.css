@@ -307,7 +307,7 @@
 
     /* Layout */
     --header-height: 52px;
-    --chat-max-width: 48rem;
+    --chat-max-width: 76rem;
     --composer-radius: 1.5rem;
 
     /* Complete color values keep Tailwind opacity modifiers theme-aware. */
@@ -990,7 +990,7 @@
     }
 
     .starter-label {
-      max-width: 15ch;
+      max-width: 22ch;
     }
 
     .starter-arrow {
@@ -2291,6 +2291,23 @@
     border-radius: var(--radius-lg);
     background-color: var(--card);
     box-shadow: var(--shadow-sm);
+  }
+}
+
+/* Wide top-level assistant tables expand into the available conversation canvas
+   while staying symmetrically centered and never overflowing the scroll pane. */
+.markdown-wide-tables > .markdown-table-shell {
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  min-width: 100%;
+  max-width: calc(100cqi - 1.5rem);
+}
+
+@media (min-width: 640px) {
+  .markdown-wide-tables > .markdown-table-shell {
+    max-width: calc(100cqi - 3rem);
   }
 }
 

@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "./MarkdownContent";
+import { MarkdownTable } from "./MarkdownTable";
 import type { UiPresentation } from "@/lib/ui-presentation";
 
 /** Authored, bounded result components; tool data never becomes executable UI. */
@@ -36,42 +37,38 @@ export function StructuredToolResult({
             <MarkdownContent content={block.text} />
           )}
           {block.type === "table" && (
-            <div
-              role="region"
-              aria-label={`${presentation.title} table`}
-              tabIndex={0}
-              className="max-w-full overflow-x-auto"
-            >
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr>
-                    {block.columns.map((column, i) => (
-                      <th
-                        key={i}
-                        scope="col"
-                        className="border-border border-b p-2 font-medium"
+            <MarkdownTable ariaLabel={`${presentation.title} table`}>
+              <thead className="bg-tertiary text-left">
+                <tr className="border-border border-b">
+                  {block.columns.map((column, i) => (
+                    <th
+                      key={i}
+                      scope="col"
+                      className="border-border border-r-border/50 max-w-[min(28rem,70vw)] border-r border-b px-3.5 py-2.5 align-bottom font-semibold wrap-anywhere last:border-r-0"
+                    >
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="[&>tr:hover]:bg-quaternary [&>tr:nth-child(even)]:bg-tertiary">
+                {block.rows.map((row, i) => (
+                  <tr
+                    key={i}
+                    className="border-border border-b last:border-b-0"
+                  >
+                    {row.map((cell, j) => (
+                      <td
+                        key={j}
+                        className="border-r-border/50 max-w-[min(36rem,75vw)] border-r px-3.5 py-2.5 align-top wrap-anywhere last:border-r-0"
                       >
-                        {column}
-                      </th>
+                        {cell}
+                      </td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, i) => (
-                    <tr key={i}>
-                      {row.map((cell, j) => (
-                        <td
-                          key={j}
-                          className="border-border min-w-24 border-b p-2 align-top wrap-break-word"
-                        >
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </MarkdownTable>
           )}
           {block.type === "metrics" && (
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
