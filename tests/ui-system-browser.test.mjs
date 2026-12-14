@@ -352,9 +352,7 @@ test(
             .click();
           await scan('[role="dialog"]', "Password form");
           await page.keyboard.press("Escape");
-          await page
-            .getByRole("button", { name: "Switch agent", exact: true })
-            .click();
+          await page.getByRole("button", { name: /^Switch agent: .+/ }).click();
           await page
             .getByRole("dialog", { name: "Choose an agent", exact: true })
             .waitFor();

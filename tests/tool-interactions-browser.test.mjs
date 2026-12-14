@@ -47,7 +47,13 @@ test(
       window.switchThread = setThread;
       window.queueEvidence = setRequest;
       const consume = React.useCallback(() => setRequest(null), []);
-      return <main className="mx-auto max-w-[960px] p-4"><ToolEvidenceCards items={items} onUseEvidence={(text) => setRequest({ text, threadId: thread })} /><ChatComposer assistant={{ assistant_id: 'test' }} isLoading={false} files={{}} sourceImageAttachments={{}} sendMessage={(text) => window.sent = text} stopStream={() => {}} ensureThreadId={async () => { setThread('created'); return 'created'; }} evidenceRequest={request} onEvidenceConsumed={consume} />
+      const [createdThreadId, setCreatedThreadId] = React.useState();
+      async function ensureThreadId() {
+        setCreatedThreadId('created');
+        setThread('created');
+        return 'created';
+      }
+      return <main className="mx-auto max-w-[960px] p-4"><ToolEvidenceCards items={items} onUseEvidence={(text) => setRequest({ text, threadId: thread })} /><ChatComposer assistant={{ assistant_id: 'test' }} isLoading={false} files={{}} sourceImageAttachments={{}} sendMessage={(text) => window.sent = text} stopStream={() => {}} ensureThreadId={ensureThreadId} createdThreadId={createdThreadId} evidenceRequest={request} onEvidenceConsumed={consume} />
         <ToolApprovalInterrupt actionRequest={{ name: 'update_ticket', args: { title: Array.from({ length: 8 }, (_, index) => 'Original line ' + index).join('\\n'), count: 2, enabled: true, options: { status: 'open' } } }} onResume={(value) => window.submission = value} />
         <ReviewFixture />
       </main>;
@@ -265,6 +271,7 @@ test(
         ],
       });
       await page.evaluate(() => window.switchThread(null));
+      await page.waitForFunction(() => window.fixtureThread === null);
       await page
         .getByRole("textbox", { name: "Message", exact: true })
         .fill("New conversation with attachments");

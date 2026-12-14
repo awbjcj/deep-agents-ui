@@ -63,7 +63,7 @@ export function DisclosureCard({
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-foreground leading-5 font-medium wrap-anywhere wrap-break-word">
+        <span className="text-foreground leading-5 font-semibold wrap-anywhere wrap-break-word">
           {title}
         </span>
         {description && (
@@ -80,10 +80,8 @@ export function DisclosureCard({
     </>
   );
   const frame = cn(
-    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-xl border border-transparent bg-muted/35 text-sm text-foreground",
-    tone === "warning"
-      ? "border-warning/50 bg-warning-primary"
-      : "border-transparent",
+    "disclosure-card my-4 w-full min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card text-sm text-foreground",
+    tone === "warning" && "border-warning/50 bg-warning-primary",
     className
   );
   const live = announcement !== undefined && (
@@ -127,7 +125,7 @@ export function DisclosureCard({
           {header}
           <ChevronRight
             aria-hidden="true"
-            className="text-muted-foreground mt-1.5 h-4 w-4 shrink-0 group-open/disclosure:rotate-90"
+            className="disclosure-motion text-muted-foreground mt-1.5 h-4 w-4 shrink-0 group-open/disclosure:rotate-90"
           />
         </summary>
         <div className="border-border space-y-4 border-t px-4 py-4">

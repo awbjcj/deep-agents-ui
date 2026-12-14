@@ -544,7 +544,7 @@ export function IndexInventory({
         >
           {selectedVisible.length ? (
             <div
-              className="sticky top-0 z-10 col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-(--aptiv-turquoise)/40 bg-(--aptiv-glass-bg) px-3 py-2 backdrop-blur"
+              className="bg-card sticky top-0 z-10 col-span-full flex flex-wrap items-center gap-2 rounded-lg border border-(--aptiv-turquoise)/40 px-3 py-2 backdrop-blur"
               role="toolbar"
               aria-label="Selected index actions"
             >

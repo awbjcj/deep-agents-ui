@@ -30,6 +30,7 @@ test(
       import { RepositoryWorkspace } from './src/app/components/RepositoryWorkspace';
       import { useCodeAnalysisJobs } from './src/app/hooks/useCodeAnalysisJobs';
       import { CodeAnalysisJobs } from './src/app/components/CodeAnalysisJobs';
+      import { shouldPoll } from './src/lib/code-analysis';
       function App() {
         const [thread, setThread] = useState(new URL(location.href).searchParams.get('threadId'));
         const [revision, setRevision] = useState(0);
@@ -45,9 +46,10 @@ test(
           return 'thread-1';
         };
         window.switchThread = () => setThread('thread-2');
+        window.refreshJobs = () => setRevision(value => value + 1);
         return <main className="mx-auto max-w-3xl p-4">
           <h1>Code Analyzer</h1>
-          <RepositoryWorkspace accountId="user-1" threadId={thread} ensureThreadId={ensure} chatBusy={false} open={open} onOpenChange={setOpen} onJobSubmitted={() => setRevision(value => value + 1)} onReleaseAvailabilityChange={updateRelease} />
+          <RepositoryWorkspace accountId="user-1" threadId={thread} ensureThreadId={ensure} chatBusy={false} analysisRunning={jobs.some(job => shouldPoll(job.status))} open={open} onOpenChange={setOpen} onJobSubmitted={window.refreshJobs} onReleaseAvailabilityChange={updateRelease} />
           <CodeAnalysisJobs jobs={jobs} allowRelease={release?.threadId !== thread || !release?.available} onManageWorkspace={() => setOpen(true)} />
         </main>;
       }
@@ -116,6 +118,9 @@ test(
     const calls = [];
     const issues = [];
     let finishPrepare = false;
+    const originalPreparation = "prepare-1";
+    const retriedPreparation = "prepare-retried";
+    const savedWorkspace = "code-workspace:user-1:thread-1";
     let omissionPageAttempts = 0;
     const autos = [
       {
@@ -260,7 +265,7 @@ test(
         }
         if (path === "/api/code-analysis/prepare") {
           const job = makeJob(
-            "prepare-1",
+            originalPreparation,
             "prepare",
             "running",
             { target_handles: body.target_handles },
@@ -302,12 +307,34 @@ test(
         if (path === "/api/code-analysis/jobs")
           return json(
             url.searchParams.get("thread_id") === "thread-1"
-              ? [...jobs.values()].filter(({ operation }) =>
-                  ["prepare", "analyze"].includes(operation)
-                )
+              ? [...jobs.values()]
+                  .reverse()
+                  .filter(({ operation }) =>
+                    ["prepare", "analyze"].includes(operation)
+                  )
               : []
           );
-        if (path === "/api/code-analysis/jobs/prepare-1/dependency-omissions") {
+        if (
+          path ===
+          `/api/code-analysis/jobs/${originalPreparation}/retry-plastic-license`
+        ) {
+          const old = jobs.get(originalPreparation);
+          const job = makeJob(
+            retriedPreparation,
+            "prepare",
+            "running",
+            old.payload,
+            old.result
+          );
+          jobs.set(retriedPreparation, job);
+          return json(job);
+        }
+        if (path === "/api/code-analysis/jobs/unavailable-analysis")
+          return json({ detail: { message: "Analysis job unavailable" } }, 404);
+        if (
+          path ===
+          `/api/code-analysis/jobs/${retriedPreparation}/dependency-omissions`
+        ) {
           assert.equal(url.searchParams.get("page"), "1");
           omissionPageAttempts++;
           if (released)
@@ -330,7 +357,7 @@ test(
         const job = jobs.get(id);
         if (job) {
           if (action === "cancel") Object.assign(job, { status: "cancelled" });
-          if (id === "prepare-1" && finishPrepare)
+          if (id === retriedPreparation && finishPrepare)
             Object.assign(job, {
               status: "succeeded",
               result: {
@@ -562,6 +589,27 @@ test(
       await page.locator("details.group\\/job > summary").click();
       await page.getByRole("button", { name: "Manage workspace" }).click();
       await dialog.getByText("Target 2 of 3 · 40 of 100 entries").waitFor();
+      Object.assign(jobs.get(originalPreparation), {
+        status: "failed",
+        phase: "failed",
+        error_code: "plastic_license_invalid",
+        error_message: "Renew the Plastic SCM license for this checkout.",
+      });
+      await dialog
+        .getByText("Renew the Plastic SCM license for this checkout.")
+        .waitFor();
+      await dialog
+        .getByRole("button", { name: "Retry after renewal" })
+        .waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Retry after renewal" }).click();
+      await page.waitForFunction(
+        ({ key, id }) =>
+          JSON.parse(sessionStorage.getItem(key))?.prepareId === id,
+        { key: savedWorkspace, id: retriedPreparation }
+      );
+      await trigger.click();
+      await dialog.getByText("Target 2 of 3 · 40 of 100 entries").waitFor();
       await page.keyboard.press("Escape");
       assert.doesNotMatch(
         await page.evaluate(() => JSON.stringify(sessionStorage)),
@@ -635,6 +683,55 @@ test(
           .waitFor();
       } finally {
         await freshTab.close();
+      }
+      const restoredTab = await browser.newPage();
+      try {
+        const saved = await page.evaluate(
+          (key) => JSON.parse(sessionStorage.getItem(key)),
+          savedWorkspace
+        );
+        await restoredTab.addInitScript(
+          ({ key, saved }) => {
+            sessionStorage.setItem(
+              key,
+              JSON.stringify({ ...saved, analysisId: "unavailable-analysis" })
+            );
+          },
+          { key: savedWorkspace, saved }
+        );
+        await restoredTab.goto(page.url());
+        await restoredTab
+          .getByRole("button", { name: "Repository workspace" })
+          .click();
+        const restored = restoredTab.getByRole("dialog", {
+          name: "Repository workspace",
+        });
+        await restored.getByText("Analysis job unavailable").waitFor();
+        assert.equal(await restored.getByText(/Retrying…/).count(), 0);
+        await restored
+          .getByRole("button", { name: "Dismiss unavailable analysis" })
+          .click();
+        await restored
+          .getByRole("button", { name: "Continue to analysis" })
+          .waitFor();
+        await restored.getByText("3 / 20 targets").waitFor();
+        jobs.set(
+          "background-analysis",
+          makeJob("background-analysis", "analyze", "running", {})
+        );
+        await restoredTab.evaluate(() => window.refreshJobs());
+        await restored
+          .getByText("A code analysis job is running in this conversation.")
+          .waitFor();
+        assert.equal(
+          await restored
+            .getByRole("button", { name: "Release conversation checkout" })
+            .isDisabled(),
+          true
+        );
+      } finally {
+        jobs.delete("background-analysis");
+        await restoredTab.close();
       }
       await trigger.click();
       await dialog

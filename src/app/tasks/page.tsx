@@ -5,14 +5,20 @@ import { useAuth } from "@/providers/AuthProvider";
 import { ScheduledTasks } from "@/app/components/ScheduledTasks";
 
 export default function TasksPage() {
+  return (
+    <>
+      <title>Scheduled tasks · VSDA Deep Agent</title>
+      <TasksContent />
+    </>
+  );
+}
+
+function TasksContent() {
   const { user, isLoading } = useAuth();
   if (isLoading)
     return (
-      <main
-        className="p-8"
-        role="status"
-      >
-        Loading…
+      <main className="p-8">
+        <span role="status">Loading…</span>
       </main>
     );
   if (!user)

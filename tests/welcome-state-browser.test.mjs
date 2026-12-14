@@ -6,6 +6,53 @@ import {
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
 import { loadPlaywright } from "./browser-fixtures.mjs";
+import { agentWelcome } from "../src/lib/agent-welcome.ts";
+
+async function assertFeatureContrast(page) {
+  const symbols = page.locator(
+    ".starter-symbol, .settings-panel .section-symbol"
+  );
+  await page.locator(".settings-panel .section-symbol").waitFor();
+  const samples = await symbols.evaluateAll((tiles) => {
+    // Resolve both rgb() and color-mix() results to sRGB channels.
+    const ctx = document.createElement("canvas").getContext("2d");
+    function luminance(color) {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      if (a !== 255) throw new Error(`Expected opaque color, got ${color}`);
+      const linear = (v) =>
+        v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return (
+        0.2126 * linear(r / 255) +
+        0.7152 * linear(g / 255) +
+        0.0722 * linear(b / 255)
+      );
+    }
+    function contrast(foreground, background) {
+      const a = luminance(foreground);
+      const b = luminance(background);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+    return tiles.map((tile) => {
+      const icon = getComputedStyle(tile.querySelector("svg"));
+      const card = tile.closest(".starter-card");
+      const style = card && getComputedStyle(card);
+      return {
+        name: tile.parentElement.textContent,
+        icon: contrast(icon.stroke, getComputedStyle(tile).backgroundColor),
+        border: style && contrast(style.borderTopColor, style.backgroundColor),
+      };
+    });
+  });
+  assert.equal(samples.length, 5);
+  for (const { name, icon, border } of samples) {
+    assert.ok(icon >= 6, `${name} icon contrast is ${icon}`);
+    if (border !== null)
+      assert.ok(border >= 1.3, `${name} border contrast is ${border}`);
+  }
+}
 
 const saved = {
   values: {
@@ -88,32 +135,169 @@ test(
       assert.equal(await welcome.getByRole("list").count(), 0);
       assert.equal(await welcome.getByRole("button").count(), 4);
       const message = page.getByRole("textbox", { name: "Message" });
-      const triage = page.getByRole("button", {
-        name: "Triage open Jira tickets",
+      const triage = welcome.getByRole("button", {
+        name: "Split the triage queue",
         exact: true,
       });
-      const build = page.getByRole("button", {
-        name: /Diagnose a failed build/,
+      const release = welcome.getByRole("button", {
+        name: "Review a release report",
+        exact: true,
       });
 
+      await page.evaluate(() => document.fonts.ready);
+      // A translating 44px button can measure just under 44px mid-transition.
+      await welcome.evaluate((section) =>
+        Promise.all(
+          section.getAnimations().map((animation) => animation.finished)
+        )
+      );
+      const viewport = page.viewportSize();
+      for (const [width, height] of [
+        [320, 568],
+        [375, 680],
+        [375, 720],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const lastPrompt = await welcome
+          .getByRole("button")
+          .last()
+          .boundingBox();
+        const composer = await page
+          .getByRole("form", { name: "Message composer" })
+          .boundingBox();
+        assert.ok(
+          lastPrompt.height >= 44 &&
+            lastPrompt.y + lastPrompt.height <= composer.y &&
+            composer.y + composer.height <= height,
+          `Every starter and the message field fit at ${width}×${height}`
+        );
+      }
+      await page.setViewportSize(viewport);
+      const branches = welcome.locator(".workflow-routes path");
+      const colors = await welcome.evaluate((section) => {
+        const palette = (selector, property) =>
+          Array.from(
+            section.querySelectorAll(selector),
+            (node) => getComputedStyle(node)[property]
+          );
+        return {
+          symbols: palette(".starter-symbol", "backgroundColor"),
+          cards: palette(".starter-card", "backgroundColor"),
+          routes: palette(".workflow-paths path", "stroke"),
+        };
+      });
+      assert.equal(new Set(colors.symbols).size, 4);
+      assert.equal(new Set(colors.cards).size, 1);
+      assert.deepEqual(colors.routes, colors.symbols);
+      const starterGrid = welcome.locator(".starter-grid");
+      assert.equal(
+        await starterGrid.evaluate(
+          (el) => getComputedStyle(el).transitionDelay
+        ),
+        "0.05s"
+      );
+      const account = page.getByRole("button", { name: /Account menu for/ });
+      const chevron = account.locator("svg");
+      await account.click();
+      assert.equal(
+        await chevron.evaluate((el) => getComputedStyle(el).transitionProperty),
+        "rotate"
+      );
+      await page.keyboard.press("Escape");
+      await account.press("ArrowDown");
+      const focusedItem = page
+        .getByRole("menuitem")
+        .and(page.locator(":focus"));
+      assert.equal(
+        await focusedItem.evaluate((el) => getComputedStyle(el).outlineWidth),
+        "2px"
+      );
+      assert.equal(
+        await chevron.evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await page.keyboard.press("Escape");
+      assert.ok(await account.evaluate((el) => el.matches(":focus")));
+      const theme = page.getByRole("button", { name: "Switch to night mode" });
+      const workspace = page.getByRole("button", {
+        name: "Workspace",
+        exact: true,
+      });
+      await workspace.hover();
+      const tip = page.locator('[data-slot="tooltip-content"]');
+      await tip.filter({ hasText: "Workspace" }).waitFor();
+      const themeBox = await theme.boundingBox();
+      await page.mouse.move(
+        themeBox.x + themeBox.width / 2,
+        themeBox.y + themeBox.height / 2,
+        { steps: 12 }
+      );
+      assert.equal(
+        await tip
+          .filter({ hasText: "Switch to night mode" })
+          .getAttribute("data-state"),
+        "instant-open"
+      );
+      await theme.click();
+      const day = page.getByRole("button", { name: "Switch to day mode" });
+      assert.equal(await day.locator(".lucide-sun").count(), 1);
+      assert.equal(
+        await day
+          .locator("svg")
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionProperty),
+        "opacity, scale"
+      );
+      await workspace.click();
+      await assertFeatureContrast(page);
+      await day.press("Enter");
+      assert.equal(
+        await theme
+          .locator("svg")
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await assertFeatureContrast(page);
+      const tabs = page.locator('.settings-panel [role="tab"]');
+      await tabs.first().press("ArrowRight");
+      assert.equal(
+        await tabs
+          .and(page.locator(":focus"))
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
+      await workspace.click();
+      await tabs.first().waitFor({ state: "hidden" });
+      await triage.hover();
+      await page.waitForFunction(() => {
+        const path = document.querySelector(
+          ".workflow-routes path:nth-child(3)"
+        );
+        return path && getComputedStyle(path).opacity === "1";
+      });
+      assert.equal(await branches.count(), 4);
+      assert.equal(
+        await branches.first().evaluate((el) => getComputedStyle(el).opacity),
+        "0.4"
+      );
       await triage.click();
       const triagePrompt = await message.inputValue();
-      assert.match(triagePrompt, /^Summarize the open VSDA Jira tickets/);
+      assert.match(triagePrompt, /Jira Problems.*\[project\].*Teams message/);
       assert.equal(
         await page.evaluate(() => document.activeElement?.ariaLabel),
         "Message"
       );
 
-      await build.click();
-      const buildPrompt = await message.inputValue();
+      await release.click();
       assert.match(
-        buildPrompt,
-        /^Look at the latest failed Jenkins build/,
+        await message.inputValue(),
+        /^Find .*release email.*FTP report.*draft a reply/,
         "An untouched starter prompt is replaced"
       );
 
       await message.press("End");
-      await message.type(" Include the console log.");
+      await message.type(" Include a CSV of the failures.");
       const draft = await message.inputValue();
       await triage.click();
       assert.equal(
@@ -127,37 +311,47 @@ test(
         "opacity, transform"
       );
       await page.emulateMedia({ reducedMotion: "reduce" });
+      assert.equal(
+        await starterGrid.evaluate(
+          (el) => getComputedStyle(el).transitionDelay
+        ),
+        "0s"
+      );
       assert.notEqual(
         await welcome.evaluate((el) => getComputedStyle(el).transitionProperty),
         "opacity, transform",
         "Reduced motion leaves the welcome view without its rise transition"
       );
 
-      // The selected agent lives in the URL, as it does after switching in the app.
-      await page.goto(
-        `${server.baseUrl}?assistantId=${encodeURIComponent(
-          "VSDA Jira Agent"
-        )}`,
-        { waitUntil: "domcontentloaded" }
-      );
-      const jira = page.getByRole("region", {
-        name: "What do you need from Jira?",
-      });
-      await jira.waitFor();
-      assert.equal(await jira.getAttribute("data-agent"), "VSDA Jira Agent");
       assert.equal(
-        await page
-          .getByRole("region", { name: "What should your agents work on?" })
-          .count(),
-        0,
-        "The supervisor's welcome is replaced, not stacked"
+        await branches
+          .first()
+          .evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
       );
-      await message.fill("");
-      await page.getByRole("button", { name: /See who changed what/ }).click();
-      assert.match(
-        await message.inputValue(),
-        /^Show the change history of \[TICKET-KEY\]/
-      );
+      // The selected agent lives in the URL, as it does after switching in the app.
+      for (const graph of ["VSDA Jira Agent", "VSDA Planner Agent"]) {
+        await page.goto(
+          `${server.baseUrl}?assistantId=${encodeURIComponent(graph)}`,
+          { waitUntil: "domcontentloaded" }
+        );
+        const { headline, prompts } = agentWelcome(graph);
+        const region = page.getByRole("region", { name: headline });
+        await region.waitFor();
+        assert.equal(await region.getAttribute("data-agent"), graph);
+        assert.equal(
+          await welcome.count(),
+          0,
+          "Only the selected welcome is visible"
+        );
+        await message.fill("");
+        for (const { title, prompt } of prompts) {
+          await region
+            .getByRole("button", { name: title, exact: true })
+            .click();
+          assert.equal(await message.inputValue(), prompt);
+        }
+      }
       await page.goto(
         `${server.baseUrl}?assistantId=${encodeURIComponent("VSDA Log Analyzer Agent")}`
       );
@@ -174,10 +368,12 @@ test(
         const second = await starters.nth(1).boundingBox();
         assert.equal(first.y === second.y, panelWidth === 620);
       }
-      await logWelcome.getByRole("button", { name: "Plot signals" }).click();
+      await logWelcome
+        .getByRole("button", { name: "Plot signals for Jira" })
+        .click();
       assert.match(
         await message.inputValue(),
-        /Plot .* from .*Aspera Shares URL/
+        /Plot .* from .*Aspera Shares URL.*Jira comment draft/
       );
       await context.close();
       assert.deepEqual(pageErrors, []);

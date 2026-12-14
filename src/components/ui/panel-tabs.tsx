@@ -154,7 +154,7 @@ export function PanelTabs<Id extends string>({
           "scrollbar-none [&::-webkit-scrollbar]:hidden",
         isGrid &&
           tabs.length === 10 &&
-          "@[31rem]/panel:grid-cols-5 @[29rem]/panel:@max-[31rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",
+          "@[35rem]/panel:grid-cols-5 @[29rem]/panel:@max-[35rem]/panel:[&>button:nth-last-child(-n+2)]:col-span-2 @[22.5rem]/panel:@max-[29rem]/panel:[&>button:nth-last-child(-n+4)]:col-span-3",
         className
       )}
     >
@@ -166,6 +166,7 @@ export function PanelTabs<Id extends string>({
             key={tab.id}
             type="button"
             role="tab"
+            data-slot="panel-tab"
             id={`${idPrefix}-tab-${tab.id}`}
             aria-selected={isActive}
             // Only the selected panel is mounted, so only the selected tab
@@ -184,7 +185,7 @@ export function PanelTabs<Id extends string>({
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "group relative inline-flex items-center justify-center gap-1.5 text-center font-medium whitespace-nowrap transition-colors motion-reduce:transition-none",
+              "group relative inline-flex items-center justify-center gap-1.5 text-center font-medium whitespace-nowrap motion-safe:in-data-pointer-input:transition-colors",
               "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
               isPanel
                 ? cn(
@@ -198,15 +199,13 @@ export function PanelTabs<Id extends string>({
                       "w-full justify-start gap-2 rounded-md px-3 text-sm"
                   )
                 : "h-8 justify-center rounded-sm px-3 text-xs",
-              isSoft && "rounded-lg",
+              isSoft && "rounded-md",
               isActive
-                ? isSoft
-                  ? "bg-primary/12 text-foreground font-semibold"
-                  : isRail
-                    ? "bg-primary/10 text-primary"
-                    : isUnderline
-                      ? "bg-background/60 text-foreground"
-                      : "bg-card text-foreground shadow-sm"
+                ? cn(
+                    "text-foreground bg-(--workspace-surface)",
+                    isSoft && "font-semibold",
+                    !isPanel && "shadow-sm"
+                  )
                 : isPanel
                   ? "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -216,10 +215,7 @@ export function PanelTabs<Id extends string>({
           >
             {Icon ? (
               <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  (isGrid || isSideGrid) && "h-3.5 w-3.5"
-                )}
+                className="h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
             ) : null}
@@ -248,7 +244,7 @@ export function PanelTabs<Id extends string>({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute right-0 -bottom-px left-0 h-[2.5px] rounded-t-full transition-opacity motion-reduce:transition-none",
+                  "absolute right-0 -bottom-px left-0 h-[2.5px] rounded-t-full motion-safe:in-data-pointer-input:transition-opacity",
                   isActive ? "opacity-100" : "opacity-0"
                 )}
                 style={{ background: "var(--aptiv-orange)" }}

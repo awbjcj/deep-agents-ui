@@ -23,6 +23,7 @@ import { ThemedSyntaxHighlighter as SyntaxHighlighter } from "./ThemedSyntaxHigh
 import { ImagePreviewDialog } from "./ImagePreviewDialog";
 import { useFileOpener, type FileOpener } from "./FileOpener";
 import { SpreadsheetView } from "./SpreadsheetView";
+import { MarkdownTable } from "./MarkdownTable";
 
 // File context updates should reach artifact links and previews without
 // running the Markdown parser again for unchanged message text.
@@ -42,7 +43,7 @@ const PROSE_CLASS =
   // continue to drive text color, but we keep prose's structural styles
   // (lists, tables, code) and explicitly re-affirm italic + bold so they
   // remain visually distinct across both themes.
-  "prose dark:prose-invert min-w-0 max-w-full overflow-hidden wrap-break-word text-base leading-7 text-inherit " +
+  "prose dark:prose-invert min-w-0 max-w-full wrap-break-word text-base leading-7 text-inherit " +
   "prose-strong:font-semibold prose-strong:text-current " +
   "prose-em:italic prose-em:text-current " +
   "prose-code:text-current prose-headings:text-current prose-p:text-current prose-li:text-current " +
@@ -123,7 +124,7 @@ function safeImageSrc(value: unknown): string | undefined {
 }
 
 const INLINE_CODE_CLASS =
-  "rounded-sm border border-border/70 bg-secondary px-1.5 py-0.5 font-mono " +
+  "rounded-sm border border-border/70 bg-muted/80 px-1.5 py-0.5 font-mono " +
   "text-[0.95em] font-medium text-foreground wrap-anywhere";
 
 const CODE_BLOCK_STYLE: React.CSSProperties = {
@@ -457,7 +458,7 @@ const COMPONENTS: Components = {
   },
   blockquote({ children }) {
     return (
-      <blockquote className="bg-muted/60 text-foreground/85 my-4 rounded-r-md border-l-2 border-[hsl(var(--primary)/0.55)] py-2.5 pr-3 pl-4 font-normal not-italic [&_p]:my-0">
+      <blockquote className="bg-muted/60 text-foreground/85 border-brand-subtle my-4 rounded-r-md border-l-2 py-2.5 pr-3 pl-4 font-normal not-italic [&_p]:my-0">
         {children}
       </blockquote>
     );
@@ -527,66 +528,16 @@ const COMPONENTS: Components = {
     );
   },
   table({ children }) {
-    return (
-      <div
-        className="not-prose border-border bg-secondary my-4 max-w-full overflow-x-auto rounded-md border"
-        role="region"
-        aria-label="Markdown table"
-        tabIndex={0}
-      >
-        {/* Re-assert inline-text emphasis inside table cells. The `not-prose`
-            wrapper above strips ALL prose-internal styles (intentional, to
-            stop prose padding/margins from disrupting table layout), but
-            that also kills strong/em/code styling — so we explicitly opt
-            those back in for descendants of the table. */}
-        <table
-          className={
-            "my-0 w-full border-collapse text-sm " +
-            "[&_strong]:font-semibold [&_strong]:text-current " +
-            "[&_em]:text-current [&_em]:italic " +
-            "[&_code]:border-border/60 [&_code]:rounded-sm [&_code]:border " +
-            "[&_code]:bg-background [&_code]:px-1 [&_code]:py-0.5 " +
-            "[&_code]:font-mono [&_code]:text-[0.95em] [&_code]:font-medium"
-          }
-        >
-          {children}
-        </table>
-      </div>
-    );
-  },
-  thead({ children }) {
-    return <thead className="bg-tertiary text-left">{children}</thead>;
-  },
-  tbody({ children }) {
-    return (
-      <tbody className="[&>tr:hover]:bg-quaternary [&>tr:nth-child(even)]:bg-tertiary">
-        {children}
-      </tbody>
-    );
-  },
-  tr({ children }) {
-    return (
-      <tr className="border-border border-b last:border-b-0">{children}</tr>
-    );
+    return <MarkdownTable>{children}</MarkdownTable>;
   },
   th({ style, children }) {
     return (
       <th
+        scope="col"
         style={style}
-        className="border-border max-w-[40rem] min-w-32 border-b px-3 py-2 font-semibold wrap-anywhere"
       >
         {children}
       </th>
-    );
-  },
-  td({ style, children }) {
-    return (
-      <td
-        style={style}
-        className="max-w-[40rem] min-w-32 px-3 py-2 align-top wrap-anywhere [&_p]:mb-1 [&_p:last-child]:mb-0"
-      >
-        {children}
-      </td>
     );
   },
   img({ src, alt, node: _node, ...props }) {
@@ -980,7 +931,7 @@ export const MarkdownRenderer = React.memo<MarkdownContentProps>(
 
     const isLarge = normalizedContent.length > LARGE_CONTENT_THRESHOLD;
     return (
-      <div className={cn(PROSE_CLASS, className)}>
+      <div className={cn(PROSE_CLASS, "overflow-hidden", className)}>
         {isLarge && (
           <div className="not-prose border-warning/40 bg-warning/10 text-foreground/80 mb-3 rounded-md border px-3 py-2 text-xs">
             Rendering a large document (

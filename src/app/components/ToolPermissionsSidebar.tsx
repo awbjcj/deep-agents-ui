@@ -205,21 +205,20 @@ export function ToolPermissionsSidebar() {
   return (
     <div className="absolute inset-0 flex min-h-0 flex-col">
       <ScrollArea className="h-0 flex-1">
-        <SettingsContent>
+        <SettingsContent className="space-y-4">
           <header className="space-y-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-base font-semibold tracking-tight">
+              <h3 className="text-base font-semibold">
                 Tools for your account
               </h3>
               {snapshot ? (
-                <span className="border-border bg-muted/35 text-muted-foreground rounded-full border px-2 py-1 text-xs font-bold tracking-[0.14em] uppercase">
+                <span className="bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs font-medium capitalize">
                   {snapshot.tier} tier
                 </span>
               ) : null}
             </div>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Your tool choices apply to every chat. Choose when to ask for
-              approval in each chat.
+              Tool access applies to every chat. Approval mode is set per chat.
             </p>
           </header>
 
@@ -256,7 +255,7 @@ export function ToolPermissionsSidebar() {
           {policyReviewRequired ? (
             <div
               role="status"
-              className="text-foreground rounded-lg border border-(--aptiv-orange)/35 bg-(--aptiv-orange)/5 p-3 text-xs"
+              className="text-foreground border-warning bg-warning-primary rounded-lg border p-3 text-xs"
             >
               <p>
                 Your tool access changed. Check what’s allowed before saving.
@@ -293,9 +292,21 @@ export function ToolPermissionsSidebar() {
             </div>
           ) : snapshot ? (
             <>
-              <div className="border-border bg-muted/25 rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs leading-relaxed">
-                  {snapshot.effective_tool_ids.length} active
+              <div className="border-border space-y-3 border-y py-3">
+                <p className="text-muted-foreground text-xs leading-relaxed tabular-nums">
+                  <span>{snapshot.effective_tool_ids.length} active</span>
+                  {snapshot.selected_tool_ids.length === 0 &&
+                    draft.length === 0 && (
+                      <>
+                        {" · "}
+                        <span className="text-foreground font-medium">
+                          {snapshot.allowed_tool_ids.length === 0
+                            ? "No tools are available for your role"
+                            : "No tools selected yet"}
+                        </span>
+                      </>
+                    )}
+                  {dirty && ` · ${draft.length} in this draft`}
                   {snapshot.blocked_tool_ids.length > 0 &&
                     ` · ${snapshot.blocked_tool_ids.length} blocked by your administrator`}
                   {unavailableSummary.connection > 0 &&
@@ -303,30 +314,12 @@ export function ToolPermissionsSidebar() {
                   {unavailableSummary.roleRestricted > 0 &&
                     ` · ${unavailableSummary.roleRestricted} need developer access`}
                 </p>
-              </div>
-
-              {snapshot.selected_tool_ids.length === 0 && draft.length === 0 ? (
-                <div className="border-border bg-card/50 rounded-lg border border-dashed px-4 py-5 text-center">
-                  <p className="text-sm font-semibold">
-                    {snapshot.allowed_tool_ids.length === 0
-                      ? "No tools are available for your role"
-                      : "No tools selected yet"}
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-muted-foreground text-xs">
-                  <span className="text-foreground font-semibold">
-                    {draft.length}
-                  </span>{" "}
-                  in this draft
-                </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="pointer-coarse:min-h-touch"
                     disabled={
                       saving || availableIds.every((id) => draft.includes(id))
                     }
@@ -337,7 +330,7 @@ export function ToolPermissionsSidebar() {
                     }
                   >
                     <Check
-                      className="mr-1.5 h-3.5 w-3.5"
+                      className="h-3.5 w-3.5"
                       aria-hidden="true"
                     />
                     Select all available
@@ -345,11 +338,15 @@ export function ToolPermissionsSidebar() {
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="ghost"
+                    className="pointer-coarse:min-h-touch"
                     disabled={saving || draft.length === 0}
                     onClick={() => updateDraft([])}
                   >
-                    <X className="mr-1.5 h-3.5 w-3.5" />
+                    <X
+                      className="h-3.5 w-3.5"
+                      aria-hidden="true"
+                    />
                     Clear all
                   </Button>
                 </div>
@@ -376,13 +373,17 @@ export function ToolPermissionsSidebar() {
       <SettingsFooter>
         <p
           role="status"
-          className="text-muted-foreground m-0 text-xs leading-relaxed"
+          className={
+            saving || dirty
+              ? "text-muted-foreground m-0 text-xs leading-relaxed"
+              : "sr-only"
+          }
         >
           {saving
             ? "Saving tool choices…"
             : dirty
               ? "You have unsaved tool choices."
-              : "Tool choices apply to every conversation."}
+              : null}
         </p>
         <Button
           type="button"

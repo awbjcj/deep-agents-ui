@@ -102,6 +102,24 @@ test("repeated same-named tools retain their batch approvals", () => {
   );
 });
 
+test("Jenkins reviews with a human requirement stay pending under Autopilot", () => {
+  const name = "generate_ftp_804_reports";
+  const pending = [
+    interrupt(
+      "jenkins",
+      [action(name)],
+      [
+        {
+          action_name: name,
+          allowed_decisions: ["approve", "edit", "reject"],
+          requires_human_approval: true,
+        },
+      ]
+    ),
+  ];
+  assert.throws(() => buildAutopilotResume(pending), /manual review/);
+});
+
 const READS = new Set(["search_jira_tickets", "get_jira_ticket"]);
 
 test("allow reads approves only interrupts made entirely of read tools", () => {
@@ -131,6 +149,13 @@ test("allow reads leaves malformed, duplicate, and non-approvable reads for the 
     [interrupt(undefined, [search])],
     [interrupt("empty", [])],
     [interrupt("dup", [search]), interrupt("dup", [search])],
+    [
+      interrupt(
+        "human",
+        [search],
+        [{ action_name: "search_jira_tickets", requires_human_approval: true }]
+      ),
+    ],
     [
       interrupt(
         "reject-only",

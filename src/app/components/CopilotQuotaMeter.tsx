@@ -59,7 +59,7 @@ export function CopilotQuotaMeter({
           disabled={loading || !available}
           onClick={onRefresh}
           aria-label="Refresh Copilot account quota"
-          className="pointer-press:duration-150 pointer-press:scale-[0.97] h-8 w-8 px-0 transition-[background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none"
+          className="h-8 w-8 px-0"
         >
           <RefreshCw
             aria-hidden="true"

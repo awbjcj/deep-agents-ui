@@ -10,7 +10,13 @@ import React, {
   type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { Square, ArrowUp, CornerDownLeft, ListPlus } from "lucide-react";
+import {
+  Square,
+  ArrowUp,
+  CornerDownLeft,
+  ListPlus,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { ApprovalModeControl } from "./ApprovalModeControl";
 import { AttachMenu } from "./AttachMenu";
@@ -133,25 +139,29 @@ export const ChatComposer = React.memo<ChatComposerProps>(
   }) => {
     const [threadId] = useQueryState("threadId");
     const [delivery, setDelivery] = useState<MessageDelivery>("queue");
-    const [submitting, setSubmitting] = useState(false);
-    const submissionRef = useRef(false);
+    const [submittingKeys, setSubmittingKeys] = useState(new Set<string>());
+    const submissions = useRef(new Set<string>());
+    const newThreadKey = `${accountId ?? ""}:new-thread`;
     // Keep unsent text (including selected evidence) with its conversation.
     const [drafts, setDrafts] = useState<Record<string, MessageDraft>>({});
     useLayoutEffect(() => {
       if (!createdThreadId) return;
-      const source = `${accountId ?? ""}:new-thread`;
       const target = `${accountId ?? ""}:${createdThreadId}`;
       setDrafts((previous) => {
-        if (!Object.hasOwn(previous, source)) return previous;
+        if (!Object.hasOwn(previous, newThreadKey)) return previous;
         const next = {
           ...previous,
-          [target]: previous[target] ?? previous[source],
+          [target]: previous[target] ?? previous[newThreadKey],
         };
-        delete next[source];
+        delete next[newThreadKey];
         return next;
       });
-    }, [accountId, createdThreadId]);
+    }, [accountId, createdThreadId, newThreadKey]);
     const draftKey = `${accountId ?? ""}:${threadId ?? "new-thread"}`;
+    const creatingCurrentThread = !!threadId && threadId === createdThreadId;
+    const submitting =
+      submittingKeys.has(draftKey) ||
+      (creatingCurrentThread && submittingKeys.has(newThreadKey));
     const draft = drafts[draftKey] ?? EMPTY_DRAFT;
     const input = draft.text;
     const skillCatalog = useSkillReferenceCatalog(accountId);
@@ -183,6 +193,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
       [draftKey]
     );
     const [isDragging, setIsDragging] = useState(false);
+    const fileDragDepth = useRef(0);
     const [referenceDialogOpen, setReferenceDialogOpen] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const focusComposer = useCallback(() => textareaRef.current?.focus(), []);
@@ -433,7 +444,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
       async (e?: FormEvent<HTMLFormElement>, override?: MessageDelivery) => {
         if (e) e.preventDefault();
         if (
-          submissionRef.current ||
+          submissions.current.has(draftKey) ||
+          (creatingCurrentThread && submissions.current.has(newThreadKey)) ||
           hasUploading ||
           submitDisabled ||
           skillsPending
@@ -479,8 +491,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             : {}),
         };
 
-        submissionRef.current = true;
-        setSubmitting(true);
+        submissions.current.add(draftKey);
+        setSubmittingKeys(new Set(submissions.current));
         try {
           let accepted;
           if (imageBlocks.length === 0) {
@@ -520,8 +532,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           });
         } finally {
           prepared.release();
-          submissionRef.current = false;
-          setSubmitting(false);
+          submissions.current.delete(draftKey);
+          setSubmittingKeys(new Set(submissions.current));
         }
       },
       [
@@ -536,6 +548,9 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         hasQueue,
         delivery,
         draft,
+        draftKey,
+        creatingCurrentThread,
+        newThreadKey,
       ]
     );
 
@@ -568,26 +583,40 @@ export const ChatComposer = React.memo<ChatComposerProps>(
         <form
           onSubmit={handleSubmit}
           aria-label="Message composer"
-          className={cn(
-            "relative flex min-w-0 flex-col rounded-2xl",
-            isDragging && "bg-primary/5 ring-primary/40 ring-2"
-          )}
+          className="relative flex min-w-0 flex-col rounded-[inherit]"
+          onDragEnter={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            // A child receives dragenter before the previous target leaves.
+            if (++fileDragDepth.current === 1) setIsDragging(true);
+          }}
           onDragOver={(e) => {
-            if (attachmentsDisabled) return;
-            if (e.dataTransfer.types.includes("Files")) {
-              e.preventDefault();
-              setIsDragging(true);
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = attachmentsDisabled ? "none" : "copy";
+          }}
+          onDragLeave={() => {
+            if (fileDragDepth.current && --fileDragDepth.current === 0) {
+              setIsDragging(false);
             }
           }}
-          onDragLeave={() => setIsDragging(false)}
           onDrop={(e) => {
-            if (attachmentsDisabled) return;
+            if (!e.dataTransfer.types.includes("Files")) return;
             e.preventDefault();
+            fileDragDepth.current = 0;
             setIsDragging(false);
+            if (attachmentsDisabled) return;
             const dropped = Array.from(e.dataTransfer.files);
             if (dropped.length) addFiles(dropped);
           }}
         >
+          <div
+            aria-hidden="true"
+            data-active={isDragging && !attachmentsDisabled}
+            className="composer-drop-target pointer-events-none absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-[inherit] text-sm font-semibold"
+          >
+            <Upload className="size-5" />
+            Drop files to attach
+          </div>
           {matchingPendingSkill && (
             <div
               role="status"
@@ -656,8 +685,8 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             onSelectFile={selectFile}
             onKeyDown={handleKeyDown}
           />
-          <div className="mx-2 mb-2 flex flex-wrap items-center gap-2 p-1 max-[430px]:gap-x-1">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:gap-x-1">
+          <div className="pointer-coarse:[&_button]:min-h-touch pointer-coarse:[&_button]:min-w-touch flex flex-wrap items-center gap-1 px-2 pt-1 pb-2 sm:gap-2 sm:px-3 sm:pb-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -715,7 +744,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             <ComposerShortcuts
               action={isLoading || hasQueue ? delivery : "send"}
             />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               {showDelivery && (
                 <>
                   {isLoading && (
@@ -763,9 +792,9 @@ export const ChatComposer = React.memo<ChatComposerProps>(
                     : undefined
                 }
                 className={cn(
-                  "pointer-press:scale-none h-9 w-9 shrink-0 rounded-lg font-medium transition-none",
-                  !isLoading &&
-                    "disabled:bg-muted disabled:text-muted-foreground bg-(--color-primary) text-white shadow-sm hover:bg-(--color-primary-hover) disabled:shadow-none"
+                  "size-9 shrink-0 rounded-full font-medium sm:size-10 [&_svg]:size-5",
+                  !(isLoading && !showDelivery) &&
+                    "bg-foreground text-background hover:bg-foreground/90 active:bg-foreground/85 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none"
                 )}
                 disabled={
                   isStopping || ((!isLoading || showDelivery) && sendDisabled)

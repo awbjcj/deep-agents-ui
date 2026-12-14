@@ -40,7 +40,14 @@ import {
 } from "@/lib/uploads";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import type { FileItem } from "@/app/types/types";
-import { ExternalLink, FileText, ImageOff, Maximize2 } from "lucide-react";
+import {
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  ImageOff,
+  Maximize2,
+  Wrench,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   omitSourceImagePayloads,
@@ -54,6 +61,107 @@ const ACTIVE_RESPONSE_STATUSES = new Set([
   "streaming",
   "pending",
 ]);
+
+function ToolCallGroup({
+  toolCalls,
+  onUseEvidence,
+  graphId,
+  isLoading,
+  files,
+}: {
+  toolCalls: ToolCall[];
+  onUseEvidence?: (text: string) => void;
+  graphId?: string;
+  isLoading?: boolean;
+  files: Record<string, string>;
+}) {
+  const activeCount = toolCalls.filter((c) => c.status === "pending").length;
+  const errorCount = toolCalls.filter((c) => c.status === "error").length;
+  const needsAttention =
+    activeCount > 0 ||
+    errorCount > 0 ||
+    toolCalls.some((c) => c.status === "interrupted");
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const [pointerMotion, setPointerMotion] = useState(false);
+  const expanded = userExpanded ?? needsAttention;
+  const names = useMemo(
+    () => [...new Set(toolCalls.map((c) => c.name || "tool"))],
+    [toolCalls]
+  );
+  const summary =
+    activeCount > 0
+      ? `Running ${activeCount} of ${toolCalls.length} tools`
+      : errorCount > 0
+        ? `Used ${toolCalls.length} tools · ${errorCount} failed`
+        : `Used ${toolCalls.length} tools`;
+
+  return (
+    <div
+      className={cn(
+        "w-full overflow-hidden rounded-lg border transition-colors duration-150 motion-reduce:transition-none",
+        expanded
+          ? "border-border bg-card/60"
+          : "hover:border-border/80 hover:bg-card/50 border-border/60"
+      )}
+    >
+      <button
+        type="button"
+        onClick={(event) => {
+          setPointerMotion(event.detail > 0);
+          setUserExpanded(!expanded);
+        }}
+        data-motion={pointerMotion ? "animate" : "instant"}
+        aria-expanded={expanded}
+        className="group/tgroup pointer-coarse:min-h-touch focus-visible:ring-ring flex min-h-9 w-full items-center justify-between gap-2.5 px-2.5 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+      >
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+              errorCount > 0
+                ? "bg-destructive/10 text-destructive"
+                : activeCount > 0
+                  ? "bg-primary/12 text-(--color-primary)"
+                  : "bg-muted text-muted-foreground"
+            )}
+          >
+            <Wrench className="size-3.5" />
+          </span>
+          <span className="text-foreground shrink-0 font-medium">
+            {summary}
+          </span>
+          <span className="text-muted-foreground hidden min-w-0 truncate font-mono text-xs sm:inline">
+            {names.join(", ")}
+          </span>
+        </span>
+        <ChevronDown
+          size={14}
+          aria-hidden="true"
+          className={cn(
+            "text-muted-foreground shrink-0 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-data-[motion=instant]/tgroup:transition-none motion-reduce:transition-none",
+            expanded && "rotate-180"
+          )}
+        />
+      </button>
+      {expanded && (
+        <div className="disclosure-reveal border-border/70 flex flex-col gap-0.5 border-t p-1">
+          {toolCalls.map((toolCall) => (
+            <ToolCallBox
+              showAnalysisJob={false}
+              onUseEvidence={onUseEvidence}
+              key={toolCall.id}
+              toolCall={toolCall}
+              graphId={graphId}
+              isLoading={isLoading}
+              files={files}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface ChatMessageProps {
   onUseEvidence?: (text: string) => void;
@@ -241,8 +349,8 @@ export const ChatMessage = React.memo<ChatMessageProps>(
     return (
       <div
         className={cn(
-          "flex w-full max-w-full overflow-x-hidden",
-          isUser && !summary && "flex-row-reverse"
+          "flex w-full max-w-full",
+          isUser && !summary && "flex-row-reverse overflow-x-hidden"
         )}
       >
         <div
@@ -423,14 +531,9 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 className={cn(
                   "mt-4 max-w-full min-w-0 text-base leading-[165%] wrap-break-word",
                   isUser
-                    ? "border-border/60 text-foreground rounded-2xl rounded-br-sm border px-4 py-3 shadow-sm"
-                    : "text-foreground font-normal"
+                    ? "text-foreground rounded-2xl rounded-br-sm bg-(--color-user-message-bg) px-5 py-3"
+                    : "text-foreground w-full font-normal"
                 )}
-                style={
-                  isUser
-                    ? { backgroundColor: "var(--color-user-message-bg)" }
-                    : undefined
-                }
               >
                 {isUser ? (
                   <p className="m-0 text-base leading-relaxed wrap-break-word whitespace-pre-wrap">
@@ -473,28 +576,48 @@ export const ChatMessage = React.memo<ChatMessageProps>(
               editDisabled
             />
           )}
-          {hasToolCalls && (
-            <div className="mt-4 flex w-full flex-col gap-1">
-              {toolCalls.map((toolCall: ToolCall) => {
-                if (subAgents.some((agent) => agent.id === toolCall.id))
-                  return null;
-                const toolCallGenUiComponent = uiByToolCallId.get(toolCall.id);
-                return (
-                  <ToolCallBox
-                    showAnalysisJob={false}
-                    onUseEvidence={onUseEvidence}
-                    key={toolCall.id}
-                    toolCall={toolCall}
-                    uiComponent={toolCallGenUiComponent}
-                    stream={toolCallGenUiComponent ? stream : undefined}
-                    graphId={graphId}
-                    isLoading={isLoading}
-                    files={files}
-                  />
-                );
-              })}
-            </div>
-          )}
+          {hasToolCalls &&
+            (() => {
+              const directCalls = toolCalls.filter(
+                (tc: ToolCall) => !subAgents.some((agent) => agent.id === tc.id)
+              );
+              if (directCalls.length === 0) return null;
+              const canGroup =
+                directCalls.length >= 2 &&
+                directCalls.every((tc: ToolCall) => !uiByToolCallId.has(tc.id));
+              return (
+                <div className="mt-3 flex w-full flex-col gap-1">
+                  {canGroup ? (
+                    <ToolCallGroup
+                      toolCalls={directCalls}
+                      onUseEvidence={onUseEvidence}
+                      graphId={graphId}
+                      isLoading={isLoading}
+                      files={files}
+                    />
+                  ) : (
+                    directCalls.map((toolCall: ToolCall) => {
+                      const toolCallGenUiComponent = uiByToolCallId.get(
+                        toolCall.id
+                      );
+                      return (
+                        <ToolCallBox
+                          showAnalysisJob={false}
+                          onUseEvidence={onUseEvidence}
+                          key={toolCall.id}
+                          toolCall={toolCall}
+                          uiComponent={toolCallGenUiComponent}
+                          stream={toolCallGenUiComponent ? stream : undefined}
+                          graphId={graphId}
+                          isLoading={isLoading}
+                          files={files}
+                        />
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })()}
           {!isUser && subAgents.length > 0 && (
             <div className="mt-2 flex min-w-0 flex-col gap-3">
               {subAgents.map((subAgent) => (

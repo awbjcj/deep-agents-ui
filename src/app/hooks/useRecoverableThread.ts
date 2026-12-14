@@ -12,6 +12,27 @@ const HISTORY_TIMEOUT_MS = 120_000;
 /** The selected conversation is absent from the current account's threads. */
 export class ThreadUnavailableError extends Error {}
 
+/** Confirm a 403/404 failure means the thread is actually absent from the account. */
+export async function isThreadUnavailable(
+  client: Client,
+  threadId: string,
+  error: unknown,
+  signal?: AbortSignal
+): Promise<boolean> {
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    !("status" in error) ||
+    (error.status !== 403 && error.status !== 404)
+  ) {
+    return false;
+  }
+  const threads = await client.threads
+    .search({ ids: [threadId], select: ["thread_id"], limit: 1, signal })
+    .catch(() => undefined);
+  return threads?.length === 0;
+}
+
 async function loadHistory<StateType extends Record<string, unknown>>(
   client: Client,
   threadId: string
@@ -19,22 +40,24 @@ async function loadHistory<StateType extends Record<string, unknown>>(
   const signal = AbortSignal.timeout(HISTORY_TIMEOUT_MS);
   try {
     // Each checkpoint contains the full state. Only the latest is needed.
-    return await client.threads.getHistory<StateType>(threadId, {
+    const history = await client.threads.getHistory<StateType>(threadId, {
       limit: 1,
       signal,
     });
+    // History records answered interrupts until every sibling finishes the
+    // step. The SDK treats all task interrupts as pending on reload.
+    for (const state of history) {
+      for (const task of state.tasks ?? []) {
+        if (task.result != null && task.interrupts?.length)
+          task.interrupts = [];
+      }
+    }
+    return history;
   } catch (error) {
-    if (
-      error instanceof Error &&
-      "status" in error &&
-      (error.status === 403 || error.status === 404)
-    ) {
-      // A failed history read can be temporary. Check the account-scoped
-      // thread list before clearing the selection.
-      const threads = await client.threads
-        .search({ ids: [threadId], select: ["thread_id"], limit: 1, signal })
-        .catch(() => undefined);
-      if (threads?.length === 0) throw new ThreadUnavailableError();
+    // A failed history read can be temporary. Check the account-scoped
+    // thread list before clearing the selection.
+    if (await isThreadUnavailable(client, threadId, error, signal)) {
+      throw new ThreadUnavailableError();
     }
     throw error;
   }

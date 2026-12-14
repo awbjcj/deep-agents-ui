@@ -1,5 +1,6 @@
 import {
   analysisPollDelay,
+  AnalysisApiError,
   cancelAnalysisJob,
   getAnalysisJob,
   getRecentAnalysisJobs,
@@ -8,7 +9,7 @@ import {
 } from "../code-analysis";
 import { analysisPhase } from "../code-analysis-progress";
 import { isAbortError, isRetryableAnalysisError } from "./http";
-import { isActiveJobStatus } from "./status";
+import { isActiveJobStatus, isOlderJobSnapshot } from "./status";
 
 const LONG_POLL_WAIT_SECONDS = 10;
 const POLL_FLOOR_MS = 2_000;
@@ -23,6 +24,8 @@ export interface JobSnapshot {
   readonly jobId: string | null;
   readonly job: AnalysisJobView | null;
   readonly error: string | null;
+  readonly retrying: boolean;
+  readonly replacementId: string | null;
   readonly checkedAt: number | null;
   readonly stages: readonly JobStage[];
 }
@@ -31,6 +34,7 @@ export interface ThreadJobsSnapshot {
   readonly threadId: string | null;
   readonly jobs: AnalysisJobView[];
   readonly error: string | null;
+  readonly retrying: boolean;
   readonly anchors: Map<string, string>;
 }
 
@@ -48,6 +52,8 @@ const EMPTY_JOB_SNAPSHOT: JobSnapshot = {
   jobId: null,
   job: null,
   error: null,
+  retrying: false,
+  replacementId: null,
   checkedAt: null,
   stages: EMPTY_STAGES,
 };
@@ -56,6 +62,7 @@ const EMPTY_THREAD_SNAPSHOT: ThreadJobsSnapshot = {
   threadId: null,
   jobs: EMPTY_JOBS,
   error: null,
+  retrying: false,
   anchors: EMPTY_ANCHORS,
 };
 
@@ -74,6 +81,8 @@ interface JobEntry {
   terminalError: boolean;
   timer: ReturnType<typeof setTimeout> | undefined;
   pollController: AbortController | null;
+  cancelRequest: Promise<void> | null;
+  retryRequest: Promise<AnalysisJobView> | null;
 }
 
 interface ThreadEntry {
@@ -270,13 +279,7 @@ function ensureJobEntry(jobId: string): JobEntry {
     error: null,
     checkedAt: null,
     stages: EMPTY_STAGES,
-    snapshot: {
-      jobId,
-      job: null,
-      error: null,
-      checkedAt: null,
-      stages: EMPTY_STAGES,
-    },
+    snapshot: { ...EMPTY_JOB_SNAPSHOT, jobId },
     listeners: new Set(),
     sequence: 0,
     failures: 0,
@@ -285,6 +288,8 @@ function ensureJobEntry(jobId: string): JobEntry {
     terminalError: false,
     timer: undefined,
     pollController: null,
+    cancelRequest: null,
+    retryRequest: null,
   };
   jobs.set(jobId, entry);
   return entry;
@@ -299,12 +304,7 @@ function ensureThreadEntry(threadId: string): ThreadEntry {
     error: null,
     anchors: EMPTY_ANCHORS,
     knownAnchors: new Map(),
-    snapshot: {
-      threadId,
-      jobs: EMPTY_JOBS,
-      error: null,
-      anchors: EMPTY_ANCHORS,
-    },
+    snapshot: { ...EMPTY_THREAD_SNAPSHOT, threadId },
     subscribers: new Set(),
     sequence: 0,
     failures: 0,
@@ -326,6 +326,8 @@ function commitJobSnapshot(
   nextError: string | null,
   now: number
 ): boolean {
+  if (entry.job && nextJob && isOlderJobSnapshot(entry.job, nextJob))
+    nextJob = entry.job;
   const jobChanged = !deepEqual(entry.job, nextJob);
   const resolvedJob = jobChanged ? nextJob : entry.job;
   let nextStages = entry.stages;
@@ -337,9 +339,20 @@ function commitJobSnapshot(
   }
   const stagesChanged = nextStages !== entry.stages;
   const errorChanged = entry.error !== nextError;
+  const retrying = Boolean(
+    nextError &&
+    !entry.terminalError &&
+    (resolvedJob === null || isActiveJobStatus(resolvedJob.status))
+  );
   const firstObservation = entry.checkedAt === null && resolvedJob !== null;
 
-  if (!jobChanged && !stagesChanged && !errorChanged && !firstObservation) {
+  if (
+    !jobChanged &&
+    !stagesChanged &&
+    !errorChanged &&
+    !firstObservation &&
+    retrying === entry.snapshot.retrying
+  ) {
     return false;
   }
 
@@ -356,6 +369,8 @@ function commitJobSnapshot(
     jobId: entry.jobId,
     job: entry.job,
     error: entry.error,
+    retrying,
+    replacementId: entry.snapshot.replacementId,
     checkedAt: entry.checkedAt,
     stages: entry.stages,
   };
@@ -390,8 +405,14 @@ function commitThreadSnapshot(
   const resolvedJobs = jobsSame ? entry.jobs : nextJobs;
   const errorSame = entry.error === nextError;
   const anchorsSame = nextAnchors === entry.anchors;
+  const retrying = Boolean(nextError && !entry.terminalError);
 
-  if (jobsSame && errorSame && anchorsSame) {
+  if (
+    jobsSame &&
+    errorSame &&
+    anchorsSame &&
+    retrying === entry.snapshot.retrying
+  ) {
     return false;
   }
 
@@ -402,6 +423,7 @@ function commitThreadSnapshot(
     threadId: entry.threadId,
     jobs: entry.jobs,
     error: entry.error,
+    retrying,
     anchors: entry.anchors,
   };
   notifyThreadSubscribers(entry);
@@ -409,8 +431,10 @@ function commitThreadSnapshot(
 }
 
 function seedJobInternal(job: AnalysisJobView, now: number): AnalysisJobView {
-  maybeResetWorkspaceReleasedForJob(job);
   const entry = ensureJobEntry(job.job_id);
+  if (entry.job && isOlderJobSnapshot(entry.job, job)) return entry.job;
+  maybeResetWorkspaceReleasedForJob(job);
+  const resumePolling = entry.terminalError && !entry.inFlight;
   entry.failures = 0;
   entry.terminalError = false;
   commitJobSnapshot(entry, job, null, now);
@@ -418,6 +442,8 @@ function seedJobInternal(job: AnalysisJobView, now: number): AnalysisJobView {
     clearTimeout(entry.timer);
     entry.timer = undefined;
     entry.pendingRefresh = false;
+  } else if (resumePolling) {
+    scheduleJobPoll(entry, POLL_FLOOR_MS);
   }
   return entry.job ?? job;
 }
@@ -473,7 +499,7 @@ async function fetchJob(
   entry: JobEntry,
   options: { useLongPoll: boolean; forceAbort: boolean }
 ): Promise<void> {
-  if (entry.inFlight && !options.forceAbort) return;
+  if (entry.cancelRequest || (entry.inFlight && !options.forceAbort)) return;
   clearTimeout(entry.timer);
   entry.timer = undefined;
   if (options.forceAbort) {
@@ -498,7 +524,7 @@ async function fetchJob(
     entry.terminalError = false;
     commitJobSnapshot(entry, next, null, now);
     syncJobIntoThread(entry.job ?? next);
-    if (!isActiveJobStatus(next.status)) {
+    if (!isActiveJobStatus((entry.job ?? next).status)) {
       entry.pendingRefresh = false;
       return;
     }
@@ -736,13 +762,44 @@ export function seedAnalysisJob(job: AnalysisJobView): AnalysisJobView {
   return seedJobInternal(job, Date.now());
 }
 
-/** Discover the replacement even when terminal jobs have stopped polling. */
-export async function retryLicenseBlockedAnalysis(
+/** Share the replacement with every surface that was tracking the failed job. */
+export function retryLicenseBlockedAnalysis(
   jobId: string
-): Promise<void> {
-  const replacement = seedAnalysisJob(await retryPlasticLicenseJob(jobId));
-  const thread = replacement.thread_id && threads.get(replacement.thread_id);
-  if (thread) await discoverThread(thread);
+): Promise<AnalysisJobView> {
+  const entry = ensureJobEntry(jobId);
+  const previousId = entry.snapshot.replacementId;
+  const previous = previousId && jobs.get(previousId)?.job;
+  if (previous) return Promise.resolve(previous);
+  if (entry.retryRequest) return entry.retryRequest;
+
+  entry.retryRequest = retryPlasticLicenseJob(jobId)
+    .then((replacement) => {
+      const source = entry.job;
+      if (
+        replacement.job_id === jobId ||
+        (source?.thread_id &&
+          (replacement.thread_id !== source.thread_id ||
+            replacement.operation !== source.operation))
+      ) {
+        throw new AnalysisApiError(
+          "Received an unexpected analysis retry job.",
+          {
+            retryable: false,
+          }
+        );
+      }
+      seedAnalysisJob(replacement);
+      entry.snapshot = { ...entry.snapshot, replacementId: replacement.job_id };
+      notifyJobListeners(entry);
+      const thread =
+        replacement.thread_id && threads.get(replacement.thread_id);
+      if (thread) void discoverThread(thread);
+      return replacement;
+    })
+    .finally(() => {
+      entry.retryRequest = null;
+    });
+  return entry.retryRequest;
 }
 
 /** Subscribe to a single job's shared polling lifecycle. */
@@ -794,49 +851,36 @@ export function getServerJobSnapshot(): JobSnapshot {
 /** Trigger an immediate job refresh, surfacing offline errors on pollError. */
 export function refreshAnalysisJob(jobId: string): Promise<void> {
   const entry = ensureJobEntry(jobId);
+  if (entry.cancelRequest) return Promise.resolve();
   entry.terminalError = false;
   entry.pendingRefresh = false;
   return fetchJob(entry, { useLongPoll: false, forceAbort: true });
 }
 
 /** Request job cancellation without clobbering pollError if the cancel request fails. */
-export async function cancelTrackedAnalysisJob(jobId: string): Promise<void> {
+export function cancelTrackedAnalysisJob(jobId: string): Promise<void> {
   const entry = ensureJobEntry(jobId);
+  if (entry.cancelRequest) return entry.cancelRequest;
   clearTimeout(entry.timer);
   entry.timer = undefined;
   entry.pollController?.abort();
   entry.pollController = null;
   entry.inFlight = false;
   entry.pendingRefresh = false;
-  const seq = ++entry.sequence;
+  entry.sequence += 1;
 
-  try {
-    const next = await cancelAnalysisJob(jobId);
-    if (seq !== entry.sequence) return;
-    const now = Date.now();
-    entry.failures = 0;
-    entry.terminalError = false;
-    commitJobSnapshot(entry, next, null, now);
-    syncJobIntoThread(entry.job ?? next);
-    if (
-      entry.listeners.size > 0 &&
-      isActiveJobStatus(next.status) &&
-      !isDocumentHidden()
-    ) {
+  entry.cancelRequest = cancelAnalysisJob(jobId)
+    .then((next) => {
+      entry.failures = 0;
+      entry.terminalError = false;
+      commitJobSnapshot(entry, next, null, Date.now());
+      syncJobIntoThread(entry.job ?? next);
+    })
+    .finally(() => {
+      entry.cancelRequest = null;
       scheduleJobPoll(entry, POLL_FLOOR_MS);
-    }
-  } catch (caught) {
-    if (
-      seq === entry.sequence &&
-      entry.listeners.size > 0 &&
-      !entry.terminalError &&
-      !isDocumentHidden() &&
-      (entry.job === null || isActiveJobStatus(entry.job.status))
-    ) {
-      scheduleJobPoll(entry, POLL_FLOOR_MS);
-    }
-    throw caught;
-  }
+    });
+  return entry.cancelRequest;
 }
 
 /** Subscribe to a thread's recent code-analysis jobs. */

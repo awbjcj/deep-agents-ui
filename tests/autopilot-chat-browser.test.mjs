@@ -462,7 +462,13 @@ test(
         siblingBox.y >= reportBox.y + reportBox.height,
         "subagent panels stack on desktop"
       );
-      assert.ok(reportBox.width > 800 && reportBox.height > 400);
+      assert.equal(
+        reportBox.width,
+        await report.evaluate((panel) => panel.parentElement.clientWidth),
+        "the report fills the available transcript column"
+      );
+      assert.equal(siblingBox.width, reportBox.width);
+      assert.ok(reportBox.height > 400);
       const tableViewport = report.getByRole("region", {
         name: "Markdown table",
       });
@@ -497,7 +503,8 @@ test(
         .getByRole("button", { name: "Open polarion-report.csv", exact: true })
         .click({ timeout: 5000 });
       const sheet = page.getByRole("dialog", { name: "polarion-report.csv" });
-      await sheet.getByRole("cell", { name: "Timing", exact: true }).waitFor();
+      // Wait for the nested dialog to accept input before dismissing it.
+      await sheet.getByRole("cell", { name: "Timing", exact: true }).click();
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached" });
       await viewer
@@ -551,6 +558,200 @@ test(
       await context.close();
     } finally {
       verifyCheckpoint.resolve();
+      await browser.close();
+      await server.close();
+    }
+  }
+);
+
+test(
+  "Allow reads keeps approving each session while another session is open",
+  {
+    skip: process.env.AUTOPILOT_BROWSER_TEST !== "1",
+    timeout: 45000,
+  },
+  async () => {
+    const { chromium } = await loadPlaywright();
+    const browser = await chromium.launch({ headless: true });
+    const server = await staticServer();
+    const fallback = makePolicyFixture();
+    const started = { first: deferred(), second: deferred() };
+    const finish = { first: deferred(), second: deferred() };
+    const resumed = { first: deferred(), second: deferred() };
+    const submissions = [];
+    const pending = { first: [], second: [] };
+    const date = "2026-10-21T12:00:00Z";
+    const interrupt = (id, name) => ({
+      id,
+      value: {
+        action_requests: [{ name, args: {} }],
+        review_configs: [
+          { action_name: name, allowed_decisions: ["approve", "reject"] },
+        ],
+      },
+    });
+    const read = {
+      first: interrupt("a".repeat(32), "search_jira_tickets"),
+      second: interrupt("b".repeat(32), "search_jira_tickets"),
+    };
+    const write = interrupt("c".repeat(32), "send_email");
+    const state = (id) => ({
+      values: {
+        messages: [
+          { type: "human", id: `history-${id}`, content: `History for ${id}` },
+        ],
+        files: {},
+        todos: [],
+      },
+      tasks: pending[id].map((item) => ({
+        id: item.id,
+        name: "tools",
+        interrupts: [item],
+      })),
+      next: pending[id].length ? ["tools"] : [],
+      checkpoint: { thread_id: id, checkpoint_id: "head", checkpoint_ns: "" },
+      metadata: {},
+      parent_checkpoint: null,
+      created_at: date,
+    });
+    const policy = {
+      async route(route, account) {
+        const path = new URL(route.request().url()).pathname;
+        const json = (value) =>
+          route.fulfill({
+            contentType: "application/json",
+            body: JSON.stringify(value),
+          });
+        if (path.endsWith("/user/approval-policy")) {
+          return json({
+            default_mode: "interactive",
+            available_modes: ["interactive", "allow_read"],
+            read_tools: ["search_jira_tickets"],
+          });
+        }
+        if (path.endsWith("/threads/search")) {
+          return json(
+            Object.keys(pending).map((id) => ({
+              thread_id: id,
+              status: "idle",
+              created_at: date,
+              updated_at: date,
+              metadata: { custom_name: `Session ${id}` },
+              values: state(id).values,
+            }))
+          );
+        }
+        const match =
+          /\/threads\/(first|second)\/(history|state|runs|runs\/stream)$/.exec(
+            path
+          );
+        if (!match) return fallback.route(route, account);
+        const [, id, endpoint] = match;
+        if (endpoint === "history") return json([state(id)]);
+        if (endpoint === "state") return json(state(id));
+        if (endpoint === "runs") return json([]);
+        const body = route.request().postDataJSON();
+        const isResume = !!body.command;
+        if (isResume) {
+          submissions.push({ id, body });
+          pending[id] = pending[id].filter(
+            (item) => !(item.id in body.command.resume)
+          );
+        } else {
+          assert.equal(body.config.configurable.approval_mode, "allow_read");
+          started[id].resolve();
+          await finish[id].promise;
+          pending[id] = id === "first" ? [read[id], write] : [read[id]];
+        }
+        await route.fulfill({
+          contentType: "text/event-stream",
+          body: [
+            `event: metadata\ndata: ${JSON.stringify({ run_id: `${id}-${isResume ? "resume" : "start"}`, thread_id: id })}\n\n`,
+            `event: values\ndata: ${JSON.stringify({ ...state(id).values, __interrupt__: pending[id] })}\n\n`,
+            "event: end\ndata: {}\n\n",
+          ].join(""),
+        });
+        if (isResume) resumed[id].resolve();
+      },
+    };
+    try {
+      const { page, pageErrors } = await authenticatedPage(
+        browser,
+        { ...server, baseUrl: `${server.baseUrl}?threadId=first&sidebar=1` },
+        policy,
+        "developer"
+      );
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const mode = (label) =>
+        page.getByRole("combobox", { name: `Approval mode: ${label}` });
+      const choose = async (label) => {
+        await page.getByRole("combobox", { name: /^Approval mode/ }).click();
+        await page
+          .getByRole("option", { name: new RegExp(`^${label}`) })
+          .click();
+        await mode(label).waitFor();
+      };
+      const switchTo = async (id) => {
+        await page.getByText(`Session ${id}`, { exact: true }).click();
+        await page
+          .getByText(`History for ${id}`, { exact: true })
+          .waitFor({ timeout: 5000 });
+      };
+      const send = async (id) => {
+        await page
+          .getByRole("textbox", { name: "Message", exact: true })
+          .fill(`Run ${id}`);
+        await page
+          .getByRole("button", { name: "Send message", exact: true })
+          .click();
+        await started[id].promise;
+      };
+      await choose("Allow reads");
+      await send("first");
+      await switchTo("second");
+      await mode("Interactive").waitFor();
+      await choose("Allow reads");
+      await send("second");
+
+      finish.first.resolve();
+      await Promise.race([
+        resumed.first.promise,
+        page
+          .waitForTimeout(5000)
+          .then(() =>
+            assert.fail("The background session did not resume its read")
+          ),
+      ]);
+      finish.second.resolve();
+      await resumed.second.promise;
+      assert.deepEqual(
+        submissions.map(({ id, body }) => ({
+          id,
+          mode: body.config.configurable.approval_mode,
+          autopilot: body.config.configurable.autopilot,
+          decisions: body.command.resume,
+        })),
+        ["first", "second"].map((id) => ({
+          id,
+          mode: "allow_read",
+          autopilot: false,
+          decisions: { [read[id].id]: { decisions: [{ type: "approve" }] } },
+        }))
+      );
+      await switchTo("first");
+      await mode("Allow reads").waitFor();
+      await page
+        .getByRole("button", { name: "Approve", exact: true })
+        .waitFor();
+      await choose("Interactive");
+      await switchTo("second");
+      await mode("Allow reads").waitFor();
+      await switchTo("first");
+      await mode("Interactive").waitFor();
+      assert.deepEqual(pageErrors, []);
+    } finally {
+      finish.first.resolve();
+      finish.second.resolve();
       await browser.close();
       await server.close();
     }

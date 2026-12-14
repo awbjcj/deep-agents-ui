@@ -46,7 +46,7 @@ import { ClientProvider, useClient } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import { useNotifications } from "@/app/hooks/useNotifications";
 import { useAdminRequestSummary } from "@/app/hooks/useAdminRequestSummary";
-import { useTheme } from "@/providers/ThemeProvider";
+import { AptivLogo } from "./components/AptivLogo";
 import { useConnectivity } from "@/providers/ConnectivityProvider";
 import {
   Bot,
@@ -55,16 +55,10 @@ import {
   MessagesSquare,
   Shield,
   SquarePen,
-  UserCog,
   CalendarClock,
   GitBranch,
   AlertTriangle,
 } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -133,7 +127,6 @@ function HomePageInner({
   const router = useRouter();
   const client = useClient();
   const { user } = useAuth();
-  const { theme } = useTheme();
   const [threadId, setThreadId] = useQueryState("threadId");
   const [sidebar, setSidebar] = useQueryState("sidebar");
   const compactLayout = useCompactLayout();
@@ -245,6 +238,8 @@ function HomePageInner({
             ? "threads"
             : null
       : null);
+  const threadsActive =
+    !!sidebar && (!compactLayout || overlayPanel === "threads");
   const [accountDialogOpen, setAccountDialogOpen] = useState(false);
   const isAdmin = user?.role === "admin";
   const {
@@ -285,6 +280,18 @@ function HomePageInner({
   // ChatProvider (and every memoized consumer below it) is not torn down and
   // re-created the moment the thread list finishes loading.
   const mutateThreadsRef = useRef<(() => void) | null>(null);
+  const releaseThreadsRef = useRef<((ids: readonly string[]) => void) | null>(
+    null
+  );
+  const handleReleaseThreadsReady = useCallback(
+    (fn: (ids: readonly string[]) => void) => {
+      releaseThreadsRef.current = fn;
+    },
+    []
+  );
+  const handleThreadsDeleted = useCallback((ids: readonly string[]) => {
+    releaseThreadsRef.current?.(ids);
+  }, []);
   const handleMutateReady = useCallback((fn: () => void) => {
     mutateThreadsRef.current = fn;
   }, []);
@@ -336,11 +343,12 @@ function HomePageInner({
         : overlayPanel === "workspace"
           ? "Workspace"
           : "Admin console";
-    const previous = panel?.contains(active)
-      ? document.querySelector<HTMLButtonElement>(
-          `button[aria-label="${triggerLabel}"]`
-        )
-      : active;
+    const previous =
+      active === document.body || panel?.contains(active)
+        ? document.querySelector<HTMLButtonElement>(
+            `button[aria-label="${triggerLabel}"]`
+          )
+        : active;
     if (!panel?.contains(active)) panel?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (
@@ -508,6 +516,7 @@ function HomePageInner({
   const agentName = canonicalAssistantId(
     assistant?.graph_id || assistant?.name || config.assistantId
   );
+  const agentLabel = agentName.replace(/^VSDA /, "");
 
   return (
     <>
@@ -553,75 +562,66 @@ function HomePageInner({
       )}
       <div className="flex h-dvh min-h-0 flex-col">
         {/* Header */}
-        <header className="border-border bg-card/70 sticky top-0 z-40 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-4 border-b px-6 py-2 backdrop-blur-sm max-[430px]:flex-col max-[430px]:items-stretch max-sm:gap-2 max-sm:px-3">
-          {/* Orange accent underline */}
-          <div
-            className="pointer-events-none absolute -bottom-px left-0 h-[2px] w-24"
-            style={{ background: "var(--aptiv-orange)" }}
-          />
-
-          <div className="flex min-w-0 items-center gap-4 max-[430px]:justify-between max-sm:gap-2">
-            <div className="flex min-w-0 items-center gap-3">
-              <img
-                src={
-                  theme === "dark"
-                    ? "/assets/aptiv_logo_rev_orange.svg"
-                    : "/assets/aptiv_logo_color.svg"
-                }
-                alt="Aptiv"
-                width={76}
-                height={22}
-                className="h-[20px] w-auto shrink-0"
-              />
+        <header className="app-header relative z-40 flex min-h-13 shrink-0 flex-col gap-1 px-3 py-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 md:px-4 lg:px-6 xl:gap-x-3">
+          <div className="min-h-touch flex min-w-0 items-center gap-1 lg:gap-2 xl:gap-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none lg:gap-3">
+              <AptivLogo />
               <span
                 className="bg-border h-5 w-px max-lg:hidden"
                 aria-hidden="true"
               />
-              <h1 className="sr-only min-w-0 text-sm font-semibold tracking-tight wrap-break-word max-[430px]:not-sr-only xl:not-sr-only">
+              <h1 className="min-w-0 text-xs leading-tight font-bold wrap-anywhere min-[360px]:text-sm sm:max-[52rem]:text-xs">
                 VSDA Deep Agent
               </h1>
             </div>
-            {!sidebar && (
-              <HeaderButton
-                variant="ghost"
-                aria-label="Threads"
-                onClick={() => {
-                  if (compactLayout) {
-                    if (!allowSettingsLeave()) return;
-                    setWorkspaceOpen(false);
-                    setAdminOpen(false);
-                    setExpandedPanel(null);
-                  }
-                  void setSidebar("1");
-                }}
-                className="max-lg:size-touch max-lg:p-0"
+            <HeaderButton
+              variant="ghost"
+              data-accent="conversation"
+              hint="Threads"
+              aria-label="Threads"
+              aria-pressed={threadsActive}
+              aria-description={
+                interruptCount > 0
+                  ? `${interruptCount} ${interruptCount === 1 ? "thread needs" : "threads need"} a review`
+                  : undefined
+              }
+              onClick={() => {
+                if (threadsActive) {
+                  handleSidebarClose();
+                  return;
+                }
+                if (compactLayout) {
+                  if (!allowSettingsLeave()) return;
+                  setWorkspaceOpen(false);
+                  setAdminOpen(false);
+                  setExpandedPanel(null);
+                }
+                void setSidebar("1");
+              }}
+              className="max-lg:size-touch max-lg:p-0"
+            >
+              <span
+                className="relative"
+                aria-hidden="true"
               >
-                <MessagesSquare className="h-4 w-4" />
-                <span className="max-lg:hidden">Threads</span>
+                <MessagesSquare />
                 {interruptCount > 0 && (
-                  <span
-                    className="ml-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-semibold text-white"
-                    style={{ background: "var(--aptiv-orange)" }}
-                  >
-                    {interruptCount}
+                  <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                    {interruptCount > 99 ? "99+" : interruptCount}
                   </span>
                 )}
-              </HeaderButton>
-            )}
-          </div>
-
-          <div
-            ref={sidePanel.headerActionsRef}
-            className="flex min-w-0 flex-wrap items-center gap-2 max-[430px]:ml-0 max-[430px]:justify-between max-sm:ml-auto max-sm:gap-1"
-          >
+              </span>
+              <span className="max-lg:hidden">Threads</span>
+            </HeaderButton>
             {personalCopilotConnected && (
               <HeaderButton
                 variant="ghost"
                 type="button"
+                hint={personalCopilotBadgeLabel}
                 aria-label={`Open Connections. ${personalCopilotBadgeLabel}`}
                 onClick={requestConnectivityFocus}
                 className={cn(
-                  "max-lg:size-touch max-lg:p-0",
+                  "max-2xl:size-touch max-2xl:p-0",
                   personalCopilotStatus === "active"
                     ? "text-(--color-primary)"
                     : "text-(--color-warning)"
@@ -638,53 +638,59 @@ function HomePageInner({
                     aria-hidden="true"
                   />
                 )}
-                <span className="hidden max-w-48 truncate text-xs font-semibold lg:inline">
+                <span className="hidden max-w-32 truncate text-xs font-semibold 2xl:inline">
                   {personalCopilotBadgeLabel}
                 </span>
               </HeaderButton>
             )}
+          </div>
+
+          <div
+            ref={sidePanel.headerActionsRef}
+            className="flex min-w-0 flex-wrap items-center justify-between gap-1 sm:ml-auto sm:justify-end sm:max-[52rem]:gap-0 xl:gap-2"
+          >
             <HeaderButton
               variant="ghost"
+              data-accent="schedule"
+              hint="Scheduled tasks"
               aria-label="Scheduled tasks"
               onClick={() => {
                 if (!allowSettingsLeave()) return;
                 router.push("/tasks");
               }}
-              className="max-lg:size-touch max-lg:p-0"
+              className="max-xl:size-touch max-xl:p-0"
             >
               <CalendarClock className="h-4 w-4" />
-              <span className="max-lg:hidden">Tasks</span>
+              <span className="max-xl:hidden">Tasks</span>
             </HeaderButton>
             {/* Keep the agent picker reachable when the toolbar becomes compact. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HeaderButton
-                  type="button"
-                  onClick={() => setConfigDialogOpen(true)}
-                  aria-label="Switch agent"
-                  className="max-xl:size-touch max-xl:p-0"
-                >
-                  <Bot
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  />
-                  <span className="hidden max-w-44 truncate font-medium xl:inline">
-                    {agentName.replace(/^VSDA /, "")}
-                  </span>
-                  <ChevronDown
-                    className="text-muted-foreground hidden h-3.5 w-3.5 xl:block"
-                    aria-hidden="true"
-                  />
-                </HeaderButton>
-              </TooltipTrigger>
-              <TooltipContent>{agentName}</TooltipContent>
-            </Tooltip>
+            <HeaderButton
+              type="button"
+              onClick={() => setConfigDialogOpen(true)}
+              data-accent="agent"
+              hint={agentName}
+              aria-label={`Switch agent: ${agentLabel}`}
+              aria-haspopup="dialog"
+              className="max-[86rem]:size-touch max-[86rem]:p-0"
+            >
+              <Bot
+                className="h-4 w-4"
+                aria-hidden="true"
+              />
+              <span className="hidden max-w-32 truncate font-medium min-[86rem]:inline 2xl:max-w-40">
+                {agentLabel}
+              </span>
+              <ChevronDown
+                className="text-muted-foreground hidden h-3.5 w-3.5 min-[86rem]:block"
+                aria-hidden="true"
+              />
+            </HeaderButton>
             <span
               ref={sidePanel.boundaryRef}
               aria-hidden="true"
               className="bg-border mx-1 hidden h-6 w-px md:block"
             />
-            <span className="max-sm:hidden">
+            <span className="max-md:hidden">
               <ThemeToggle variant="icon" />
             </span>
             <HeaderButton
@@ -698,89 +704,66 @@ function HomePageInner({
                   if (compactLayout) void setSidebar(null);
                 } else setWorkspaceTab(undefined);
               }}
+              data-accent="workspace"
+              hint="Workspace"
               aria-label="Workspace"
               aria-pressed={workspaceOpen}
-              className={
-                workspaceOpen
-                  ? "bg-primary/10 text-primary hover:bg-primary/15 max-lg:size-touch max-lg:p-0"
-                  : "max-lg:size-touch max-lg:p-0"
-              }
+              className="max-xl:size-touch max-xl:p-0"
             >
               <LayoutPanelLeft className="h-4 w-4" />
-              <span className="max-lg:hidden">Workspace</span>
+              <span className="max-xl:hidden">Workspace</span>
             </HeaderButton>
             {isAdmin && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <HeaderButton
-                    variant="ghost"
-                    iconOnly
-                    onClick={() => {
-                      if (!allowSettingsLeave()) return;
-                      setExpandedPanel(null);
-                      setAdminOpen(!adminOpen);
-                      if (!adminOpen) {
-                        setWorkspaceOpen(false);
-                        setWorkspaceTab(undefined);
-                        if (compactLayout) void setSidebar(null);
-                      }
-                    }}
-                    aria-label="Admin console"
-                    aria-description={
-                      pendingRequests > 0
-                        ? pendingRequests + " pending requests"
-                        : undefined
-                    }
-                    aria-pressed={adminOpen}
-                    className={
-                      adminOpen
-                        ? "bg-primary/10 text-primary hover:bg-primary/15"
-                        : "text-muted-foreground hover:text-foreground"
-                    }
-                  >
-                    <span
-                      className="relative"
-                      aria-hidden="true"
-                    >
-                      <Shield className="h-4 w-4" />
-                      {pendingRequests > 0 && (
-                        <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
-                          {pendingRequests > 99 ? "99+" : pendingRequests}
-                        </span>
-                      )}
-                    </span>
-                  </HeaderButton>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Admin console
-                  {pendingRequests > 0 &&
-                    " · " + pendingRequests + " pending requests"}
-                </TooltipContent>
-              </Tooltip>
-            )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <HeaderButton
-                  variant="ghost"
-                  iconOnly
-                  onClick={() => setAccountDialogOpen(true)}
-                  aria-label="Account settings"
-                  className="text-muted-foreground hover:text-foreground max-sm:hidden"
+              <HeaderButton
+                variant="ghost"
+                iconOnly
+                onClick={() => {
+                  if (!allowSettingsLeave()) return;
+                  setExpandedPanel(null);
+                  setAdminOpen(!adminOpen);
+                  if (!adminOpen) {
+                    setWorkspaceOpen(false);
+                    setWorkspaceTab(undefined);
+                    if (compactLayout) void setSidebar(null);
+                  }
+                }}
+                hint={
+                  pendingRequests > 0
+                    ? `Admin console · ${pendingRequests} pending requests`
+                    : "Admin console"
+                }
+                aria-label="Admin console"
+                aria-description={
+                  pendingRequests > 0
+                    ? pendingRequests + " pending requests"
+                    : undefined
+                }
+                aria-pressed={adminOpen}
+                className="text-muted-foreground hover:text-foreground"
+              >
+                <span
+                  className="relative"
+                  aria-hidden="true"
                 >
-                  <UserCog className="h-4 w-4" />
-                </HeaderButton>
-              </TooltipTrigger>
-              <TooltipContent>Account settings</TooltipContent>
-            </Tooltip>
+                  <Shield className="h-4 w-4" />
+                  {pendingRequests > 0 && (
+                    <span className="bg-primary text-primary-foreground absolute -top-2 -right-2 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none font-semibold">
+                      {pendingRequests > 99 ? "99+" : pendingRequests}
+                    </span>
+                  )}
+                </span>
+              </HeaderButton>
+            )}
             <HeaderButton
-              variant="default"
+              variant="secondary"
               onClick={() => {
                 void setThreadId(null);
                 refreshNotifications();
               }}
               disabled={!threadId}
+              hint="New Thread"
               aria-label="New Thread"
-              className="max-lg:size-touch max-lg:p-0"
+              className="text-foreground bg-muted/80 hover:bg-muted disabled:bg-muted/40 disabled:text-muted-foreground max-lg:size-touch max-lg:p-0"
             >
               <SquarePen
                 className="h-4 w-4"
@@ -821,6 +804,7 @@ function HomePageInner({
                 >
                   <ThreadList
                     onThreadSelect={handleThreadSelect}
+                    onThreadsDeleted={handleThreadsDeleted}
                     onMutateReady={handleMutateReady}
                     onClose={handleSidebarClose}
                     onInterruptCountChange={setInterruptCount}
@@ -844,6 +828,7 @@ function HomePageInner({
                 key={user?.user_id ?? "signed-out"}
                 activeAssistant={assistant}
                 onHistoryRevalidate={handleHistoryRevalidate}
+                onReleaseThreadsReady={handleReleaseThreadsReady}
                 userId={user?.user_id}
                 username={user?.username}
                 analysisEngine={config.analysisEngine}
@@ -1089,8 +1074,11 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<LoadingScreen />}>
-      <HomePageContent />
-    </Suspense>
+    <>
+      <title>VSDA Deep Agent</title>
+      <Suspense fallback={<LoadingScreen />}>
+        <HomePageContent />
+      </Suspense>
+    </>
   );
 }

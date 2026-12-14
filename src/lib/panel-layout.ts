@@ -1,8 +1,8 @@
 /** Desktop column budgets, in CSS pixels. Narrower screens use overlays. */
 export const PANEL_WIDTHS = {
-  threads: { min: 256, preferred: 288, max: 360 },
+  threads: { min: 272, preferred: 320, max: 400 },
   chat: { min: 480 },
-  settings: { min: 432, adminPreferred: 640, max: 768 },
+  settings: { min: 432, adminPreferred: 576, max: 768 },
 } as const;
 
 const clamp = (value: number, min: number, max: number) =>
@@ -25,6 +25,12 @@ export function getPanelLayout({
   const availableWidth =
     Math.max(1280, width) - Number(threadsOpen) - Number(settingsOpen);
   const percent = (pixels: number) => (pixels / availableWidth) * 100;
+  // On smaller laptops give the difference to chat, keeping the settings
+  // budget below anchored to the full 320px thread list.
+  const threadsDefault = Math.min(
+    PANEL_WIDTHS.threads.preferred,
+    Math.round(availableWidth * 0.225)
+  );
   const threadsMax = Math.min(
     PANEL_WIDTHS.threads.max,
     availableWidth -
@@ -53,7 +59,7 @@ export function getPanelLayout({
   return {
     availableWidth,
     threads: {
-      defaultSize: percent(PANEL_WIDTHS.threads.preferred),
+      defaultSize: percent(threadsDefault),
       minSize: percent(PANEL_WIDTHS.threads.min),
       maxSize: percent(threadsMax),
     },

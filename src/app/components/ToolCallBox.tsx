@@ -178,7 +178,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           onClick={toggleExpanded}
           data-motion={pointerMotion ? "animate" : "instant"}
           className={cn(
-            "group/tool min-h-touch focus-visible:ring-ring flex h-auto w-full items-center justify-between gap-3 rounded-lg border-none px-2.5 py-2 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 disabled:cursor-default disabled:opacity-100 dark:hover:bg-transparent"
+            "group/tool pointer-coarse:min-h-touch focus-visible:ring-ring flex h-auto min-h-9 w-full items-center justify-between gap-3 rounded-lg border-none px-2.5 py-1.5 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 disabled:cursor-default disabled:opacity-100 dark:hover:bg-transparent"
           )}
           aria-expanded={isExpanded}
           aria-label={logLabel ?? name}
@@ -194,7 +194,9 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                 "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
                 status === "error"
                   ? "bg-destructive/10 text-destructive"
-                  : "bg-primary/10 text-(--color-primary)"
+                  : status === "pending"
+                    ? "bg-primary/12 text-(--color-primary)"
+                    : "bg-muted text-muted-foreground"
               )}
             >
               <Wrench className="size-3.5" />
@@ -245,7 +247,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
         {isExpanded && hasContent && (
           <div
             id={contentId}
-            className="border-border/70 border-t px-3.5 pb-4"
+            className="disclosure-reveal border-border/70 border-t px-3.5 pb-4"
           >
             {presentation && (
               <div className="py-3">

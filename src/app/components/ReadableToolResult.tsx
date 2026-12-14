@@ -276,7 +276,7 @@ export function RawToolResult({ result }: { result: unknown }) {
         <span>Raw result</span>
         <ChevronDown
           aria-hidden="true"
-          className="size-3.5 shrink-0 group-open/raw:rotate-180"
+          className="disclosure-motion size-3.5 shrink-0 group-open/raw:rotate-180"
         />
       </summary>
       {expanded && (

@@ -263,6 +263,7 @@ test("AnalysisJobStore stops polling on non-retryable 4xx and preserves pollErro
   await flushMicrotasks();
   assert.equal(statusCalls, 1);
   assert.equal(getJobSnapshot("job-4xx").error, "Job missing");
+  assert.equal(getJobSnapshot("job-4xx").retrying, false);
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(statusCalls, 1, "404 must not schedule another poll");
   unsub4xx();
@@ -271,6 +272,7 @@ test("AnalysisJobStore stops polling on non-retryable 4xx and preserves pollErro
   const unsubCancel = subscribeJob("job-cancel", () => {});
   await flushMicrotasks();
   assert.equal(getJobSnapshot("job-cancel").error, "Offline");
+  assert.equal(getJobSnapshot("job-cancel").retrying, true);
 
   await assert.rejects(
     () => cancelTrackedAnalysisJob("job-cancel"),
@@ -289,6 +291,70 @@ test("AnalysisJobStore stops polling on non-retryable 4xx and preserves pollErro
   failStatusWith = 403;
   await refreshAnalysisJob("job-4xx");
   assert.equal(getJobSnapshot("job-4xx").error, "Job missing");
+});
+
+test("late discovery cannot move a finished job back to running", async (t) => {
+  t.after(resetAnalysisJobStoreForTests);
+  const running = {
+    job_id: "prepare-finished",
+    thread_id: "thread-stale-list",
+    operation: "prepare",
+    status: "running",
+  };
+  let releaseList;
+  const delayedList = new Promise((resolve) => {
+    releaseList = resolve;
+  });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url).includes("/jobs?")) return delayedList;
+    return jsonResponse({ ...running, status: "succeeded" });
+  });
+  const unsubscribe = subscribeThreadJobs(running.thread_id, {
+    listener: () => {},
+    isLoading: false,
+    getLatestMessageKey: () => "",
+  });
+  t.after(unsubscribe);
+  await refreshAnalysisJob(running.job_id);
+  releaseList(jsonResponse([running]));
+  await flushMicrotasks();
+  assert.equal(getJobSnapshot(running.job_id).job.status, "succeeded");
+  assert.equal(
+    getThreadJobsSnapshot(running.thread_id).jobs[0].status,
+    "succeeded"
+  );
+});
+
+test("job cancellation is shared and survives the last subscriber unmounting", async (t) => {
+  t.after(resetAnalysisJobStoreForTests);
+  const job = {
+    job_id: "cancel-in-flight",
+    operation: "prepare",
+    status: "running",
+  };
+  let cancellationCalls = 0;
+  let acknowledgeCancel;
+  const cancellation = new Promise((resolve) => {
+    acknowledgeCancel = resolve;
+  });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (String(url).endsWith("/cancel")) {
+      cancellationCalls++;
+      await cancellation;
+      return jsonResponse({ ...job, status: "cancel_requested" });
+    }
+    return jsonResponse(job);
+  });
+  seedAnalysisJob(job);
+  const unsubscribe = subscribeJob(job.job_id, () => {});
+  const first = cancelTrackedAnalysisJob(job.job_id);
+  const second = cancelTrackedAnalysisJob(job.job_id);
+  unsubscribe();
+  await refreshAnalysisJob(job.job_id);
+  acknowledgeCancel();
+  await Promise.all([first, second]);
+  assert.equal(cancellationCalls, 1);
+  assert.equal(getJobSnapshot(job.job_id).job.status, "cancel_requested");
 });
 
 test("AnalysisJobStore pauses polling while document.hidden and resumes on visibilitychange", async (t) => {

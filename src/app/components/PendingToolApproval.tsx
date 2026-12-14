@@ -1,14 +1,21 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Clock3 } from "lucide-react";
 import { actionApprovalPermissions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
-import type {
-  ApprovalDecisions,
-  ApprovalInterrupt,
+import {
+  approvalReviewKey,
+  type ApprovalDecisions,
+  type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
 import type {
   ReviewConfig,
@@ -24,7 +31,17 @@ function reviewGroup(
   if (
     !interrupt.id ||
     !Array.isArray(value?.action_requests) ||
-    !value.action_requests.length
+    !value.action_requests.length ||
+    value.action_requests.some(
+      (action) =>
+        typeof action?.name !== "string" ||
+        !action.name.trim() ||
+        !action.args ||
+        typeof action.args !== "object" ||
+        Array.isArray(action.args) ||
+        (action.description != null && typeof action.description !== "string")
+    ) ||
+    (value.review_configs !== undefined && !Array.isArray(value.review_configs))
   ) {
     return null;
   }
@@ -33,9 +50,22 @@ function reviewGroup(
     for (const config of value.review_configs) {
       const actionName = config?.actionName ?? config?.action_name;
       if (actionName) {
+        const allowedDecisions =
+          config.allowedDecisions ?? config.allowed_decisions;
+        if (
+          allowedDecisions !== undefined &&
+          (!Array.isArray(allowedDecisions) ||
+            !allowedDecisions.some(
+              (decision) =>
+                decision === "approve" ||
+                decision === "reject" ||
+                decision === "edit"
+            ))
+        )
+          return null;
         configs.set(actionName, {
           actionName,
-          allowedDecisions: config.allowedDecisions ?? config.allowed_decisions,
+          allowedDecisions,
         });
       }
     }
@@ -53,6 +83,7 @@ function reviewGroup(
   return {
     coveredReads,
     id: interrupt.id,
+    key: approvalReviewKey(interrupt),
     interrupt,
     actions: value.action_requests,
     configs: value.action_requests.map((action) => configs.get(action.name)),
@@ -64,6 +95,35 @@ type SubmitReview = (
   resume: ApprovalDecisions,
   reviewed: readonly ApprovalInterrupt[]
 ) => void;
+
+function queuedActionNames(
+  actions: ToolApprovalInterruptData["action_requests"]
+) {
+  const counts = new Map<string, number>();
+  for (const { name } of actions) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return Array.from(counts, ([name, count]) =>
+    count > 1 ? `${name} ×${count}` : name
+  ).join(", ");
+}
+
+function QueueAge() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setSeconds(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span
+      aria-hidden="true"
+      className="shrink-0 tabular-nums"
+    >
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
+}
 
 /** Keep a batch's reviewed choices mounted while its request waits in the queue. */
 function QueuedReview({
@@ -116,13 +176,12 @@ function QueuedReview({
             className="mt-0.5 shrink-0"
             aria-hidden="true"
           />
-          <span>
+          <span className="min-w-0">
             Decision queued for{" "}
-            <code className="wrap-anywhere">
-              {actions.map((action) => action.name).join(", ")}
-            </code>
-            . Waiting for the current run.
+            <code className="wrap-anywhere">{queuedActionNames(actions)}</code>.
+            Waiting for the current run to pause or finish.
           </span>
+          <QueueAge />
         </p>
       )}
       <div
@@ -192,11 +251,19 @@ export function PendingToolApprovals({
   const canReviewTogether =
     groups.length > 1 &&
     new Set(groups.map((group) => group.id)).size === groups.length;
+  const unavailable = groups.length < interrupts.length && (
+    <p
+      role="alert"
+      className="text-destructive mt-4 text-sm"
+    >
+      An approval could not be displayed. Refresh the conversation to try again.
+    </p>
+  );
   const separate = groups.map((group) => {
     const submitting = submittingIds.includes(group.id);
     return (
       <QueuedReview
-        key={JSON.stringify([group.id, group.interrupt.value])}
+        key={group.key}
         actions={group.actions}
         queued={queuedIds.includes(group.id)}
         submitting={submitting}
@@ -209,13 +276,20 @@ export function PendingToolApprovals({
       </QueuedReview>
     );
   });
-  if (!canReviewTogether) return separate;
+  if (!canReviewTogether)
+    return (
+      <>
+        {unavailable}
+        {separate}
+      </>
+    );
   const actions = groups.flatMap((group) => group.actions);
   const reviewTogetherSubmitting = groups.some((group) =>
     submittingIds.includes(group.id)
   );
   return (
     <>
+      {unavailable}
       <div className="mt-4 flex justify-end">
         <Button
           variant="outline"
@@ -232,9 +306,7 @@ export function PendingToolApprovals({
           actions={actions}
         >
           <BatchToolApprovalInterrupt
-            key={JSON.stringify(
-              groups.map(({ id, interrupt }) => [id, interrupt.value])
-            )}
+            key={JSON.stringify(groups.map(({ key }) => key))}
             coveredReads={groups.flatMap((group) => group.coveredReads)}
             actionRequests={actions}
             reviewConfigs={groups.flatMap((group) => group.configs)}

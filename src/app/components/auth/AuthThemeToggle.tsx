@@ -29,14 +29,13 @@ export function AuthThemeToggle() {
       aria-label={label}
       title={label}
     >
-      <Moon
-        className="auth-icon auth-icon--moon"
+      <span
+        className="state-icons theme-icons"
         aria-hidden="true"
-      />
-      <Sun
-        className="auth-icon auth-icon--sun"
-        aria-hidden="true"
-      />
+      >
+        <Moon className="auth-icon" />
+        <Sun className="auth-icon" />
+      </span>
     </button>
   );
 }

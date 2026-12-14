@@ -21,14 +21,16 @@ export const APPROVAL_MODE_COPY: Record<
   },
   allow_read: {
     label: "Allow reads",
-    summary: "Searches and reads run automatically. Writes still ask.",
+    summary:
+      "Eligible reads run automatically. Large Jira logs and writes still ask.",
     status:
-      "Allow reads. Read-only actions are approved automatically; writes still need you.",
+      "Allow reads. Eligible reads run automatically. Large Jira logs and writes need your approval.",
   },
   autopilot: {
     label: "Autopilot",
-    summary: "Every action is approved automatically, including writes.",
-    status: "Autopilot on. Actions are approved automatically.",
+    summary:
+      "Eligible actions run automatically. Large Jira logs, Jenkins, schedule, and newsletter changes need your approval.",
+    status: "Autopilot on. Eligible actions are approved automatically.",
   },
 };
 

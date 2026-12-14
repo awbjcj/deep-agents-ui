@@ -16,7 +16,7 @@ export function useSkillReferenceCatalog(accountId?: string) {
   const [snapshot, setSnapshot] = useState<{
     accountId: string;
     entries: SkillCatalogEntry[];
-    loading: boolean;
+    revision: number;
     error: string | null;
   } | null>(null);
   const refresh = useCallback(() => setRetry((value) => value + 1), []);
@@ -38,25 +38,19 @@ export function useSkillReferenceCatalog(accountId?: string) {
         setSnapshot({
           accountId,
           entries: [],
-          loading: false,
+          revision: retry,
           error:
             "Skill matching timed out. Retry to check this prompt's skills.",
         });
       controller.abort();
     }, 8000);
-    setSnapshot((current) => ({
-      accountId,
-      entries: current?.accountId === accountId ? current.entries : [],
-      loading: true,
-      error: null,
-    }));
     void apiGetSkills(controller.signal)
       .then((result) => {
         if (applicable())
           setSnapshot({
             accountId,
             entries: result.entries,
-            loading: false,
+            revision: retry,
             error: null,
           });
       })
@@ -65,7 +59,7 @@ export function useSkillReferenceCatalog(accountId?: string) {
           setSnapshot({
             accountId,
             entries: [],
-            loading: false,
+            revision: retry,
             error:
               failure instanceof Error
                 ? failure.message
@@ -79,10 +73,13 @@ export function useSkillReferenceCatalog(accountId?: string) {
     };
   }, [accountId, retry]);
   const current = snapshot?.accountId === accountId ? snapshot : null;
+  // A refresh invalidates selectable options immediately, even before
+  // the fetch effect starts. Retain references in the draft while it runs.
+  const loading = !!accountId && current?.revision !== retry;
   return {
     entries: current?.entries ?? EMPTY_ENTRIES,
-    loading: !!accountId && (current?.loading ?? true),
-    error: current?.error ?? null,
+    loading,
+    error: loading ? null : (current?.error ?? null),
     refresh,
   };
 }

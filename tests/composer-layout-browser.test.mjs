@@ -48,6 +48,15 @@ test(
             contentType: "application/json",
             body: JSON.stringify(body),
           });
+        if (path.endsWith("/threads/layout/uploads")) {
+          return json({
+            file_id: "notes",
+            filename: "notes.txt",
+            kind: "document",
+            byte_size: 5,
+            state_files_key: "/notes.txt",
+          });
+        }
         if (path.endsWith("/response-jobs")) {
           jobLists++;
           resolveInitialJobs();
@@ -115,6 +124,20 @@ test(
       );
       await input.waitFor();
       await approvalMode.waitFor();
+      for (const key of ["ArrowDown", "ArrowUp"]) {
+        await attachment.press(key);
+        const upload = page.getByRole("menuitem", { name: /^Upload file/ });
+        await upload.and(page.locator(":focus")).waitFor();
+        assert.deepEqual(
+          await upload.evaluate((el) => {
+            const style = getComputedStyle(el);
+            return [style.outlineWidth, style.transitionDuration];
+          }),
+          ["2px", "0s"]
+        );
+        await page.keyboard.press("Escape");
+        await attachment.and(page.locator(":focus")).waitFor();
+      }
       const headerPadding = await page
         .locator("header")
         .first()
@@ -151,7 +174,7 @@ test(
       jobs = [{ id: "job", model: "test-model", status: "completed" }];
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await background.waitFor();
-      for (const width of [320, 768, 1024, 1440]) {
+      for (const width of [320, 768, 800, 808, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const boxes = await Promise.all(
           [attachment, approvalMode, background].map((control) =>
@@ -181,6 +204,10 @@ test(
         const sendBox = await page
           .getByRole("button", { name: "Send message", exact: true })
           .boundingBox();
+        assert.ok(
+          hintBox.x + hintBox.width <= sendBox.x,
+          `Shortcuts and Send do not overlap at ${width}px`
+        );
         assert.ok(
           Math.abs(sendBox.y + sendBox.height / 2 - centers[0]) < 2,
           `Send stays on the controls row at ${width}px`
@@ -216,11 +243,55 @@ test(
         .waitFor();
       await page.keyboard.press("Escape");
       await background.waitFor({ state: "hidden" });
-      assert.equal(
-        await input.evaluate((el) => el === document.activeElement),
-        true
+      // Radix restores focus after the exiting dialog unmounts.
+      await dialog.waitFor({ state: "detached" });
+      await page.waitForFunction(
+        (el) => el === document.activeElement,
+        await input.elementHandle(),
+        { timeout: 2000 }
       );
       assert.equal(await approvalMode.isVisible(), true);
+      const form = page.getByRole("form", { name: "Message composer" });
+      const target = form.locator(".composer-drop-target");
+      const draft = await input.inputValue();
+      const bounds = await form.boundingBox();
+      const dataTransfer = await page.evaluateHandle(() => {
+        const data = new DataTransfer();
+        data.items.add(
+          new File(["notes"], "notes.txt", { type: "text/plain" })
+        );
+        return data;
+      });
+      const drag = (el, type) => el.dispatchEvent(type, { dataTransfer });
+      await drag(input, "dragenter");
+      await drag(input, "dragover");
+      await drag(attachment, "dragenter");
+      await drag(input, "dragleave");
+      assert.equal(await target.getAttribute("data-active"), "true");
+      assert.deepEqual(await form.boundingBox(), bounds);
+      await drag(attachment, "dragleave");
+      assert.equal(await target.getAttribute("data-active"), "false");
+      await drag(input, "dragenter");
+      await drag(input, "drop");
+      await dataTransfer.dispose();
+      assert.equal(await target.getAttribute("data-active"), "false");
+      const chip = form.locator('.attachment-chip[data-state="ready"]');
+      await chip.waitFor({ timeout: 5000 });
+      assert.match(await chip.innerText(), /notes.txt/);
+      assert.equal(await input.inputValue(), draft);
+      assert.match(
+        await chip.evaluate((el) => getComputedStyle(el).transitionProperty),
+        /opacity, scale/
+      );
+      await page.emulateMedia({ reducedMotion: "reduce", contrast: "more" });
+      assert.equal(
+        await target.evaluate((el) => getComputedStyle(el).backdropFilter),
+        "none"
+      );
+      assert.equal(
+        await chip.evaluate((el) => getComputedStyle(el).transitionDuration),
+        "0s"
+      );
       assert.deepEqual(pageErrors, []);
       assert.deepEqual(consoleErrors, []);
       await context.close();

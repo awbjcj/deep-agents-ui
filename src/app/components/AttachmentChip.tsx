@@ -70,7 +70,7 @@ export const AttachmentChip = React.memo<Props>(
     return (
       <div
         role="listitem"
-        className="hover:border-primary/30 group border-border/80 bg-card data-[state=error]:border-destructive/40 data-[state=error]:bg-destructive/5 inline-flex max-w-full items-center gap-2 rounded-lg border p-2 text-xs shadow-sm transition-[border-color,background-color] duration-150"
+        className="attachment-chip hover:border-primary/30 group border-border/80 bg-card data-[state=error]:border-destructive/40 data-[state=error]:bg-destructive/5 inline-flex max-w-full items-center gap-2 rounded-lg border p-2 text-xs shadow-sm transition-[border-color,background-color] duration-150"
         data-state={item.phase}
       >
         {item.phase === "uploading" ? (
@@ -122,7 +122,7 @@ export const AttachmentChip = React.memo<Props>(
           onClick={() => onRemove(item.localId)}
           disabled={disabled}
           title={`Remove ${filename}`}
-          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring pointer-press:duration-150 pointer-press:scale-95 ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-[color,background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring pointer-press:duration-150 pointer-press:scale-95 pointer-coarse:size-touch ml-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-[color,background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
         >
           <X className="h-3 w-3" />
         </button>

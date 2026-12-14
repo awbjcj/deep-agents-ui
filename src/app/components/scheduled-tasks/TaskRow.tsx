@@ -37,10 +37,13 @@ export function TaskRow({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 className="min-w-0 text-base font-semibold wrap-break-word">
+            <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">
               {task.name}
             </h2>
-            <span className="bg-muted rounded-md px-2 py-1 text-xs font-medium">
+            <span
+              className="bg-muted text-muted-foreground data-[active=true]:bg-success-primary data-[active=true]:text-success rounded-md px-2 py-1 text-xs font-medium"
+              data-active={task.status === "active"}
+            >
               {taskStatus[task.status]}
             </span>
           </div>
@@ -48,7 +51,9 @@ export function TaskRow({
             {task.prompt}
           </p>
           <p className="text-muted-foreground mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            <span>{frequency}</span>
+            <span className="text-foreground rounded bg-(--schedule-surface) px-1.5 font-medium">
+              {frequency}
+            </span>
             <span>
               {task.destination === "new" ? (
                 "New chat each time"
@@ -107,7 +112,7 @@ export function TaskRow({
       </div>
       {active && (
         <div
-          className="border-primary bg-muted/40 mt-4 flex flex-wrap items-center gap-3 border-l-2 px-3 py-2 text-sm"
+          className="bg-accent mt-4 flex flex-wrap items-center gap-3 rounded-md px-3 py-2 text-sm"
           role="status"
         >
           <span className="font-medium">
@@ -117,7 +122,7 @@ export function TaskRow({
           </span>
           <Link
             href={chatHref(active.thread_id)}
-            className="text-primary focus-visible:outline-ring inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+            className="text-aptiv-action focus-visible:outline-ring inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
           >
             Open chat
           </Link>

@@ -36,7 +36,7 @@ export function ChannelPicker({
                 "has-focus-visible:ring-primary/25 has-focus-visible:ring-[3px]",
                 "@md/bots:flex-col @md/bots:items-start @md/bots:gap-2",
                 checked
-                  ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary))]"
+                  ? "border-primary shadow-[inset_0_0_0_1px_var(--primary)]"
                   : "border-border [@media(hover:hover)]:hover:border-(--border-strong)"
               )}
             >

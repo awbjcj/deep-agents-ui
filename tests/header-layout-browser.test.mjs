@@ -30,7 +30,8 @@ test(
           );
         try {
           await page.emulateMedia({ reducedMotion: "reduce" });
-          for (const width of [320, 390, 430, 768, 1024, 1440]) {
+          assert.equal(await page.title(), "VSDA Deep Agent");
+          for (const width of [320, 390, 430, 768, 800, 808, 1024, 1440]) {
             await page.setViewportSize({ width, height: 900 });
             for (const theme of ["light", "dark"]) {
               await page.evaluate(
@@ -42,6 +43,43 @@ test(
                 .getByRole("button", { name: "Workspace", exact: true })
                 .waitFor();
               await page.evaluate(() => document.fonts.ready);
+              const brand = await page
+                .locator("header .aptiv-logo img:visible")
+                .evaluate((logo) => ({
+                  theme: document.documentElement.dataset.aptiv,
+                  source: logo.getAttribute("src"),
+                  width: logo.getBoundingClientRect().width,
+                  action: getComputedStyle(logo)
+                    .getPropertyValue("--aptiv-action")
+                    .trim(),
+                }));
+              assert.equal(brand.theme, theme);
+              assert.equal(
+                brand.source,
+                theme === "dark"
+                  ? "/assets/aptiv_logo_rev_orange.svg"
+                  : "/assets/aptiv_logo_color.svg"
+              );
+              // The SVG includes clear space. The visible mark occupies about 89% of it.
+              assert(
+                brand.width * 0.89 >= 76,
+                "Aptiv mark retains its minimum visible width"
+              );
+              assert(
+                brand.action,
+                "The exported shell has the scoped Aptiv tokens"
+              );
+              const hint = page.getByText(/^\$ skills · @ files/);
+              if (await hint.isVisible()) {
+                const shortcuts = await hint.boundingBox();
+                const send = await page
+                  .getByRole("button", { name: "Send message", exact: true })
+                  .boundingBox();
+                assert.ok(
+                  shortcuts.x + shortcuts.width <= send.x,
+                  `Composer shortcuts overlap Send at ${width}px`
+                );
+              }
               const controls = await page
                 .locator("header")
                 .first()
@@ -80,6 +118,14 @@ test(
                 state
               );
               if (width >= 768) {
+                const name = await page
+                  .getByRole("banner")
+                  .getByRole("heading", { name: "VSDA Deep Agent" })
+                  .boundingBox();
+                assert(
+                  name.width > 80,
+                  "The tablet header keeps the visible product name"
+                );
                 const rows = controls.map((control) => control.y);
                 assert(Math.max(...rows) - Math.min(...rows) < 1, state);
                 assert(

@@ -17,7 +17,7 @@ export function ComposerMenuOption({
     <span className="flex min-w-0 items-start gap-3">
       <span
         className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 motion-reduce:transition-none",
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg motion-safe:in-data-pointer-input:transition-colors",
           tileClassName
         )}
         aria-hidden="true"

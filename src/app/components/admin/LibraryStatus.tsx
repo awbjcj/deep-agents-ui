@@ -6,17 +6,11 @@ export type LibraryStatusTone =
   "healthy" | "warning" | "critical" | "neutral" | "active";
 
 const toneClasses: Record<LibraryStatusTone, string> = {
-  healthy:
-    "border-success/40 bg-success-primary text-success dark:text-emerald-300",
-  warning:
-    "border-warning/40 bg-warning-primary text-warning dark:text-amber-300",
+  healthy: "border-success/40 bg-success-primary text-success",
+  warning: "border-warning/40 bg-warning-primary text-warning",
   critical: "border-destructive/30 bg-destructive/10 text-destructive",
   neutral: "border-border bg-muted/50 text-muted-foreground",
-  // Work in flight wears the brand accent: it is the one shelf state that is
-  // neither good nor bad, only temporary. It sits beside the health badge
-  // rather than replacing it, so an operator does not lose sight of a shelf's
-  // drift or legacy status while a job runs.
-  active: "border-status-orange/40 bg-(--aptiv-glass-bg) text-status-orange",
+  active: "border-brand-subtle bg-accent text-aptiv-action",
 };
 
 const toneIcons: Record<LibraryStatusTone, typeof AlertCircle> = {

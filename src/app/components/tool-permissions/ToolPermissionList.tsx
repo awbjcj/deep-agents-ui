@@ -146,11 +146,11 @@ export function ToolPermissionList({
                           Blocked by administrator
                         </span>
                       ) : pendingSelection ? (
-                        <span className="text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 px-2 py-0.5 text-xs font-semibold">
+                        <span className="text-foreground border-warning bg-warning-primary inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold">
                           Pending save
                         </span>
                       ) : pendingRemoval ? (
-                        <span className="text-foreground inline-flex shrink-0 items-center gap-1 rounded-full border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 px-2 py-0.5 text-xs font-semibold">
+                        <span className="text-foreground border-warning bg-warning-primary inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold">
                           Pending removal
                         </span>
                       ) : !onToggle && group === "Responses" && effective ? (
@@ -218,7 +218,7 @@ export function ToolPermissionList({
                 </span>
               )}
               {groupChanged && (
-                <span className="text-foreground rounded-full border border-(--aptiv-orange)/40 bg-(--aptiv-orange)/10 px-1.5 py-0.5 text-xs font-semibold">
+                <span className="text-foreground border-warning bg-warning-primary rounded-full border px-1.5 py-0.5 text-xs font-semibold">
                   Draft changed
                 </span>
               )}

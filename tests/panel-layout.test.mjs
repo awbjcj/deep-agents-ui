@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPanelLayout } from "../src/lib/panel-layout.ts";
+import { getPanelLayout, PANEL_WIDTHS } from "../src/lib/panel-layout.ts";
 
 test("column budgets remain feasible across desktop sizes and panel combinations", () => {
   for (const width of [1280, 1440, 1920, 3440, 5120]) {
@@ -13,9 +13,15 @@ test("column budgets remain feasible across desktop sizes and panel combinations
           openPanel,
         });
         const pixels = (size) => (size * layout.availableWidth) / 100;
-        assert.ok(Math.abs(pixels(layout.chat.minSize) - 480) < 0.01);
-        assert.ok(pixels(layout.threads.maxSize) <= 360.01);
-        assert.ok(pixels(layout.settings.maxSize) <= 768.01);
+        assert.ok(
+          Math.abs(pixels(layout.chat.minSize) - PANEL_WIDTHS.chat.min) < 0.01
+        );
+        assert.ok(
+          pixels(layout.threads.maxSize) <= PANEL_WIDTHS.threads.max + 0.01
+        );
+        assert.ok(
+          pixels(layout.settings.maxSize) <= PANEL_WIDTHS.settings.max + 0.01
+        );
         const defaultSidebars =
           (threadsOpen ? layout.threads.defaultSize : 0) +
           (openPanel ? layout.settings.defaultSize : 0);
@@ -47,19 +53,23 @@ test("header alignment yields to readable columns when space is constrained", ()
   });
   const settingsWidth =
     (narrow.settings.defaultSize * narrow.availableWidth) / 100;
-  assert.ok(settingsWidth >= 432 && settingsWidth < 690);
-  assert.ok(1280 - 2 - 288 - settingsWidth >= 480);
+  assert.ok(settingsWidth >= PANEL_WIDTHS.settings.min && settingsWidth < 690);
+  const threadWidth =
+    (narrow.threads.defaultSize * narrow.availableWidth) / 100;
+  assert.ok(Math.abs(threadWidth - 288) < 0.01);
+  assert.ok(narrow.availableWidth - threadWidth - settingsWidth >= 512);
 });
 
-test("the admin default gives its tabs more room when columns allow it", () => {
-  for (const [width, expected] of [
-    [1280, 510],
-    [1440, 640],
+test("the admin default matches the no-wrap tab budget when columns allow it", () => {
+  for (const [width, threadsOpen, expected] of [
+    [1280, true, 478],
+    [1280, false, PANEL_WIDTHS.settings.adminPreferred],
+    [1440, true, PANEL_WIDTHS.settings.adminPreferred],
   ]) {
     const layout = getPanelLayout({
       width,
       alignedWidth: 432,
-      threadsOpen: true,
+      threadsOpen,
       openPanel: "admin",
     });
     const settingsWidth =

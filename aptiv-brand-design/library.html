@@ -1,0 +1,181 @@
+<!doctype html>
+<html
+  lang="en"
+  data-aptiv="light"
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1"
+    />
+    <title>Asset Library · Aptiv Design System</title>
+    <link
+      rel="stylesheet"
+      href="assets/design-tokens.css"
+    />
+    <link
+      rel="stylesheet"
+      href="assets/components.css"
+    />
+    <link
+      rel="stylesheet"
+      href="assets/guide.css"
+    />
+    <link
+      rel="stylesheet"
+      href="assets/library.css"
+    />
+    <script
+      defer
+      src="local/catalog.js"
+    ></script>
+    <script
+      defer
+      src="assets/library.js"
+    ></script>
+  </head>
+  <body>
+    <header data-aptiv="dark">
+      <div class="wrap mast">
+        <a
+          href="index.html"
+          class="mark"
+          ><img
+            src="assets/logos/aptiv_logo_rev_orange_rgb.svg"
+            alt="Aptiv home"
+        /></a>
+        <a
+          class="library-link"
+          href="index.html"
+          >← Design system</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>Asset Library</h1>
+      <p id="description">
+        Browse the Brands archive and local icons. Identical files appear once.
+        Expand Other locations to find additional source paths.
+      </p>
+      <div
+        id="missing"
+        hidden
+      >
+        <h2>Connect the Brands folder</h2>
+        <p>
+          From the design system folder, run
+          <code>node scripts/library.mjs sync "&lt;path to Brands&gt;"</code>
+          and reopen this page. The
+          <a
+            class="ap-link"
+            href="index.html"
+            >design system</a
+          >
+          also includes logo files, selected pictograms and tokens.
+        </p>
+      </div>
+      <div
+        id="browser"
+        hidden
+      >
+        <form
+          class="filters"
+          role="search"
+        >
+          <label class="ap-label"
+            >Search by name or path
+            <input
+              id="q"
+              class="ap-field"
+              type="search"
+              placeholder="Try charging, vehicle or letterhead"
+            />
+          </label>
+          <label class="ap-label"
+            >Collection
+            <select
+              class="ap-field"
+              id="group"
+            >
+              <option value="">All collections</option>
+            </select>
+          </label>
+          <label class="ap-label"
+            >Format
+            <select
+              class="ap-field"
+              id="type"
+            >
+              <option value="">All formats</option>
+            </select>
+          </label>
+          <button
+            class="ap-button"
+            type="reset"
+            data-kind="outline"
+          >
+            Clear
+          </button>
+        </form>
+        <div class="under">
+          <p
+            role="status"
+            id="count"
+          ></p>
+          <label class="ap-check"
+            ><input
+              type="checkbox"
+              id="photos"
+            />
+            Load large image previews</label
+          >
+        </div>
+        <div
+          id="results"
+          class="results"
+        ></div>
+        <div class="under pages">
+          <button
+            class="ap-button"
+            id="prev"
+          >
+            ← Previous
+          </button>
+          <span id="page"></span>
+          <button
+            class="ap-button"
+            id="next"
+          >
+            Next →
+          </button>
+        </div>
+        <p class="note">
+          Check usage rights for your project before distributing artwork.
+        </p>
+      </div>
+    </main>
+    <template id="result">
+      <article>
+        <a
+          class="file"
+          target="_blank"
+          rel="noopener"
+        >
+          <div class="art"></div>
+          <strong></strong>
+        </a>
+        <small class="path"></small>
+        <div class="under">
+          <small class="size"></small
+          ><a
+            class="ap-link origin"
+            target="_blank"
+            rel="noopener"
+            >Source ↗</a
+          >
+        </div>
+      </article>
+    </template>
+  </body>
+</html>

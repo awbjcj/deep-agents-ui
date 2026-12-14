@@ -97,7 +97,7 @@ function SessionEntry({
         </span>
         <ChevronRight
           aria-hidden="true"
-          className="text-muted-foreground size-4 shrink-0 group-open/session:rotate-90"
+          className="disclosure-motion text-muted-foreground size-4 shrink-0 group-open/session:rotate-90"
         />
       </summary>
       <div className="border-border/70 space-y-3 border-t px-3 py-3">

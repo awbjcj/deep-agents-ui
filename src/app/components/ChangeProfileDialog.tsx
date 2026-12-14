@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RequestActions } from "@/app/components/account-requests/RequestActions";
 import { AccountPrivacySettings } from "@/app/components/account-requests/AccountPrivacySettings";
+import { PasswordRecoveryAction } from "@/app/components/settings/PasswordRecoveryAction";
 import { apiUpdateProfile } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 
@@ -335,6 +336,12 @@ export function ChangeProfileDialog({
                 </Button>
               </fieldset>
             </form>
+            {user && (
+              <PasswordRecoveryAction
+                key={user.user_id}
+                userId={user.user_id}
+              />
+            )}
           </TabsContent>
           <TabsContent
             value="privacy"

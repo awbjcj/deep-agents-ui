@@ -85,9 +85,7 @@ function TargetRow({
         onClick={onToggle}
         className={cn(
           "focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.99] flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left text-sm transition-[background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
-          blocked
-            ? "cursor-not-allowed opacity-55"
-            : "hover:bg-(--aptiv-glass-bg)"
+          blocked ? "cursor-not-allowed opacity-55" : "hover:bg-muted/60"
         )}
       >
         {checked ? (
@@ -188,7 +186,7 @@ function BatchCard({
       {/* Transform-based progress keeps the transition on the compositor and
           avoids relayout on every poll update. */}
       <div
-        className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-(--aptiv-glass-bg)"
+        className="bg-muted mt-2 h-1.5 w-full overflow-hidden rounded-full"
         role="progressbar"
         aria-valuenow={progress.percent}
         aria-valuemin={0}
@@ -212,7 +210,7 @@ function BatchCard({
       </p>
 
       {batch.skipped.length ? (
-        <p className="mt-1 text-xs text-amber-600 dark:text-amber-300">
+        <p className="text-warning mt-1 text-xs">
           {batch.skipped.length} shelf
           {batch.skipped.length === 1 ? "" : "s"} skipped — already had a job
           running
@@ -473,7 +471,7 @@ export function LibraryBatch({
               {summary.selected} of {summary.selectable} selected
             </span>
             {summary.blocked ? (
-              <span className="text-xs text-amber-600 dark:text-amber-300">
+              <span className="text-warning text-xs">
                 {summary.blocked} unavailable for this operation
               </span>
             ) : null}
@@ -566,7 +564,7 @@ export function LibraryBatch({
         }
         isPending={isSubmitting}
         details={
-          <ul className="max-h-40 overflow-y-auto rounded-md border border-(--aptiv-glass-border) p-2 text-xs">
+          <ul className="border-border max-h-40 overflow-y-auto rounded-md border p-2 text-xs">
             {[...reconcileSelection(selected, targets ?? [], operation)].map(
               (shelfId) => (
                 <li

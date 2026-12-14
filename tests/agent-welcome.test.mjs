@@ -13,6 +13,7 @@ const GRAPHS = [
   "VSDA Jira Agent",
   "VSDA Teams Agent",
   "VSDA Outlook Agent",
+  "VSDA Planner Agent",
   "VSDA SharePoint Agent",
   "VSDA Knowledge Base Agent",
   "VSDA Polarion Agent",
@@ -46,6 +47,13 @@ test("every built-in agent has its own welcome copy and starter prompts", () => 
       4,
       `${graph} prompt titles are unique`
     );
+    const examples = welcome.prompts.map(({ prompt }) => prompt.trim());
+    assert(examples.every(Boolean), `${graph} cards all insert text`);
+    assert.equal(
+      new Set(examples).size,
+      4,
+      `${graph} offers distinct examples`
+    );
     headlines.add(welcome.headline);
   }
   assert.equal(headlines.size, GRAPHS.length, "Headlines differ per agent");
@@ -60,7 +68,7 @@ test("unknown and legacy agent IDs resolve to sensible welcome copy", () => {
   );
   const outlook = agentWelcome("VSDA Email Agent");
   assert.equal(outlook.name, "VSDA Outlook Agent");
-  assert(outlook.prompts.some(({ title }) => title === "Check your calendar"));
+  assert(outlook.prompts.some(({ prompt }) => prompt.includes("my calendar")));
   assert(
     outlook.prompts.some(({ title }) => title === "Schedule a Teams meeting")
   );

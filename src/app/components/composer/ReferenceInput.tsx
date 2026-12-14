@@ -31,8 +31,11 @@ import { SkillReferenceText } from "../skills/SkillReferenceText";
 import { FileSuggestions, SkillSuggestions } from "./ReferenceSuggestions";
 import { SuggestionPanel } from "./SuggestionPanel";
 
+const supportsContentSizing =
+  typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 const textLayout =
-  "w-full whitespace-pre-wrap wrap-break-word px-4 py-4 text-base leading-6";
+  "w-full whitespace-pre-wrap wrap-break-word px-4 pt-4 pb-2 text-base leading-6 sm:px-5 [@media(max-height:640px)]:pt-3";
 
 export interface ReferenceInsertion {
   text: string;
@@ -88,7 +91,6 @@ export function ReferenceInput({
 }) {
   const id = useId();
   const highlightRef = useRef<HTMLDivElement>(null);
-  const highlightViewportRef = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -146,41 +148,39 @@ export function ReferenceInput({
     skillReferences.map((ref) => `${ref.origin}:${ref.id}`)
   ).size;
 
+  // Native sizing keeps typing off the JS measurement path. Only browsers
+  // without field-sizing need to remeasure and restore scroll on each edit.
+  const fallbackText = supportsContentSizing ? null : value;
   useLayoutEffect(() => {
     const textarea = inputRef.current;
     if (!textarea) return;
     const resize = () => {
-      const scroll = textarea.scrollTop;
-      textarea.style.height = "auto";
-      textarea.style.height = `${textarea.scrollHeight}px`;
-      textarea.scrollTop = scroll;
-      if (highlightRef.current) {
-        highlightRef.current.style.width = `${textarea.clientWidth}px`;
-        highlightRef.current.style.transform = `translateY(-${textarea.scrollTop}px)`;
+      if (fallbackText !== null) {
+        const scroll = textarea.scrollTop;
+        textarea.style.height = "auto";
+        textarea.style.height = `${textarea.scrollHeight}px`;
+        textarea.scrollTop = scroll;
       }
-      if (highlightViewportRef.current)
-        highlightViewportRef.current.style.height = `${textarea.clientHeight}px`;
-      setPanelHeight(
-        Math.max(96, Math.min(320, textarea.getBoundingClientRect().top - 20))
-      );
+      const { clientWidth, scrollTop } = textarea;
+      const top = textarea.getBoundingClientRect().top;
+      if (highlightRef.current) {
+        highlightRef.current.style.width = `${clientWidth}px`;
+        highlightRef.current.style.transform = `translateY(-${scrollTop}px)`;
+      }
+      setPanelHeight(Math.max(96, Math.min(320, top - 20)));
     };
     resize();
-    let width = textarea.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (width !== textarea.clientWidth) {
-        width = textarea.clientWidth;
-        resize();
-      }
-    });
+    const observer = new ResizeObserver(resize);
     observer.observe(textarea);
     window.addEventListener("resize", resize);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [value, inputRef]);
+  }, [fallbackText, inputRef]);
 
-  useEffect(() => {
+  // Start the refresh before painting options from the previous search.
+  useLayoutEffect(() => {
     if (mode === "skill") onRefreshSkills();
   }, [mode, onRefreshSkills]);
 
@@ -314,55 +314,58 @@ export function ReferenceInput({
           />
         </SuggestionPanel>
       )}
-      <div
-        ref={highlightViewportRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden"
-      >
+      <div className="relative min-w-0">
         <div
-          ref={highlightRef}
-          className={cn(textLayout, "text-transparent")}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          <SkillReferenceText
-            text={value}
-            references={skillReferences}
-            fileReferences={fileReferences}
-            decorationOnly
-          />
-          {"\n"}
+          <div
+            ref={highlightRef}
+            className={cn(textLayout, "text-transparent")}
+          >
+            <SkillReferenceText
+              text={value}
+              references={skillReferences}
+              fileReferences={fileReferences}
+              decorationOnly
+            />
+            {"\n"}
+          </div>
         </div>
+        <textarea
+          ref={inputRef}
+          value={value}
+          onChange={(event) => {
+            setDismissed(null);
+            onChange(event.target.value);
+            updateSelection();
+          }}
+          onSelect={updateSelection}
+          onFocus={() => {
+            setFocused(true);
+            updateSelection();
+          }}
+          onKeyDown={handleKeyDown}
+          onScroll={(event) => {
+            if (highlightRef.current)
+              highlightRef.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
+          }}
+          aria-label="Message"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-controls={mode ? listId : undefined}
+          aria-activedescendant={activeId}
+          aria-describedby={`${id}-hint`}
+          placeholder={
+            isLoading ? "Add a follow-up…" : "Ask a question or start a task…"
+          }
+          className={cn(
+            textLayout,
+            "text-foreground placeholder:text-muted-foreground relative block field-sizing-content max-h-[min(28dvh,14rem)] min-h-[clamp(3.5rem,8dvh,5rem)] shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0"
+          )}
+          rows={1}
+        />
       </div>
-      <textarea
-        ref={inputRef}
-        value={value}
-        onChange={(event) => {
-          setDismissed(null);
-          onChange(event.target.value);
-          updateSelection();
-        }}
-        onSelect={updateSelection}
-        onFocus={() => {
-          setFocused(true);
-          updateSelection();
-        }}
-        onKeyDown={handleKeyDown}
-        onScroll={(event) => {
-          if (highlightRef.current)
-            highlightRef.current.style.transform = `translateY(-${event.currentTarget.scrollTop}px)`;
-        }}
-        aria-label="Message"
-        aria-autocomplete="list"
-        aria-haspopup="listbox"
-        aria-controls={mode ? listId : undefined}
-        aria-activedescendant={activeId}
-        aria-describedby={`${id}-hint`}
-        placeholder={isLoading ? "Add a follow-up…" : "Enter your message…"}
-        className={cn(
-          textLayout,
-          "text-foreground placeholder:text-muted-foreground relative block max-h-[32dvh] min-h-20 shrink-0 resize-none overflow-y-auto overscroll-contain border-0 bg-transparent outline-none focus:border-transparent focus:ring-0"
-        )}
-        rows={1}
-      />
       <span
         id={`${id}-hint`}
         className="sr-only"

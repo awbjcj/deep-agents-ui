@@ -1,3 +1,5 @@
+import { AptivLogo } from "../AptivLogo";
+
 /** Aptiv brand column beside auth forms on wide screens; follows the theme. */
 export function AuthBrandPanel() {
   return (
@@ -9,20 +11,7 @@ export function AuthBrandPanel() {
         className="auth-brand__top"
         translate="no"
       >
-        <img
-          className="auth-logo auth-logo--light h-6"
-          src="/assets/aptiv_logo_color.svg"
-          alt="Aptiv"
-          width={107}
-          height={24}
-        />
-        <img
-          className="auth-logo auth-logo--dark h-6"
-          src="/assets/aptiv_logo_white.svg"
-          alt="Aptiv"
-          width={107}
-          height={24}
-        />
+        <AptivLogo />
       </header>
 
       <div className="auth-brand__body">

@@ -3,6 +3,7 @@ import useSWRInfinite from "swr/infinite";
 import type { Thread, Client } from "@langchain/langgraph-sdk";
 import { useClient } from "@/providers/ClientProvider";
 import { getConfig } from "@/lib/config";
+import { extractStringFromMessageContent } from "@/app/utils/utils";
 
 export interface ThreadItem {
   id: string;
@@ -18,6 +19,7 @@ export interface ThreadItem {
 const DEFAULT_PAGE_SIZE = 20;
 
 const FALLBACK_TITLE_CHARS = 100;
+const RESPONSE_PREVIEW_CHARS = 100;
 // The server names a conversation in the background after its first run
 // finishes (at most ~10 s), so recently finished untitled threads are
 // re-fetched a few times to pick the title up without a manual refresh.
@@ -26,6 +28,20 @@ const TITLE_RECHECK_LIMIT = 3;
 const TITLE_RECHECK_WINDOW_MS = 2 * 60 * 1000;
 
 type TitleRecheck = { updatedAt: number; attempts: number };
+type PreviewMessage = { type?: unknown; content?: unknown };
+
+function getThreadMessages(thread: Thread): PreviewMessage[] | undefined {
+  if (
+    thread.values &&
+    "messages" in thread.values &&
+    Array.isArray(thread.values.messages)
+  ) {
+    return thread.values.messages;
+  }
+  if (Array.isArray(thread.extracted?.messages)) {
+    return thread.extracted.messages;
+  }
+}
 
 function titleRecheckCount(
   thread: ThreadItem,
@@ -46,20 +62,14 @@ export function deriveMeta(thread: Thread): {
   let description = "";
 
   try {
-    const values = thread.values as {
-      messages?: Array<{ type?: string; content?: unknown }>;
-    };
     const preview = thread.extracted;
-    const messages = values?.messages ?? [
+    const messages = getThreadMessages(thread) ?? [
       { type: preview?.firstType, content: preview?.firstContent },
       { type: preview?.secondType, content: preview?.secondContent },
     ];
     const firstHuman = messages.find((m) => m?.type === "human");
     if (firstHuman?.content) {
-      const content =
-        typeof firstHuman.content === "string"
-          ? firstHuman.content
-          : (firstHuman.content as Array<{ text?: string }>)[0]?.text || "";
+      const content = extractStringFromMessageContent(firstHuman);
       const normalized = content.replace(/\s+/g, " ").trim();
       if (normalized.length <= FALLBACK_TITLE_CHARS) {
         title = normalized || title;
@@ -72,13 +82,12 @@ export function deriveMeta(thread: Thread): {
             : prefix.slice(0, cut);
       }
     }
-    const firstAi = messages.find((m) => m?.type === "ai");
-    if (firstAi?.content) {
-      const content =
-        typeof firstAi.content === "string"
-          ? firstAi.content
-          : (firstAi.content as Array<{ text?: string }>)[0]?.text || "";
-      description = content.slice(0, 100);
+    for (const message of messages) {
+      if (message?.type !== "ai") continue;
+      const text = extractStringFromMessageContent(message).trim();
+      if (!text) continue;
+      description = text.slice(0, RESPONSE_PREVIEW_CHARS);
+      break;
     }
   } catch {
     title = `Thread ${thread.thread_id.slice(0, 8)}`;
@@ -96,7 +105,7 @@ export function deriveMeta(thread: Thread): {
   };
 }
 
-/** Fetch sidebar fields and preserve previews for unconventional message orders. */
+/** Fetch sidebar fields and batch-load messages when a projection misses the reply. */
 export async function searchThreadSummaries(
   client: Client,
   query: NonNullable<Parameters<Client["threads"]["search"]>[0]>
@@ -111,27 +120,54 @@ export async function searchThreadSummaries(
       secondContent: "values.messages[1].content",
     },
   });
-  const unusual = rows.filter(
-    ({ extracted, values }) =>
-      !values &&
-      (!extracted ||
-        (extracted?.firstType != null && extracted.firstType !== "human") ||
-        (extracted?.secondType != null && extracted.secondType !== "ai"))
-  );
-  if (!unusual.length) return rows;
-  const fullRows = await client.threads.search({
-    metadata: query.metadata,
-    ids: unusual.map((row) => row.thread_id),
-    limit: unusual.length,
-    select: ["thread_id", "values"],
+  const needsMessages = rows.filter((row) => {
+    if (getThreadMessages(row)) return false;
+    const { extracted } = row;
+    // A single-human draft has no second message yet; fetching full history is wasted.
+    if (extracted?.firstType === "human" && extracted?.secondType == null) {
+      return false;
+    }
+    return (
+      extracted?.firstType !== "human" ||
+      extracted?.secondType !== "ai" ||
+      !extractStringFromMessageContent({
+        content: extracted.secondContent,
+      }).trim()
+    );
   });
-  const valuesById = new Map(
-    fullRows.map((row) => [row.thread_id, row.values])
-  );
-  return rows.map((row) => ({
-    ...row,
-    values: valuesById.get(row.thread_id) ?? row.values,
-  }));
+  if (!needsMessages.length) return rows;
+  // Prefer extracting only values.messages when the server supports extract so
+  // large values.files / base64 source_image_attachments are not transferred.
+  const supportsExtract = rows.some((row) => row.extracted != null);
+  let detailRows: Thread[];
+  try {
+    detailRows = await client.threads.search({
+      metadata: query.metadata,
+      ids: needsMessages.map((row) => row.thread_id),
+      limit: needsMessages.length,
+      ...(supportsExtract
+        ? {
+            select: ["thread_id"],
+            extract: { messages: "values.messages" },
+          }
+        : { select: ["thread_id", "values"] }),
+    });
+  } catch {
+    // Keep valid metadata and titles when secondary preview enrichment fails.
+    return rows;
+  }
+  const detailsById = new Map(detailRows.map((row) => [row.thread_id, row]));
+  return rows.map((row) => {
+    const detail = detailsById.get(row.thread_id);
+    if (!detail) return row;
+    return {
+      ...row,
+      values: detail.values ?? row.values,
+      extracted: detail.extracted
+        ? { ...row.extracted, ...detail.extracted }
+        : row.extracted,
+    };
+  });
 }
 
 /** Return recently finished, untitled threads whose title may still arrive. */

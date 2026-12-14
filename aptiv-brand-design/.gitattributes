@@ -1,0 +1,4 @@
+# Preserve supplied artwork byte-for-byte.
+assets/logos/* -text
+assets/icons/* -text
+assets/photos/* -text

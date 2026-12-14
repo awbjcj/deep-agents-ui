@@ -1,0 +1,223 @@
+/* Import design-tokens.css first. Scope this kit to an element with data-aptiv. */
+[data-aptiv] .ap-ui,
+[data-aptiv].ap-ui {
+  box-sizing: border-box;
+  font: var(--aptiv-body-weight) var(--aptiv-body)/var(--aptiv-ui-leading)
+    var(--aptiv-family);
+  background: var(--aptiv-canvas);
+  color: var(--aptiv-text);
+  color-scheme: light;
+}
+[data-aptiv="dark"].ap-ui {
+  color-scheme: dark;
+}
+[data-aptiv] :is(.ap-button, .ap-field, .ap-link, .ap-nav a, .ap-tool summary) {
+  box-sizing: border-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-aptiv]
+    :is(.ap-button:not([data-kind]), .ap-nav a:not([aria-current])):hover {
+    transition: background-color var(--aptiv-transition) var(--aptiv-timing);
+  }
+}
+[data-aptiv] :focus-visible {
+  outline: var(--aptiv-focus-width) solid var(--aptiv-focus);
+  outline-offset: var(--aptiv-focus-width);
+}
+[data-aptiv] .ap-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--aptiv-gap-xs);
+  min-block-size: var(--aptiv-button-height);
+  padding: var(--aptiv-gap-xs) var(--aptiv-button-padding);
+  background: var(--aptiv-button-bg);
+  color: var(--aptiv-button-fg);
+  font: var(--aptiv-display-weight) var(--aptiv-label)/var(--aptiv-type-leading)
+    var(--aptiv-family);
+  border: var(--aptiv-stroke) solid transparent;
+  border-radius: var(--aptiv-button-radius);
+  cursor: pointer;
+  text-decoration: none;
+}
+[data-aptiv] .ap-button[data-kind="outline"] {
+  background: transparent;
+  border-color: var(--aptiv-button-outline);
+  color: var(--aptiv-button-outline);
+}
+[data-aptiv] .ap-button:is(:hover, :active) {
+  background: var(--aptiv-button-hover);
+  color: var(--aptiv-button-fg);
+}
+[data-aptiv] .ap-button:active {
+  background: var(--aptiv-button-pressed);
+}
+[data-aptiv] .ap-button[data-kind="danger"] {
+  background: var(--aptiv-button-danger);
+  color: var(--aptiv-button-fg);
+}
+[data-aptiv] .ap-button[data-kind="danger"]:hover {
+  text-decoration: underline;
+}
+[data-aptiv] .ap-button[data-kind="danger"]:active {
+  background: var(--aptiv-inverse);
+  color: var(--aptiv-inverse-text);
+}
+[data-aptiv]
+  .ap-button:is(:disabled, [aria-disabled="true"], [aria-busy="true"]),
+[data-aptiv] .ap-field:disabled {
+  background: var(--aptiv-button-disabled);
+  color: var(--aptiv-button-disabled-fg);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+[data-aptiv] .ap-button[aria-busy="true"] {
+  cursor: progress;
+}
+[data-aptiv] .ap-link {
+  color: var(--aptiv-link-fg);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+[data-aptiv] .ap-link:hover {
+  color: var(--aptiv-link-hover);
+  text-decoration-thickness: var(--aptiv-focus-width);
+}
+[data-aptiv] .ap-field {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--aptiv-field-height);
+  background: var(--aptiv-field-bg);
+  color: var(--aptiv-field-fg);
+  border: var(--aptiv-stroke) solid var(--aptiv-field-border);
+  border-radius: var(--aptiv-field-radius);
+  padding: var(--aptiv-gap-xs) var(--aptiv-field-padding);
+  font: inherit;
+  font-size: var(--aptiv-body);
+}
+[data-aptiv] .ap-field::placeholder {
+  color: var(--aptiv-field-placeholder);
+  opacity: 1;
+}
+[data-aptiv] .ap-field:enabled:hover {
+  border-color: var(--aptiv-field-hover);
+}
+[data-aptiv] .ap-field:focus-visible {
+  outline-color: var(--aptiv-field-ring);
+}
+[data-aptiv] .ap-field[aria-invalid="true"]:enabled {
+  border-color: var(--aptiv-field-error);
+}
+[data-aptiv] .ap-error {
+  color: var(--aptiv-field-error);
+}
+[data-aptiv] .ap-label {
+  display: grid;
+  gap: var(--aptiv-gap-xs);
+  font-size: var(--aptiv-label);
+}
+[data-aptiv] .ap-check {
+  display: flex;
+  align-items: center;
+  gap: var(--aptiv-gap-xs);
+  min-height: var(--aptiv-target);
+}
+[data-aptiv] .ap-check input {
+  accent-color: var(--aptiv-action);
+  width: var(--aptiv-lead);
+  height: var(--aptiv-lead);
+}
+[data-aptiv] .ap-panel {
+  padding: var(--aptiv-panel-inset);
+  border-radius: var(--aptiv-panel-radius);
+  background: var(--aptiv-panel-bg);
+  border: var(--aptiv-stroke) solid var(--aptiv-panel-border);
+}
+[data-aptiv] .ap-dialog {
+  max-width: min(30rem, 80vw);
+  background: var(--aptiv-dialog-bg);
+  color: var(--aptiv-text);
+  box-shadow: var(--aptiv-dialog-shadow);
+}
+[data-aptiv] .ap-dialog::backdrop {
+  background: var(--aptiv-screen-dark);
+}
+[data-aptiv] .ap-alert {
+  padding: var(--aptiv-gap);
+  color: var(--aptiv-alert-fg);
+  background: var(--aptiv-alert-bg);
+  border-radius: var(--aptiv-radius);
+}
+[data-aptiv] .ap-alert strong {
+  color: var(--aptiv-alert-info);
+}
+[data-aptiv] .ap-alert[data-status="success"] strong {
+  color: var(--aptiv-alert-success);
+}
+[data-aptiv] .ap-alert[data-status="warning"] strong {
+  color: var(--aptiv-alert-warning);
+}
+[data-aptiv] .ap-alert[data-status="error"] strong {
+  color: var(--aptiv-alert-error);
+}
+[data-aptiv] .ap-table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+[data-aptiv] .ap-table th {
+  background: var(--aptiv-table-heading);
+}
+[data-aptiv] .ap-table :is(th, td) {
+  padding: var(--aptiv-table-cell);
+  border-bottom: var(--aptiv-stroke) solid var(--aptiv-table-border);
+}
+[data-aptiv] .ap-nav {
+  display: grid;
+  gap: var(--aptiv-gap-2xs);
+}
+[data-aptiv] .ap-nav a {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--aptiv-gap-sm);
+  min-height: var(--aptiv-nav-height);
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--aptiv-radius);
+}
+[data-aptiv] .ap-nav a:hover {
+  background: var(--aptiv-nav-hover);
+}
+[data-aptiv] .ap-nav a[aria-current] {
+  background: var(--aptiv-nav-current);
+  color: var(--aptiv-action-label);
+  font-weight: var(--aptiv-display-weight);
+}
+[data-aptiv] .ap-message {
+  padding: var(--aptiv-gap);
+  background: var(--aptiv-chat-agent-bg);
+  border-radius: var(--aptiv-radius-panel);
+  overflow-wrap: anywhere;
+}
+[data-aptiv] .ap-message[data-speaker="user"] {
+  background: var(--aptiv-chat-user-bg);
+}
+[data-aptiv] .ap-message small {
+  display: block;
+  font-size: var(--aptiv-label);
+  color: var(--aptiv-chat-label);
+}
+[data-aptiv] .ap-tool {
+  border: var(--aptiv-stroke) solid var(--aptiv-tool-border);
+  padding-inline: var(--aptiv-gap);
+  border-radius: var(--aptiv-radius);
+}
+[data-aptiv] .ap-tool summary {
+  color: var(--aptiv-tool-caption);
+  cursor: pointer;
+  padding-block: var(--aptiv-gap-sm);
+}
+[data-aptiv] .ap-tool[open] {
+  padding-bottom: var(--aptiv-gap);
+}

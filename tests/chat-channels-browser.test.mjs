@@ -19,6 +19,7 @@ async function bundleFixture() {
       contents: `
       import React from 'react';
       import { createRoot } from 'react-dom/client';
+      import { Toaster } from 'sonner';
       import { WorkspacePanel } from './src/app/components/WorkspacePanel';
       import { FixtureAuth } from '@/providers/AuthProvider';
       function Fixture() {
@@ -32,6 +33,7 @@ async function bundleFixture() {
         React.useLayoutEffect(() => setAccount('owner'), []);
         return <FixtureAuth.Provider value={{user: {user_id: id, username: id, role: 'user'}}}>
           <main className="min-h-dvh bg-background text-foreground">
+            <Toaster />
             <div className="relative mx-auto h-dvh w-full border-x border-border" style={{maxWidth: 640}}>
               <WorkspacePanel onClose={() => {}} onCreateWithAgent={() => {}} onDirtyChange={() => {}} />
             </div>
@@ -48,6 +50,10 @@ async function bundleFixture() {
       {
         name: "unrelated-panel-fixtures",
         setup(build) {
+          build.onLoad({ filter: /useNotifications\.ts$/ }, () => ({
+            contents:
+              "export const useNotifications = () => ({ connectivityFocusNonce: 0 });",
+          }));
           build.onResolve({ filter: /^next\/link$/ }, () => ({
             path: "link",
             namespace: "fixture",
@@ -402,14 +408,33 @@ test(
       assert.equal(await open.getAttribute("rel"), "noopener noreferrer");
       await page.getByText(/Expires in 4:5\d|Expires in 5:00/).waitFor();
       await page.getByText("Waiting for your message in Telegram…").waitFor();
-      await page.getByRole("button", { name: "Copy link command" }).click();
-      await page.getByRole("button", { name: "Copied link command" }).waitFor();
+      const copy = page.getByRole("button", { name: "Copy link command" });
+      const copyWidth = await copy.evaluate((el) => el.offsetWidth);
+      await copy.click();
+      const copied = page.getByRole("button", { name: "Copied link command" });
+      await copied.waitFor();
+      assert.equal(await copied.evaluate((el) => el.offsetWidth), copyWidth);
       assert.equal(
         await page.evaluate(() => navigator.clipboard.readText()),
         await ticket.textContent()
       );
       assert.deepEqual(await axeViolations(page), []);
       await shot("link-code-light");
+      // A rejected retry must clear the previous success feedback.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator.clipboard, "writeText", {
+          configurable: true,
+          value: async () => {
+            throw new Error("Copy unavailable");
+          },
+        });
+      });
+      await page.locator("button").filter({ hasText: "link command" }).click();
+      await page
+        .getByText("Copy failed. Select the link command and copy it manually.")
+        .waitFor();
+      await copy.waitFor();
+      await page.evaluate(() => delete navigator.clipboard.writeText);
 
       // Redeeming the code only stages the chat account; the owner confirms it.
       api.redeem("owner", "telegram");

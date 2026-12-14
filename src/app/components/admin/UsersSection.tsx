@@ -516,7 +516,7 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
         <Button
           type="button"
           variant="outline"
-          className="pointer-press:duration-150 pointer-press:scale-[0.98] h-8 w-full text-xs text-(--aptiv-turquoise-dark) transition-[background-color,border-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] hover:bg-(--aptiv-turquoise)/10 hover:text-(--aptiv-turquoise-dark) focus-visible:transition-none motion-reduce:transition-none dark:text-(--aptiv-turquoise) dark:hover:bg-(--aptiv-turquoise)/15 dark:hover:text-(--aptiv-turquoise)"
+          className="text-primary hover:bg-primary/10 hover:text-primary h-8 w-full text-xs"
           onClick={handleResetAllUsage}
         >
           <RotateCcw className="mr-2 h-4 w-4" />
@@ -525,7 +525,7 @@ export function UsersSection({ revision = 0 }: { revision?: number }) {
         <Button
           type="button"
           variant="outline"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive pointer-press:duration-150 pointer-press:scale-[0.98] h-8 w-full text-xs transition-[background-color,border-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:transition-none motion-reduce:transition-none"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8 w-full text-xs"
           onClick={handleResetAll}
         >
           <Download className="mr-2 h-4 w-4" />

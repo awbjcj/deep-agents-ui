@@ -88,6 +88,7 @@ test(
     let pendingEmail = null;
     let activeGrant = true;
     let exportAttempts = 0;
+    let recoveryAttempts = 0;
     async function open(role, width, dark = false, search = "") {
       const page = await browser.newPage({
         viewport: { width, height: 800 },
@@ -132,9 +133,24 @@ test(
               email,
               email_verified_at: emailVerifiedAt,
               email_change_available: true,
+              password_recovery_available: !!emailVerifiedAt,
               pending_email_change: pendingEmail,
             },
           });
+        }
+        if (path === "/api/user/password-reset-emails") {
+          assert.equal(req.method(), "POST");
+          assert.match(req.headers().authorization, /^Bearer /);
+          assert.equal(req.postData(), null);
+          if (++recoveryAttempts === 1) {
+            return route.fulfill({
+              status: 502,
+              json: {
+                detail: "Could not send the reset link. Try again later.",
+              },
+            });
+          }
+          return route.fulfill({ status: 204 });
         }
         if (path === "/api/user/allowed-models") {
           return route.fulfill({
@@ -772,6 +788,15 @@ test(
       await mobile.getByText("Jira · PROJECT-123").waitFor();
       const reportId = rows[0].id;
       await mobile.keyboard.press("Escape");
+      const passwordTab = mobile.getByRole("tab", { name: "Password" });
+      const resetLink = mobile.getByRole("button", {
+        name: "Email me a reset link",
+      });
+      await passwordTab.click();
+      await mobile
+        .getByText("Contact an administrator for password recovery.")
+        .waitFor();
+      assert.equal(await resetLink.count(), 0);
       await mobile.getByRole("tab", { name: "Privacy" }).click();
       const emailSection = mobile.getByRole("region", { name: "Email" });
       const emailHeading = emailSection.getByRole("heading", { name: "Email" });
@@ -843,6 +868,19 @@ test(
       await mobile.getByText("Email verified and updated.").waitFor();
       await mobile.getByText("new@aptiv.com", { exact: true }).waitFor();
       await emailSection.getByText("Verified", { exact: true }).waitFor();
+      await passwordTab.click();
+      await resetLink.click();
+      await mobile
+        .getByRole("alert")
+        .filter({ hasText: "Could not send the reset link." })
+        .waitFor();
+      await resetLink.click();
+      await mobile
+        .getByRole("status")
+        .filter({ hasText: "Check your verified email" })
+        .waitFor();
+      assert.equal(recoveryAttempts, 2);
+      await mobile.getByRole("tab", { name: "Privacy" }).click();
       await mobile.getByRole("button", { name: "Export my data" }).click();
       await mobile
         .getByRole("checkbox", { name: "Include conversation history" })
@@ -1076,7 +1114,10 @@ test(
             "/request-hub-desktop.png",
         });
       }
+      // Wait for the nested dialog to own keyboard focus before dismissing it.
+      await desktopHub.locator(":focus").waitFor();
       await notices.keyboard.press("Escape");
+      await desktopHub.waitFor({ state: "hidden" });
       await notices.getByRole("tab", { name: "Privacy" }).click();
       await notices.getByText("new@aptiv.com", { exact: true }).waitFor();
       if (process.env.ACCOUNT_REQUESTS_SCREENSHOTS) {

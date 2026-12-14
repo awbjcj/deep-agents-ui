@@ -17,7 +17,7 @@ export const AttachmentsRow = React.memo<Props>(
       <div
         role="list"
         aria-label="Attachments"
-        className="border-border/70 flex flex-wrap gap-2 border-b px-4 py-3"
+        className="border-border/70 flex gap-2 overflow-x-auto overscroll-contain border-b px-3 py-2 @[32rem]/composer:max-h-[min(9rem,24dvh)] @[32rem]/composer:flex-wrap @[32rem]/composer:overflow-y-auto [&>[role=listitem]]:shrink-0"
       >
         {items.map((item) => (
           <AttachmentChip

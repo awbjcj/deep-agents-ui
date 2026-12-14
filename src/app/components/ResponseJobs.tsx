@@ -198,7 +198,7 @@ export function ResponseJobs({
       )}
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl"
+        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-xl sm:p-0"
         onCloseAutoFocus={(event) => {
           if (!hasJobs && onEmptyClose) {
             event.preventDefault();
@@ -338,7 +338,7 @@ export function ResponseJobs({
                     job.status === "completed"
                       ? "border-border bg-muted/30 text-(--text-brand-secondary)"
                       : job.status === "failed" || job.status === "incomplete"
-                        ? "border-amber-500/30 bg-amber-500/10 text-(--text-warning)"
+                        ? "border-warning bg-warning-primary text-(--text-warning)"
                         : "border-border bg-muted/40 text-muted-foreground"
                   )}
                 >
@@ -373,7 +373,7 @@ export function ResponseJobs({
                   <summary className="hover:bg-muted/40 focus-visible:ring-ring flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
                     View result
                     <ChevronDown
-                      className="text-muted-foreground h-3.5 w-3.5 shrink-0 group-open/result:rotate-180"
+                      className="disclosure-motion text-muted-foreground h-3.5 w-3.5 shrink-0 group-open/result:rotate-180"
                       aria-hidden="true"
                     />
                   </summary>

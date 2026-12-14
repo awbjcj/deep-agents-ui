@@ -38,6 +38,11 @@ export function actionApprovalPermissions(
   const reviews = new Map<string, Record<string, unknown>[]>();
   for (const config of configs) {
     if (!record(config)) throw new Error(MANUAL_REVIEW);
+    if (
+      config.requires_human_approval === true ||
+      config.requiresHumanApproval === true
+    )
+      throw new Error(MANUAL_REVIEW);
     const name = config.action_name ?? config.actionName;
     if (typeof name !== "string" || !name.trim())
       throw new Error(MANUAL_REVIEW);

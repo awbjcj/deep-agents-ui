@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import { WorkflowRoutes } from "./WorkflowRoutes";
 import {
-  ArrowRight,
+  ArrowDownRight,
   BookOpen,
   CalendarDays,
   CalendarPlus,
@@ -34,7 +34,11 @@ import {
   Waypoints,
   type LucideIcon,
 } from "lucide-react";
-import { agentWelcome, type WelcomeIcon } from "@/lib/agent-welcome";
+import {
+  agentWelcome,
+  DEFAULT_WELCOME_AGENT,
+  type WelcomeIcon,
+} from "@/lib/agent-welcome";
 import { useAuth } from "@/providers/AuthProvider";
 
 const ICONS: Record<WelcomeIcon, LucideIcon> = {
@@ -88,28 +92,31 @@ export function WelcomeState({
     <section
       aria-labelledby="welcome-title"
       data-agent={welcome.name}
-      className="welcome-state @container/welcome mx-auto flex w-full max-w-[760px] flex-col items-center px-1 py-4 text-center sm:py-12"
+      className="welcome-state @container/welcome mx-auto w-full text-left"
     >
-      <span
-        className="welcome-mark"
-        aria-hidden="true"
-      >
-        <Mark
-          size={22}
-          strokeWidth={1.75}
-        />
-      </span>
-      <h2
-        id="welcome-title"
-        className="mt-4 text-2xl leading-tight font-semibold tracking-[-0.025em] text-balance sm:mt-5 sm:text-3xl"
-      >
-        {welcome.headline}
-      </h2>
-      <p className="text-muted-foreground mt-2.5 max-w-136 text-sm leading-relaxed font-normal text-balance sm:mt-3">
-        {welcome.lede}
-      </p>
-
-      <div className="mt-5 grid w-full max-w-160 gap-2 text-left @lg/welcome:mt-7 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
+      <div className="welcome-intro">
+        <WorkflowRoutes />
+        {welcome.name !== DEFAULT_WELCOME_AGENT && (
+          <div className="welcome-agent">
+            <Mark
+              size={16}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            {welcome.name}
+          </div>
+        )}
+        <h2
+          id="welcome-title"
+          className="text-balance wrap-anywhere"
+        >
+          {welcome.headline}
+        </h2>
+        <p className="text-muted-foreground mt-3 mb-0 text-balance">
+          {welcome.lede}
+        </p>
+      </div>
+      <div className="starter-grid grid gap-2 @lg/welcome:grid-cols-2 @lg/welcome:gap-3">
         {welcome.prompts.map(({ title, prompt, icon }) => {
           const Icon = ICONS[icon];
           return (
@@ -117,21 +124,22 @@ export function WelcomeState({
               key={title}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="starter-card group/starter bg-card/70 focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:outline-none sm:p-3"
+              className="starter-card min-h-touch pointer-press:scale-[0.98] flex min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left @lg/welcome:p-3"
             >
-              <span
-                className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-(--color-primary)"
-                aria-hidden="true"
-              >
-                <Icon size={16} />
+              <span className="starter-symbol grid size-8 shrink-0 place-items-center rounded-md @lg/welcome:size-10">
+                <Icon
+                  size={19}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
               </span>
-              <span className="text-foreground min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+              <span className="starter-label min-w-0 flex-1 text-sm leading-snug font-medium text-balance wrap-anywhere">
                 {title}
               </span>
-              <ArrowRight
-                size={15}
+              <ArrowDownRight
+                size={16}
                 aria-hidden="true"
-                className="text-muted-foreground shrink-0 transition-colors duration-150 group-hover/starter:text-(--color-primary)"
+                className="starter-arrow shrink-0"
               />
             </button>
           );

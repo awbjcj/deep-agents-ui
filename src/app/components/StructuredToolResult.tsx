@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "./MarkdownContent";
+import { MarkdownTable } from "./MarkdownTable";
 import type { UiPresentation } from "@/lib/ui-presentation";
 
 /** Authored, bounded result components; tool data never becomes executable UI. */
@@ -36,42 +37,29 @@ export function StructuredToolResult({
             <MarkdownContent content={block.text} />
           )}
           {block.type === "table" && (
-            <div
-              role="region"
-              aria-label={`${presentation.title} table`}
-              tabIndex={0}
-              className="max-w-full overflow-x-auto"
-            >
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr>
-                    {block.columns.map((column, i) => (
-                      <th
-                        key={i}
-                        scope="col"
-                        className="border-border border-b p-2 font-medium"
-                      >
-                        {column}
-                      </th>
+            <MarkdownTable ariaLabel={`${presentation.title} table`}>
+              <thead>
+                <tr>
+                  {block.columns.map((column, i) => (
+                    <th
+                      key={i}
+                      scope="col"
+                    >
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row, i) => (
+                  <tr key={i}>
+                    {row.map((cell, j) => (
+                      <td key={j}>{cell}</td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {block.rows.map((row, i) => (
-                    <tr key={i}>
-                      {row.map((cell, j) => (
-                        <td
-                          key={j}
-                          className="border-border min-w-24 border-b p-2 align-top wrap-break-word"
-                        >
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </MarkdownTable>
           )}
           {block.type === "metrics" && (
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">

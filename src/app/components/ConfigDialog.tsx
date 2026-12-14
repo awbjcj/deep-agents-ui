@@ -1,6 +1,7 @@
 "use client";
 
 import { DEFAULT_ASSISTANT_ID } from "@/lib/chat-links";
+import { agentWelcome } from "@/lib/agent-welcome";
 import {
   canonicalAssistantId,
   canonicalSystemAssistant,
@@ -42,7 +43,7 @@ import { getAuthUser } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 import { toast } from "sonner";
 import { Client } from "@langchain/langgraph-sdk";
-import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AlertCircle, Bot, CheckCircle2, Loader2 } from "lucide-react";
 import {
   ANALYSIS_ENGINE_LABELS,
   analysisBlockerMessage,
@@ -62,9 +63,7 @@ interface AssistantOption {
 interface AgentInfo {
   /** Short plain-language introduction to the agent. */
   description: string;
-  /** Concrete tasks the agent handles well, written as user goals, not tool names. */
-  useCases: string[];
-  /** Availability or scope caveat shown under the use cases. */
+  /** Availability or scope caveat shown under the examples. */
   note?: string;
   /** True for the orchestrating supervisors that work across every source. */
   isSupervisor?: boolean;
@@ -75,130 +74,63 @@ const AGENT_INFO: Record<string, AgentInfo> = {
     description:
       "Start here for most questions. This agent asks the right specialists for help and brings their findings into one answer. Your chat’s approval mode controls when it asks you to review an action.",
     isSupervisor: true,
-    useCases: [
-      "Read a Jira ticket next to its Confluence design page and tell me where they disagree.",
-      "Trace a problem through Polarion requirements, a Teams thread and the related email chain.",
-      "Search the document library for a topic, then draft an email summarizing what turned up.",
-      "Write a report or diagram from several sources and attach it to the conversation.",
-    ],
   },
   [TASK_AGENT_ID]: {
     description:
       "Use this agent for a task you can check when it’s done. It turns your request into a checklist, gathers evidence for each item, and checks its answer. If something is missing, it tells you what’s missing.",
     isSupervisor: true,
-    useCases: [
-      "Build release notes from a list of tickets, link every one, and flag any without a fix version.",
-      "Check a set of Polarion requirements against Jira and list the gaps, with the source for each.",
-      "Start a Jenkins build, follow it to the end, and report the result you actually saw.",
-      'Any multi-part request where you would rather hear "blocked" or "needs input" than get a confident guess.',
-    ],
     note: "An admin must grant access to a developer or admin account. Choose this agent before starting a chat. Each chat keeps the agent it started with. This agent has limits on time, model calls, and tool calls. It tells you whether the task is complete, needs input, is blocked, hit a limit, or couldn’t be checked.",
   },
   "VSDA Jira Agent": {
     description:
-      "Look up a Jira ticket by key, check its current status, or read its comments. The agent shows you any JQL search it writes before running it.",
-    useCases: [
-      "Summarize where CADM-1234 stands, what is blocking it and what changed this week.",
-      'Turn "my open P1 bugs in the current sprint" into JQL and run it.',
-      "Grade a VSDA triage ticket for completeness.",
-      "Draft a Jira ticket from a Polarion requirement. To create, edit, link, or move tickets to another status, you need access to the tool and an action review.",
-    ],
+      "Check live tickets, trace changes in ownership and review triage work. You can review each JQL search the agent writes before it runs.",
     note: "To find similar tickets, use the Knowledge Base Agent.",
   },
   "VSDA Teams Agent": {
     description:
       "Reads and summarizes your Microsoft Teams chats and sends messages once you approve them. It can also set up group chats, react to messages, fix or remove messages you sent, and draft Adaptive Cards.",
-    useCases: [
-      "Catch me up on the last day of a group chat.",
-      "Find out what the team decided about the release date.",
-      "Send a status update to a teammate, or start a new chat with them.",
-      "Start a group chat for the release crew, or add a teammate to one.",
-      "Fix a typo in a message I sent, or delete it.",
-      "Draft an Adaptive Card for a bot or workflow notification.",
-    ],
     note: "Chat changes need delegated Chat.ReadWrite (or the narrower scope listed for each tool) on your saved Microsoft Graph token and follow your approval mode.",
   },
   [OUTLOOK_ASSISTANT_ID]: {
     description:
       "Works with your Outlook mailbox and calendar. It can summarize mail, draft replies, schedule appointments and Teams meetings, and update or cancel events.",
-    useCases: [
-      "Summarize what came into a folder since yesterday.",
-      "Draft a reply to a specific message, or a follow-up to a stakeholder.",
-      "Check my calendar for tomorrow and find a specific meeting.",
-      "Schedule a Teams meeting or reschedule one I organized.",
-    ],
     note: "Calendar changes require delegated Calendars.ReadWrite permission on your saved Microsoft Graph token and follow your approval mode.",
+  },
+  "VSDA Planner Agent": {
+    description:
+      "Review assignments and deadlines in Microsoft Planner. You can also create, assign and update tasks in your team’s basic plans.",
+    note: "Changes require write access to the plan and follow your chat’s approval mode.",
   },
   "VSDA SharePoint Agent": {
     description:
       "Find files you can already open in SharePoint or OneDrive. The agent can bring a file into the chat to read and quote it.",
-    useCases: [
-      "Find the latest version of a spec or slide deck by name or topic.",
-      "Check who changed a file last, and when.",
-      "Download a document or image into the chat so the answer can quote it.",
-    ],
     note: "Read-only. Search snippets come from an index, so ask it to download the file when the exact wording matters.",
   },
   [KNOWLEDGE_BASE_ASSISTANT_ID]: {
     description:
-      "Find documents about a topic even if they use different words. The agent can explain which search indexes and fields are available. It can also search or read the shared LLM Wiki when it’s set up.",
-    useCases: [
-      "Find past tickets or work items that look like a new problem.",
-      "Pull together internal documents on a concept, filtered by source, type or date.",
-      "Spot recurring patterns across many documents.",
-      "Look up curated notes and concepts in the shared LLM Wiki.",
-      "Read a specific LLM Wiki page, or list the available library indices and fields.",
-    ],
+      "Find similar reports, search indexed specifications and compare software releases. You can also look up notes in the shared LLM Wiki when it’s set up.",
     note: "Library snapshots and curated wiki notes may be stale. For exact Jira or Polarion records or live Confluence pages, use the corresponding specialist. Wiki requests do not require an OpenSearch search.",
   },
   "VSDA Polarion Agent": {
     description:
       "Look up live Polarion work items, LiveDocs, links, and comments. You can also check test runs, verdicts, and step results. Review the agent’s Lucene search before it runs.",
-    useCases: [
-      "Summarize a work item with its links, comments and attachments.",
-      "List the requirements or test cases in a project that match a condition.",
-      "Check a test run's verdicts and step results.",
-      "Draft requirements or test cases using source evidence. To make a change in Polarion, you need access to the tool and an action review.",
-    ],
   },
   "VSDA Confluence Agent": {
     description:
       "Finds, reads and summarizes Confluence pages, including their comments and attachments. It also drafts and formats pages, and keeps feature or component pages up to date from source evidence.",
-    useCases: [
-      "Find the runbook for a service and summarize the steps.",
-      "List the child pages under a space or parent page.",
-      "Turn meeting notes or a set of tickets into a formatted wiki page.",
-      "Create or update a page, or attach a file. Your account needs access to the tool, and the action needs approval.",
-    ],
   },
   "VSDA Jenkins Agent": {
     description:
       "Looks up Jenkins jobs and builds, and starts builds after you approve the job and parameters.",
-    useCases: [
-      "Show the status and recent history of a job.",
-      "Explain which parameters a job takes and what they do.",
-      "Read the console output of a failed build and point to the error.",
-      "Trigger a build with specific parameters and follow it through the queue.",
-    ],
   },
   "VSDA Log Analyzer Agent": {
     description:
       "Find recordings in Aspera. Ask the agent to plot signals from a MAT log or look for moments that match your rules.",
-    useCases: [
-      "Find MAT recordings under an Aspera Shares link.",
-      "Extract or plot one or more signals over a selected window.",
-      "Find recordings with intervals that match a set of thresholds.",
-    ],
     note: "Save your Aspera login in Workspace → Tokens before asking for a recording.",
   },
   [CODE_ANALYZER_AGENT_ID]: {
     description:
       "Ask about code in a connected repository. The agent names the exact version it read and points to the files and lines it used. It reads the code in a separate worker, where builds, scripts, and tests stay off.",
-    useCases: [
-      "Explain how a code path works at a given revision, with file-and-line evidence.",
-      "Compare two revisions and describe what changed in behavior.",
-      "Run a longer analysis as a background job and download the Markdown report.",
-    ],
     note: "Only for developers and administrators. Plastic SCM repositories require an active license. The Copilot engine and MATLAB/Simulink inspection appear only where an administrator has enabled them.",
   },
 };
@@ -430,6 +362,9 @@ export function ConfigDialog({
   };
 
   const selectedAssistant = assistants.find((item) => item.id === assistantId);
+  const info =
+    selectedAssistant &&
+    AGENT_INFO[canonicalAssistantId(selectedAssistant.graphId)];
   const isCodeAnalyzer =
     codeAnalyzerAllowed &&
     selectedAssistant?.graphId === CODE_ANALYZER_AGENT_ID;
@@ -456,9 +391,20 @@ export function ConfigDialog({
       open={open}
       onOpenChange={onOpenChange}
     >
-      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-[525px]">
+      <DialogContent
+        data-accent="agent"
+        className="flex max-h-[90dvh] flex-col sm:max-w-[525px]"
+      >
         <DialogHeader className="shrink-0">
-          <DialogTitle>Choose an agent</DialogTitle>
+          <DialogTitle className="flex items-center gap-3">
+            <span className="section-symbol">
+              <Bot
+                size={19}
+                aria-hidden="true"
+              />
+            </span>
+            Choose an agent
+          </DialogTitle>
           <DialogDescription>
             Choose the agent for your next conversation.
           </DialogDescription>
@@ -497,48 +443,41 @@ export function ConfigDialog({
               </Select>
             )}
           </div>
-          {assistantId &&
-            (() => {
-              const selected = assistants.find((a) => a.id === assistantId);
-              const info = selected
-                ? AGENT_INFO[canonicalAssistantId(selected.graphId)]
-                : undefined;
-              if (!info) return null;
-              return (
-                <div className="bg-muted/50 space-y-3 rounded-md border p-3 text-sm">
-                  <p className="text-muted-foreground">{info.description}</p>
-                  <details>
-                    <summary className="focus-visible:outline-ring cursor-pointer text-xs font-medium focus-visible:outline focus-visible:outline-2">
-                      Examples
-                    </summary>
-                    <ul className="mt-2 space-y-1.5">
-                      {info.useCases.map((useCase) => (
-                        <li
-                          key={useCase}
-                          className="text-muted-foreground flex gap-2"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="bg-primary mt-1.5 h-1 w-1 shrink-0 rounded-full"
-                          />
-                          <span>{useCase}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                  {info.note && (
-                    <p className="text-muted-foreground text-xs">{info.note}</p>
+          {selectedAssistant && info && (
+            <div className="space-y-3 rounded-lg bg-(--feature-surface) p-4 text-sm">
+              <p className="text-muted-foreground">{info.description}</p>
+              <details>
+                <summary className="focus-visible:outline-ring cursor-pointer text-xs font-medium focus-visible:outline focus-visible:outline-2">
+                  Examples
+                </summary>
+                <ul className="mt-2 space-y-1.5">
+                  {agentWelcome(selectedAssistant.graphId, user).prompts.map(
+                    ({ title, prompt }) => (
+                      <li
+                        key={title}
+                        className="text-muted-foreground flex gap-2"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="bg-primary mt-1.5 h-1 w-1 shrink-0 rounded-full"
+                        />
+                        <span>{prompt}</span>
+                      </li>
+                    )
                   )}
-                  {info.isSupervisor && (
-                    <p className="bg-primary/5 text-muted-foreground rounded-md px-3 py-2 text-xs leading-relaxed">
-                      Choose a specialist for a question about one system.
-                      Choose a supervisor for work that needs several systems or
-                      steps.
-                    </p>
-                  )}
-                </div>
-              );
-            })()}
+                </ul>
+              </details>
+              {info.note && (
+                <p className="text-muted-foreground text-xs">{info.note}</p>
+              )}
+              {info.isSupervisor && (
+                <p className="bg-primary/5 text-muted-foreground rounded-md px-3 py-2 text-xs leading-relaxed">
+                  Choose a specialist for a question about one system. Choose a
+                  supervisor for work that needs several systems or steps.
+                </p>
+              )}
+            </div>
+          )}
           {isCodeAnalyzer && (
             <div className="grid gap-2">
               <Label htmlFor="analysisEngine">Analysis engine</Label>
@@ -597,9 +536,7 @@ export function ConfigDialog({
                       >
                         <Icon
                           className={`h-3 w-3 shrink-0 ${
-                            engine.ready
-                              ? "text-success dark:text-emerald-300"
-                              : "text-warning dark:text-amber-300"
+                            engine.ready ? "text-success" : "text-warning"
                           }`}
                           aria-hidden="true"
                         />

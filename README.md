@@ -2,18 +2,18 @@
 
 [简体中文](README.zh-CN.md)
 
-This is the chat app for [VSDA Deep Agent](../vsda-deep-agent) . Type a
+This is the chat app for [VSDA Deep Agent](../vsda-deep-agent). Type a
 question, read the answer, and review actions when the agent asks. The app uses
 Next.js (App Router) and React.
 [`@langchain/langgraph-sdk`](https://www.npmjs.com/package/@langchain/langgraph-sdk)
 connects it to LangGraph, and the FastAPI backend handles sign-in.
 
 The app is based on
-[`langchain-ai/deep-agents-ui`](https://github.com/langchain-ai/deep-agents-ui)
-. It adds Aptiv branding and account features such as model and connection
+[`langchain-ai/deep-agents-ui`](https://github.com/langchain-ai/deep-agents-ui).
+It adds Aptiv branding and account features such as model and connection
 settings, weekly token limits, and admin controls. You can review tool actions
 and open files from your chat. The backend uses JWTs to sign you in and applies
-the permissions for your role (`user`, `developer` , or `admin` ).
+the permissions for your role (`user`, `developer`, or `admin`).
 
 ## Quick Start
 
@@ -44,20 +44,20 @@ In development the app proxies `/api/*` to the LangGraph + FastAPI runtime at
 Open <http://localhost:3000>, sign in, and start a chat. Sign-up depends on the
 server's policy. Open **Workspace** to choose a model, inspect usage, manage
 tools and tokens, or link a chat app. Use **Account settings** for your profile,
-requests, verified email and data export. Administrators manage role policy,
+requests, verified email and data export. Under **Password**, you can request
+a reset link if your verified address is eligible. Administrators manage role policy,
 requests and linked Copilot accounts in the **Admin console**.
 [Workspace and account guide](docs/architecture/README.md)
 
 ## Scripts
 
-| Command                             | Description                                                  |
-| ----------------------------------- | ------------------------------------------------------------ |
-| `yarn dev`                          | Dev server with Turbopack on `localhost:3000`                |
-| `yarn build`                        | Production build (static export when `NEXT_STATIC_EXPORT=1`) |
-| `yarn start`                        | Serve a non-export production build                          |
-| `yarn lint` / `yarn lint:fix`       | ESLint                                                       |
-| `yarn format` / `yarn format:check` | Prettier                                                     |
-| `yarn test`                         | Node test runner over `tests/**/*.mjs`                       |
+| Command                             | Description                                                       |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| `yarn dev`                          | Dev server with Turbopack on `localhost:3000`                     |
+| `yarn build`                        | Export production files to `out/` for the backend's `/chat` route |
+| `yarn lint` / `yarn lint:fix`       | ESLint                                                            |
+| `yarn format` / `yarn format:check` | Prettier                                                          |
+| `yarn test`                         | Node test runner over `tests/**/*.mjs`                            |
 
 ## Browser tests
 
@@ -79,6 +79,10 @@ the suites fall back to the system Google Chrome (`tests/browser-fixtures.mjs`).
 Each suite's `*_PLAYWRIGHT_MODULE` and browser executable variables still
 override both.
 
+[CI](.github/workflows/ci.yml) runs the default Node suite and four browser
+suites covering sign-in, header layout, starter prompts and account settings.
+These use local fixtures. They do not require a live backend or send email.
+
 ## Configuration
 
 Environment variables (see `.env.example`):
@@ -86,7 +90,7 @@ Environment variables (see `.env.example`):
 | Variable                        | Required | Description                                                                                   |
 | ------------------------------- | -------- | --------------------------------------------------------------------------------------------- |
 | `NEXT_PUBLIC_DEPLOYMENT_URL`    | Dev only | LangGraph deployment URL; `same-origin` (or unset in a static export) uses the serving origin |
-| `NEXT_PUBLIC_LANGSMITH_API_KEY` | No       | LangSmith key for tracing/deployed graphs                                                     |
+| `NEXT_PUBLIC_LANGSMITH_API_KEY` | No       | Visible to anyone loading the UI. Leave blank when using the backend proxy.                   |
 | `LANGGRAPH_API_URL`             | No       | Dev-only override for the `/api/*` proxy target                                               |
 
 The assistant ID is selected in the UI and stored in `localStorage`; the JWT from
@@ -162,7 +166,7 @@ roles can use them.
 `next.config.ts` selects behavior by build mode:
 
 - **dev** (`next dev`) — talks to `http://localhost:2024`; rewrites proxy `/api/*`.
-- **build / deploy** (`NEXT_STATIC_EXPORT=1`) — a **static export** served under
+- **build / deploy** (`yarn build`) — a **static export** served under
   `basePath: /chat`. An absolute `NEXT_PUBLIC_DEPLOYMENT_URL` is baked in at
   build time (`make deploy` uses `https://agent.vsda.top`); `same-origin`, or no
   value, makes the export call the origin that served it (`make build`, the
@@ -171,8 +175,10 @@ roles can use them.
 
 Production builds are orchestrated from the backend repo: `make build` /
 `make deploy` in [`../vsda-deep-agent`](../vsda-deep-agent) run
-`scripts/rebuild.sh`, which builds this UI, copies the export into the backend's
+the backend's `scripts/rebuild.sh`, which builds this UI, copies the export into its
 static-files directory, and serves it from the FastAPI app on port 8000.
+All production builds use `output: "export"`, including a plain `yarn build`.
+Use `yarn dev` for local development. Next.js cannot serve this export with `next start`.
 
 ## Architecture
 
@@ -188,7 +194,8 @@ App Router layout under `src/`:
 src/
   app/
     page.tsx                 Main chat experience
-    login/, forgot-password/ Auth screens (shared shell in components/auth/)
+    login/, forgot-password/, reset-password/ Auth screens (shared shell in components/auth/)
+    tasks/                   Scheduled tasks
     components/              Chat UI, sidebars, dialogs, approvals
     hooks/                   useChat, useThreads, useTokenUsage, ...
     types/                   Shared TS types
@@ -213,7 +220,7 @@ Key pieces:
   (`remark-gfm`), LaTeX (`remark-math` + `rehype-katex`), and highlighted code.
 - **Human-in-the-loop** — `ToolApprovalInterrupt` / `BatchToolApprovalInterrupt`
   surface approve / edit / reject prompts for write-capable tools.
-- **Model, connectivity & budgets** — `ModelSelector` / `ModelSidebar`,
+- **Model, connectivity & budgets** — `ModelQuickPicker` / `ModelSidebar`,
   `ConnectivitySidebar`, and `TokenManagementSidebar` / `useTokenUsage` map to
   the backend's per-user model selection and weekly usage endpoints. **Workspace →
   Connections** also offers Personal Copilot when enabled.

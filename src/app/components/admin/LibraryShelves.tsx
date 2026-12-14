@@ -337,7 +337,7 @@ export function LibraryShelves({
                 className="settings-surface p-3"
               >
                 <header className="flex items-start gap-3">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-(--aptiv-glass-border) bg-(--aptiv-glass-bg) text-(--aptiv-orange)">
+                  <div className="border-border bg-card flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-(--aptiv-orange)">
                     <BookOpen
                       className="h-4 w-4"
                       aria-hidden="true"
@@ -400,7 +400,7 @@ export function LibraryShelves({
                 </dl>
 
                 {findings.length > 0 && (
-                  <div className="border-warning/35 bg-warning-primary text-warning mt-2.5 rounded-md border px-2.5 py-2 text-xs dark:text-amber-200">
+                  <div className="border-warning/35 bg-warning-primary text-warning mt-2.5 rounded-md border px-2.5 py-2 text-xs">
                     <span className="font-semibold">Drift:</span>{" "}
                     {findings.join(" · ")}
                   </div>
@@ -410,7 +410,7 @@ export function LibraryShelves({
                   <div
                     role="status"
                     aria-live="polite"
-                    className="border-status-orange/35 status-enter mt-2.5 flex items-center gap-2 rounded-md border bg-(--aptiv-glass-bg) px-2.5 py-2"
+                    className="border-status-orange/35 status-enter bg-card mt-2.5 flex items-center gap-2 rounded-md border px-2.5 py-2"
                   >
                     <Loader2
                       className="text-status-orange h-3 w-3 shrink-0 animate-spin"

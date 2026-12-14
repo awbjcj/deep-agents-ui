@@ -1,20 +1,19 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo } from "react";
 import {
-  Check,
   CheckSquare,
   ChevronDown,
-  Copy,
   Database,
   RefreshCw,
   Square,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { LibraryStatus } from "@/app/components/admin/LibraryStatus";
+import { useCopyFeedback } from "@/app/hooks/useCopyFeedback";
 import { Button } from "@/components/ui/button";
+import { CopyFeedback } from "@/components/ui/copy-feedback";
 import { Skeleton } from "@/components/ui/skeleton";
 import type {
   LibraryIndexDetail,
@@ -69,24 +68,11 @@ function IndexRowImpl({
   onDelete,
   onToggleSelect,
 }: IndexRowProps) {
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
+  const { copied, copy: copyName } = useCopyFeedback(
+    index.name,
+    "Could not copy the index name to the clipboard"
   );
   const panelId = `index-mapping-${index.name}`;
-
-  useEffect(() => () => clearTimeout(copyTimer.current), []);
-
-  const copyName = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(index.name);
-      setCopied(true);
-      clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Could not copy the index name to the clipboard");
-    }
-  }, [index.name]);
 
   const fieldCount = detail ? Object.keys(detail.fields).length : 0;
 
@@ -114,7 +100,7 @@ function IndexRowImpl({
               "group focus-visible:ring-primary/30 pointer-press:duration-150 pointer-press:scale-[0.97] flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none motion-reduce:transition-none",
               isSelected
                 ? "border-(--aptiv-turquoise) bg-(--aptiv-turquoise)/12 text-(--aptiv-turquoise)"
-                : "border-(--aptiv-glass-border) bg-(--aptiv-glass-bg) text-(--color-primary) hover:border-(--aptiv-turquoise)/60"
+                : "border-border bg-card text-(--color-primary) hover:border-(--aptiv-turquoise)/60"
             )}
           >
             {isSelected ? (
@@ -157,17 +143,10 @@ function IndexRowImpl({
                 aria-label={`Copy index name ${index.name}`}
                 className="text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-primary/30 -mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
               >
-                {copied ? (
-                  <Check
-                    className="text-success h-3 w-3"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Copy
-                    className="h-3 w-3"
-                    aria-hidden="true"
-                  />
-                )}
+                <CopyFeedback
+                  copied={copied}
+                  iconOnly
+                />
               </button>
             </div>
 

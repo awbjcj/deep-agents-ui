@@ -10,6 +10,7 @@ node_modules
 
 # testing
 coverage
+.pytest_cache
 
 # next.js
 .next
@@ -36,3 +37,9 @@ package-lock.json
 
 # Archify verifies the exact candidate and standalone HTML bytes.
 docs/architecture/interactive/
+
+# Aptiv originals, local working files and generated token outputs.
+aptiv-brand-design/local/
+aptiv-brand-design/assets/originals.json
+aptiv-brand-design/assets/design-tokens.css
+aptiv-brand-design/assets/palette.js

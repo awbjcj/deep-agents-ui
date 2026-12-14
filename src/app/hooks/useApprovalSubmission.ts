@@ -19,6 +19,7 @@ export interface SubmissionControls {
   isCurrent: () => boolean;
   signal: AbortSignal;
   takeReviews: () => readonly Review[];
+  reserveReads: (reads: ApprovalDecisions) => ApprovalDecisions;
   onAccepted: (ids: readonly string[]) => void;
   releaseUnmatched: (droppedIds: readonly string[]) => void;
 }
@@ -180,6 +181,19 @@ export function createApprovalSubmissionSession(
           isCurrent,
           signal: actionSignal,
           takeReviews,
+          reserveReads(reads) {
+            // An explicit choice (including one waiting in the next batch)
+            // always wins over an automatic read.
+            const reserved: ApprovalDecisions = {};
+            if (!isCurrent()) return reserved;
+            for (const [id, decision] of Object.entries(reads)) {
+              if (pending.has(id)) continue;
+              pending.set(id, { submission: entry, review: registered });
+              reserved[id] = decision;
+            }
+            if (Object.keys(reserved).length) publish();
+            return reserved;
+          },
           onAccepted(acceptedIds) {
             if (!isCurrent()) return;
             for (const id of acceptedIds) {

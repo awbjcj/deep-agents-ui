@@ -1,18 +1,16 @@
 "use client";
 
+import { useState } from "react";
+import { useAccountProfile } from "@/app/hooks/useAccountProfile";
 import { Button } from "@/components/ui/button";
 import { apiRequestPasswordResetEmail } from "@/lib/auth";
-import { useState } from "react";
 
-interface PasswordRecoveryActionProps {
-  accessToken: string;
-  available: boolean;
-}
-
-export function PasswordRecoveryAction({
-  accessToken,
-  available,
-}: PasswordRecoveryActionProps) {
+export function PasswordRecoveryAction({ userId }: { userId: string }) {
+  const {
+    data: profile,
+    error: profileError,
+    mutate,
+  } = useAccountProfile(userId);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -22,10 +20,8 @@ export function PasswordRecoveryAction({
     setError("");
     setSending(true);
     try {
-      await apiRequestPasswordResetEmail(accessToken);
-      setStatus(
-        "Check your verified email for a link that expires in 30 minutes."
-      );
+      await apiRequestPasswordResetEmail(userId);
+      setStatus("Check your verified email for a password reset link.");
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : "Could not email a reset link."
@@ -35,7 +31,31 @@ export function PasswordRecoveryAction({
     }
   }
 
-  if (!available) {
+  if (profileError) {
+    return (
+      <p
+        role="alert"
+        className="text-destructive text-sm"
+      >
+        Could not check password recovery.{" "}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          onClick={() => void mutate()}
+        >
+          Try again
+        </Button>
+      </p>
+    );
+  }
+
+  if (!profile) return null;
+  if (
+    !profile.email ||
+    !profile.email_verified_at ||
+    profile.password_recovery_available !== true
+  ) {
     return (
       <p className="text-muted-foreground text-sm">
         Contact an administrator for password recovery.
@@ -44,10 +64,15 @@ export function PasswordRecoveryAction({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="border-border space-y-2 border-t pt-3">
+      <p className="text-muted-foreground text-sm">
+        Forgot your current password? A new link replaces any previous reset
+        link.
+      </p>
       <Button
         type="button"
         variant="outline"
+        className="min-h-touch w-full"
         disabled={sending}
         onClick={sendLink}
       >

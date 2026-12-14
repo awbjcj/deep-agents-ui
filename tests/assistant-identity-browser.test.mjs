@@ -11,6 +11,7 @@ import {
   KNOWLEDGE_BASE_ASSISTANT_ID,
   OUTLOOK_ASSISTANT_ID,
 } from "../src/lib/assistant-identity.ts";
+import { agentWelcome } from "../src/lib/agent-welcome.ts";
 import { loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
@@ -83,7 +84,7 @@ test(
             })}`
           );
           const switcher = page.getByRole("button", {
-            name: "Switch agent",
+            name: `Switch agent: ${KNOWLEDGE_BASE_ASSISTANT_ID.replace(/^VSDA /, "")}`,
             exact: true,
           });
           await switcher
@@ -102,12 +103,15 @@ test(
           await switcher.click();
           const dialog = page.getByRole("dialog", { name: "Choose an agent" });
           await dialog.getByText("Examples", { exact: true }).click();
-          await dialog
-            .getByText(
-              "Read a specific LLM Wiki page, or list the available library indices and fields.",
-              { exact: true }
-            )
-            .waitFor();
+          const examples = dialog.getByRole("listitem");
+          await examples.first().waitFor();
+          assert.deepEqual(
+            await examples.allTextContents(),
+            agentWelcome(KNOWLEDGE_BASE_ASSISTANT_ID).prompts.map(
+              ({ prompt }) => prompt
+            ),
+            "Legacy selections preview the Knowledge Base welcome prompts"
+          );
           await dialog.getByRole("combobox").click();
           assert.equal(
             await page
@@ -222,7 +226,10 @@ test(
           .getByRole("button", { name: /Schedule a Teams meeting/ })
           .waitFor();
         await page
-          .getByRole("button", { name: "Switch agent", exact: true })
+          .getByRole("button", {
+            name: `Switch agent: ${OUTLOOK_ASSISTANT_ID.replace(/^VSDA /, "")}`,
+            exact: true,
+          })
           .click();
         const dialog = page.getByRole("dialog", { name: "Choose an agent" });
         await dialog

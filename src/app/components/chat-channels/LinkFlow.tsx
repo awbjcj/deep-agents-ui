@@ -1,15 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  Info,
-  Loader2,
-  RefreshCw,
-} from "lucide-react";
+import { useCopyFeedback } from "@/app/hooks/useCopyFeedback";
+import { ArrowUpRight, Info, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CopyFeedback } from "@/components/ui/copy-feedback";
 import type { ChannelOverview, ChatChannel } from "@/lib/chat-channels";
 import { CHANNEL_META, type ChannelMeta } from "./channel-meta";
 import { formatRemaining, useLinkCode } from "./useLinkCode";
@@ -71,6 +65,7 @@ export function LinkFlow({
       {!showTicket && <LinkSteps meta={meta} />}
       {showTicket && link.code && (
         <CodeTicket
+          key={link.code.command}
           meta={meta}
           command={link.code.command}
           expired={link.phase === "expired"}
@@ -193,20 +188,10 @@ function CodeTicket({
   remaining: number;
   fraction: number;
 }) {
-  const [copied, setCopied] = useState(false);
-  const reset = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(reset.current), []);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopied(true);
-      window.clearTimeout(reset.current);
-      reset.current = window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { copied, copy } = useCopyFeedback(
+    command,
+    "Copy failed. Select the link command and copy it manually."
+  );
 
   return (
     <div className="border-border bg-muted/30 status-enter rounded-lg border p-3">
@@ -221,8 +206,7 @@ function CodeTicket({
           disabled={expired}
           onClick={() => void copy()}
         >
-          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-          {copied ? "Copied" : "Copy"}
+          <CopyFeedback copied={copied && !expired} />
           <span className="sr-only"> link command</span>
         </Button>
       </div>
@@ -252,10 +236,10 @@ function CodeTicket({
         aria-live="polite"
         className="sr-only"
       >
-        {copied
-          ? "Link command copied."
-          : expired
-            ? "The link code expired."
+        {expired
+          ? "The link code expired."
+          : copied
+            ? "Link command copied."
             : ""}
       </p>
     </div>

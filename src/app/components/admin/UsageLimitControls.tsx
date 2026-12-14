@@ -107,9 +107,6 @@ function parseTierQuotaDraft(
   };
 }
 
-const pressableClass =
-  "transition-[background-color,border-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:transition-none pointer-press:duration-150 pointer-press:scale-[0.97] motion-reduce:transition-none";
-
 /** Compact admin surface for global enforcement and role-tier quota defaults. */
 export function UsageLimitControls() {
   const [settings, setSettings] = useState<WeeklyLimitSettings | null>(null);
@@ -286,7 +283,7 @@ export function UsageLimitControls() {
             type="button"
             variant="ghost"
             size="sm"
-            className={`h-7 px-2 text-xs ${pressableClass}`}
+            className="h-7 px-2 text-xs"
             onClick={retryFailedLoads}
           >
             Retry
@@ -463,7 +460,7 @@ export function UsageLimitControls() {
                           type="submit"
                           variant="outline"
                           size="sm"
-                          className={`h-8 w-16 px-2 text-xs ${pressableClass}`}
+                          className="h-8 w-16 px-2 text-xs"
                           disabled={!isDirty || savingTier !== null}
                         >
                           {savingTier === role ? (

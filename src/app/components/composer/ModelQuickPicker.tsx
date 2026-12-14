@@ -61,9 +61,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
   const capLabel = draft ? formatTokenCap(draft.max_tokens) : null;
   const modelName = draft?.model ? modelDisplayName(draft.model) : null;
 
-  const summary = draft?.model
+  const compactSettings = [effortLabel, capLabel].filter(Boolean).join(" · ");
+  const settingsDescription = draft?.model
     ? [
-        modelName,
         effortLabel && `${effortLabel} effort`,
         draft.max_tokens === 0
           ? "unlimited output (provider limits apply)"
@@ -71,6 +71,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
       ]
         .filter(Boolean)
         .join(", ")
+    : undefined;
+  const summary = modelName
+    ? `${modelName} ${compactSettings}`
     : status === "error"
       ? "unavailable"
       : "loading";
@@ -106,9 +109,10 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
         <button
           type="button"
           aria-label={`Model: ${summary}`}
+          aria-description={settingsDescription}
           title={
             draft?.model
-              ? `${summary} (${draft.provider}/${draft.model})`
+              ? `${modelName}, ${settingsDescription} (${draft.provider}/${draft.model})`
               : undefined
           }
           className={cn(
@@ -126,9 +130,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
           />
           {draft?.model && (
             <span className="hidden min-w-0 items-center gap-1 @[26rem]/composer:inline-flex">
-              <span className="max-w-40 truncate font-medium">{modelName}</span>
+              <span className="max-w-40 truncate font-medium">{modelName}</span>{" "}
               <span className="text-muted-foreground hidden whitespace-nowrap @[40rem]/composer:inline">
-                {[effortLabel, capLabel].filter(Boolean).join(" · ")}
+                {compactSettings}
               </span>
             </span>
           )}

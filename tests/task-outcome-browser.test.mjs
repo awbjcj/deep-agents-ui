@@ -177,17 +177,26 @@ test(
         policy,
         "admin"
       );
+      async function reloadWithRun() {
+        // The SDK reads sessionStorage on every render. Seed the next page
+        // only as this one leaves, so it cannot consume the run before reload.
+        await page.evaluate(() => {
+          window.addEventListener(
+            "pagehide",
+            () => sessionStorage.setItem("lg:stream:outcome", "run"),
+            { once: true }
+          );
+        });
+        historyReady = false;
+        await page.reload({ waitUntil: "domcontentloaded" });
+      }
       // A candidate checkpoint with no run in progress is not "checking":
       // a stopped run must never leave a permanent progress state.
       await page
         .getByText("The answer is preserved.", { exact: false })
         .waitFor();
       assert.equal(await page.getByText(/Checking completion/).count(), 0);
-      await page.evaluate(() =>
-        sessionStorage.setItem("lg:stream:outcome", "run")
-      );
-      historyReady = false;
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await reloadWithRun();
       // Only the live event matching the checkpoint's execution, revision and
       // answer refines it; stale and identity-changing events are ignored.
       await page
@@ -252,12 +261,10 @@ test(
       );
       outcome = { ...base, status: "completed" };
       followup = true;
-      await page.evaluate(() =>
-        sessionStorage.setItem("lg:stream:outcome", "run")
-      );
-      await page.reload({ waitUntil: "domcontentloaded" });
+      await reloadWithRun();
       await page.getByText("Working", { exact: true }).waitFor();
       assert.equal(typeof releaseFollowup, "function");
+      assert.equal(earlyJoin, false);
       await releaseFollowup();
       assert.deepEqual(pageErrors, []);
       await context.close();

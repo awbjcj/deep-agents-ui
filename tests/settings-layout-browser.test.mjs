@@ -365,7 +365,19 @@ test(
             const menu = page.getByRole("menu");
             const signOut = menu.getByRole("menuitem", { name: "Sign out" });
             await signOut.waitFor();
-            assert.equal(await menu.getByRole("menuitem").count(), 1);
+            const account = menu.getByRole("menuitem", {
+              name: "Account settings",
+            });
+            assert.equal(await menu.getByRole("menuitem").count(), 2);
+            assert.ok(
+              await account.evaluate((node) => node === document.activeElement)
+            );
+            const accountBox = await account.boundingBox();
+            const signOutBox = await signOut.boundingBox();
+            assert.equal(accountBox.x, signOutBox.x);
+            assert.equal(accountBox.width, signOutBox.width);
+            assert.ok(accountBox.y + accountBox.height <= signOutBox.y);
+            await page.keyboard.press("ArrowDown");
             assert.ok(
               await signOut.evaluate((node) => node === document.activeElement)
             );

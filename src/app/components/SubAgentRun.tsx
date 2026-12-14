@@ -46,7 +46,12 @@ export const SubAgentRun = memo(function SubAgentRun({
   threadRatings,
   onUseEvidence,
 }: SubAgentRunProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(
+    () =>
+      subAgent.status === "pending" ||
+      subAgent.status === "active" ||
+      subAgent.status === "waiting"
+  );
   const [view, setView] = useState<SubAgentView | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const fullscreen = view === "fullscreen";
@@ -194,7 +199,7 @@ export const SubAgentRun = memo(function SubAgentRun({
           </Button>
         </div>
         {expanded && view === null && (
-          <div className="border-border/70 bg-muted/30 border-t">
+          <div className="disclosure-reveal border-border/70 bg-muted/30 border-t">
             {activity}
           </div>
         )}
@@ -207,7 +212,7 @@ export const SubAgentRun = memo(function SubAgentRun({
           className={cn(
             "flex min-w-0 flex-col gap-0 overflow-hidden p-0 sm:p-0",
             fullscreen
-              ? "inset-0 h-dvh max-h-none max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
+              ? "inset-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 sm:max-w-none"
               : "h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] sm:max-w-7xl"
           )}
           onEscapeKeyDown={(event) => {

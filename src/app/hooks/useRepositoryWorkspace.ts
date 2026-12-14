@@ -19,6 +19,7 @@ import {
 import {
   isWorkspaceReleased,
   markWorkspaceReleased,
+  retryLicenseBlockedAnalysis,
   seedAnalysisJob,
   subscribeWorkspaceReleased,
 } from "@/lib/code-analysis/job-store";
@@ -50,7 +51,8 @@ function errorText(error: unknown) {
     : "Couldn’t complete the request. Try again.";
 }
 
-type Operation = "browse" | "resolve" | "prepare" | "analyze" | "release";
+type Operation =
+  "browse" | "resolve" | "prepare" | "analyze" | "release" | "retry";
 
 /** Own draft and request state for exactly one conversation. */
 export function useRepositoryWorkspace(
@@ -68,9 +70,6 @@ export function useRepositoryWorkspace(
   const [catalog, setCatalog] = useState<EngineCatalog | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const [preparation, setPreparation] = useState<AnalysisJobView | null>(null);
-  const [analysis, setAnalysis] = useState<AnalysisJobView | null>(null);
-  const [invalidated, setInvalidated] = useState(false);
   const [busy, setBusy] = useState<Operation | null>(null);
   const [error, setError] = useState<{
     operation: Operation;
@@ -81,16 +80,12 @@ export function useRepositoryWorkspace(
   const submission = useRef<{ input: string; key: string } | null>(null);
   const [resume, setResume] = useState<WorkspaceResume | null>(null);
   const storageKey = `code-workspace:${accountId}:${threadId}`;
-  const prepareStatus = useCodeAnalysisJob(
-    resume?.prepareId ?? preparation?.job_id ?? null
-  );
-  const analysisStatus = useCodeAnalysisJob(
-    resume?.analysisId ?? analysis?.job_id ?? null
-  );
+  const prepareStatus = useCodeAnalysisJob(resume?.prepareId ?? null);
+  const analysisStatus = useCodeAnalysisJob(resume?.analysisId ?? null);
   const ownedJob = (job: AnalysisJobView | null, operation: string) =>
     job?.thread_id === threadId && job.operation === operation ? job : null;
-  const prepareJob = ownedJob(prepareStatus.job ?? preparation, "prepare");
-  const analysisJob = ownedJob(analysisStatus.job ?? analysis, "analyze");
+  const prepareJob = ownedJob(prepareStatus.job, "prepare");
+  const analysisJob = ownedJob(analysisStatus.job, "analyze");
   const handles = prepareJob?.payload?.target_handles;
   const targets = draftTargets.length
     ? draftTargets
@@ -100,9 +95,9 @@ export function useRepositoryWorkspace(
           target_handle: handles[index],
         }))
       : [];
-  const restoring = Boolean(
-    (resume?.prepareId && !prepareJob) || (resume?.analysisId && !analysisJob)
-  );
+  const restoringPreparation = Boolean(resume && !prepareJob);
+  const restoringAnalysis = Boolean(resume?.analysisId && !analysisJob);
+  const restoring = restoringPreparation || restoringAnalysis;
   const running =
     restoring ||
     Boolean(
@@ -122,15 +117,30 @@ export function useRepositoryWorkspace(
     [storageKey]
   );
 
-  const mismatchedResumedJob = Boolean(
-    (resume?.prepareId && prepareStatus.job && !prepareJob) ||
-    (resume?.analysisId && analysisStatus.job && !analysisJob)
-  );
-
   useEffect(() => {
-    if (!mismatchedResumedJob) return;
-    remember(null);
-  }, [mismatchedResumedJob, remember]);
+    if (!resume) return;
+    if (prepareStatus.replacementId) {
+      remember({
+        prepareId: prepareStatus.replacementId,
+        targets: resume.targets,
+      });
+    } else if (analysisStatus.replacementId) {
+      remember({ ...resume, analysisId: analysisStatus.replacementId });
+    } else if (prepareStatus.job && !prepareJob) {
+      remember(null);
+    } else if (analysisStatus.job && !analysisJob) {
+      remember({ prepareId: resume.prepareId, targets: resume.targets });
+    }
+  }, [
+    analysisJob,
+    analysisStatus.job,
+    analysisStatus.replacementId,
+    prepareJob,
+    prepareStatus.job,
+    prepareStatus.replacementId,
+    remember,
+    resume,
+  ]);
 
   useEffect(() => {
     try {
@@ -157,7 +167,6 @@ export function useRepositoryWorkspace(
     () => false
   );
   const workspace =
-    !invalidated &&
     !workspaceReleased &&
     targets.length > 0 &&
     prepareJob?.status === "succeeded" &&
@@ -225,7 +234,6 @@ export function useRepositoryWorkspace(
         ) {
           setTargets(targets);
           remember(null);
-          setInvalidated(true);
           setError({
             operation,
             message:
@@ -264,9 +272,6 @@ export function useRepositoryWorkspace(
 
   function changedTargets() {
     remember(null);
-    setPreparation(null);
-    setInvalidated(false);
-    setAnalysis(null);
     submission.current = null;
   }
 
@@ -285,8 +290,17 @@ export function useRepositoryWorkspace(
     analysisJob,
     prepareStatus,
     analysisStatus,
-    restoring,
+    restoration: restoring
+      ? {
+          operation: restoringPreparation ? "prepare" : "analyze",
+          status: restoringPreparation ? prepareStatus : analysisStatus,
+        }
+      : null,
     forgetUnavailable: () => {
+      if (!restoringPreparation && resume) {
+        remember({ prepareId: resume.prepareId, targets: resume.targets });
+        return;
+      }
       setTargets(targets);
       changedTargets();
     },
@@ -371,10 +385,7 @@ export function useRepositoryWorkspace(
         if (signal.aborted) return;
         submission.current = null;
         seedAnalysisJob(job);
-        setInvalidated(false);
-        setAnalysis(null);
         setTargets(targets);
-        setPreparation(job);
         remember({
           prepareId: job.job_id,
           targets: targets.map(({ target }) => target),
@@ -383,7 +394,7 @@ export function useRepositoryWorkspace(
       }),
     analyze: (draft: AnalysisDraft) =>
       run("analyze", async (signal) => {
-        if (!workspace || running || analysisExpired) return;
+        if (!resume || !workspace || running || analysisExpired) return;
         const input = {
           ...draft,
           workspace_handle: workspace,
@@ -398,9 +409,12 @@ export function useRepositoryWorkspace(
         if (signal.aborted) return;
         submission.current = null;
         seedAnalysisJob(job);
-        setAnalysis(job);
-        if (resume) remember({ ...resume, analysisId: job.job_id });
+        remember({ ...resume, analysisId: job.job_id });
         onJobSubmitted();
+      }),
+    retry: (jobId: string) =>
+      run("retry", async () => {
+        await retryLicenseBlockedAnalysis(jobId);
       }),
     release: () =>
       run("release", async (signal) => {
@@ -408,14 +422,12 @@ export function useRepositoryWorkspace(
         if (signal.aborted) return;
         if (
           result.status === "no_workspace" ||
+          result.status === "released" ||
           result.handle_id === workspace
         ) {
           markWorkspaceReleased(threadId);
           setTargets(targets);
-          setPreparation(null);
-          setAnalysis(null);
           remember(null);
-          setInvalidated(true);
         }
         setNotice(result.message);
       }),

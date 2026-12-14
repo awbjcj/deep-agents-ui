@@ -22,6 +22,7 @@ import {
   ApprovalPreflightError,
   ApprovalReviewError,
   currentApprovalDecisions,
+  distinctApprovalReviews,
   pendingApprovalInterrupts,
   readApprovalCheckpoint,
   validateResumeIds,
@@ -30,7 +31,11 @@ import {
 } from "@/app/utils/interruptResume";
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
-import { useApprovalMode } from "@/app/hooks/useApprovalMode";
+import {
+  useApprovalMode,
+  type ApprovalModeState,
+  type AutomaticSubmission,
+} from "@/app/hooks/useApprovalMode";
 import { useApprovalSubmission } from "@/app/hooks/useApprovalSubmission";
 import { usePendingApprovals } from "@/app/hooks/usePendingApprovals";
 import type { ApprovalMode, AutomaticApprovalMode } from "@/lib/approval-modes";
@@ -57,7 +62,6 @@ import {
   useNotifications,
   type StreamNotificationEvent,
 } from "@/app/hooks/useNotifications";
-import { useQueryState } from "nuqs";
 import {
   clearStreamReconnectState,
   detachStream,
@@ -163,6 +167,9 @@ function liveSourceAttachmentRecords(
 
 export function useChat({
   activeAssistant,
+  threadId,
+  setThreadId,
+  onThreadUnavailable,
   onHistoryRevalidate,
   thread,
   userId,
@@ -170,13 +177,15 @@ export function useChat({
   analysisEngine,
 }: {
   activeAssistant: Assistant | null;
+  threadId: string | null;
+  setThreadId: (id: string) => void;
+  onThreadUnavailable: (id: string) => void;
   onHistoryRevalidate?: () => void;
   thread?: UseStreamThread<StateType>;
   userId?: string;
   username?: string;
   analysisEngine?: "deep_agent" | "copilot";
 }) {
-  const [threadId, setThreadId] = useQueryState("threadId");
   const client = useClient();
   const deploymentUrl = useDeploymentUrl();
   const { user } = useAuth();
@@ -227,7 +236,7 @@ export function useChat({
     (id: string) => {
       threadIdRef.current = id;
       setCreatedThread({ accountId: userId, id });
-      void setThreadId(id);
+      setThreadId(id);
     },
     [setThreadId, userId]
   );
@@ -428,7 +437,7 @@ export function useChat({
     (error: unknown, failedThreadId: string) => {
       if (threadIdRef.current !== failedThreadId) return;
       if (error instanceof ThreadUnavailableError) {
-        void setThreadId(null);
+        onThreadUnavailable(failedThreadId);
         return;
       }
       if (!reportedHistoryErrorsRef.current.has(failedThreadId)) {
@@ -439,7 +448,7 @@ export function useChat({
         });
       }
     },
-    [setThreadId]
+    [onThreadUnavailable]
   );
 
   const recoverableThread = useRecoverableThread<StateType>({
@@ -563,12 +572,25 @@ export function useChat({
     cancelQueued: cancelQueuedApprovals,
   } = useApprovalSubmission(approvalScope, client);
   const [approvalSnapshotVersion, setApprovalSnapshotVersion] = useState(0);
+  const [recoveredStreamError, setRecoveredStreamError] =
+    useState<unknown>(null);
+  const activeStreamError =
+    stream.error && stream.error !== recoveredStreamError
+      ? stream.error
+      : undefined;
+  // The SDK also reports a breakpoint when a checkpoint lists next nodes
+  // without an interrupt. Only explicit interrupts need review controls.
+  const reviewInterrupts = distinctApprovalReviews(
+    stream.interrupts.filter(
+      (interrupt) => interrupt.id || interrupt.value !== undefined
+    )
+  );
   const pendingApprovals = usePendingApprovals(
-    stream.interrupts,
+    reviewInterrupts,
     approvalSubmittingIds,
     JSON.stringify([approvalScope, approvalSnapshotVersion]),
     client,
-    Boolean(stream.error),
+    Boolean(activeStreamError),
     acceptedApprovalIds
   );
   const pendingApprovalsRef = useRef(pendingApprovals);
@@ -577,6 +599,7 @@ export function useChat({
   approvalInFlightRef.current = isApprovalSubmitting;
   useEffect(() => {
     setLiveContextUpdate(null);
+    setRecoveredStreamError(null);
   }, [threadId]);
   useEffect(() => {
     if (stream.isLoading && !stream.interrupts.length) return;
@@ -597,6 +620,7 @@ export function useChat({
     threadLoading: stream.isThreadLoading || threadId !== streamThreadId,
     paused: pendingApprovals.length > 0,
     blockJoin: isApprovalSubmitting,
+    onThreadUnavailable,
     joinStream: (runId) => streamRef.current.joinStream(runId),
     refreshThread: async (isCurrent) => {
       if (!threadId) return;
@@ -647,7 +671,7 @@ export function useChat({
       !!activeAssistant &&
       threadId === streamThreadId &&
       !stream.isThreadLoading &&
-      !stream.error &&
+      !activeStreamError &&
       !historyError &&
       pendingApprovals.length === 0 &&
       !isApprovalSubmitting,
@@ -1495,7 +1519,8 @@ export function useChat({
     async (
       resume: ApprovalDecisions,
       reviewed: readonly ApprovalInterrupt[],
-      automation?: { mode: AutomaticApprovalMode; signal: AbortSignal }
+      automation?: AutomaticSubmission,
+      claimReads?: ApprovalModeState["claimReads"]
     ): Promise<false | readonly string[]> => {
       const { mode, signal } = automation ?? {};
       const requestedIds = Object.keys(resume);
@@ -1514,6 +1539,7 @@ export function useChat({
             signal: actionSignal,
             onAccepted,
             takeReviews,
+            reserveReads,
             releaseUnmatched,
           }) => {
             if (!threadId) throw new Error("No conversation is selected.");
@@ -1581,6 +1607,11 @@ export function useChat({
               }
             }
             const ids = Object.keys(current);
+            // Capture the visible reads before publishing a refreshed checkpoint.
+            // A changed or dropped review must never become an automatic retry.
+            const shown = pendingApprovalsRef.current.filter(
+              (item) => item.id && !droppedIds.includes(item.id)
+            );
             if (stale) {
               await publishHead(snapshot, pending);
               if (!isCurrent() || threadIdRef.current !== threadId)
@@ -1610,7 +1641,15 @@ export function useChat({
                     [APPROVAL_DISPATCH_GUARD]: {
                       signal: actionSignal,
                       onDispatch: () => {
+                        automation?.onDispatch();
+                        const reads = claimReads?.(
+                          shown,
+                          pending,
+                          reserveReads
+                        );
+                        if (reads) ids.push(...Object.keys(reads));
                         dispatchedIds = ids;
+                        return reads ? { ...reads, ...current } : current;
                       },
                       onAccepted: () => onAccepted(ids),
                     },
@@ -1630,6 +1669,9 @@ export function useChat({
               if (approvalStream.current === activeResume)
                 approvalStream.current = null;
             }
+            const stillCurrent = () =>
+              isCurrent() && threadIdRef.current === threadId;
+            if (!stillCurrent()) return dispatchedIds ?? false;
             if (streamError) {
               const status =
                 typeof streamError === "object" &&
@@ -1646,27 +1688,45 @@ export function useChat({
                 status < 500 &&
                 status !== 408 &&
                 status !== 429;
-              // A lost stream can have accepted the request. Stop other queued
-              // decisions until the user reviews its unknown outcome.
+              let resolved = false;
+              if (!rejected && !stopped && dispatchedIds) {
+                // The run may have saved its reply even if the stream failed.
+                const latest = await readHead().catch(() => null);
+                if (!stillCurrent()) return dispatchedIds;
+                if (latest) {
+                  const pending = pendingApprovalInterrupts(latest);
+                  resolved = ids.every(
+                    (id) => !pending.some((review) => review.id === id)
+                  );
+                  if (resolved) {
+                    await publishHead(latest, pending);
+                    if (!latest.tasks?.some((task) => Boolean(task.error))) {
+                      setRecoveredStreamError(streamError);
+                    }
+                    onHistoryRevalidate?.();
+                  }
+                }
+                if (!stillCurrent()) return dispatchedIds;
+              }
               if (!rejected) cancelQueuedApprovals();
               throw new ApprovalReviewError(
                 stopped
                   ? "The run was stopped before this approval finished. Review the action before continuing."
                   : rejected
                     ? "The server rejected this approval. Review the action before trying again."
-                    : "The approval outcome could not be confirmed. Other queued decisions were cancelled; review them before continuing.",
+                    : resolved
+                      ? "The approval is no longer pending. Any other queued decisions need your review."
+                      : "The approval outcome could not be confirmed. Any other queued decisions need your review.",
                 { cause: streamError }
               );
             }
-            if (!isCurrent() || threadIdRef.current !== threadId)
-              return dispatchedIds ?? false;
             try {
               const latest = await readHead();
-              if (!isCurrent() || threadIdRef.current !== threadId)
-                return dispatchedIds ?? false;
+              if (!stillCurrent()) return dispatchedIds ?? false;
               const pending = pendingApprovalInterrupts(latest);
               const remaining = new Set(pending.map((item) => item.id));
               await publishHead(latest, pending);
+              if (!stillCurrent()) return dispatchedIds ?? false;
               if (ids.some((id) => remaining.has(id))) {
                 throw new ApprovalReviewError(
                   "The approval is still pending. Review it and try again."
@@ -1721,14 +1781,14 @@ export function useChat({
     // A requested stop is a known outcome, not a conversation failure; the
     // stopped approval stays pending and its own guard covers it.
     failed:
-      (Boolean(stream.error) && !isRunCancellation(stream.error)) ||
+      (Boolean(activeStreamError) && !isRunCancellation(activeStreamError)) ||
       historyError ||
       messageQueue.items.some((item) => item.status === "unknown"),
-    pending: stream.interrupts,
+    pending: reviewInterrupts,
     submit: submitApproval,
   });
   approvalModeRef.current = approvals.mode;
-  const { onManualResume, reset: resetApprovalMode } = approvals;
+  const { onManualResume, claimReads, reset: resetApprovalMode } = approvals;
 
   const resumeInterrupts = useCallback(
     (resume: ApprovalDecisions, reviewed: readonly ApprovalInterrupt[]) => {
@@ -1745,19 +1805,21 @@ export function useChat({
         return;
       }
       approvalModeRef.current = onManualResume(ids);
-      void submitApproval(resume, reviewed).catch((error: unknown) => {
-        toast.error(
-          "Could not submit the approval. Review the current action and try again.",
-          {
-            description:
-              error instanceof ApprovalReviewError
-                ? error.message
-                : "Check the connection and review the current action before trying again.",
-          }
-        );
-      });
+      void submitApproval(resume, reviewed, undefined, claimReads).catch(
+        (error: unknown) => {
+          toast.error(
+            "Could not submit the approval. Review the current action and try again.",
+            {
+              description:
+                error instanceof ApprovalReviewError
+                  ? error.message
+                  : "Check the connection and review the current action before trying again.",
+            }
+          );
+        }
+      );
     },
-    [onManualResume, submitApproval]
+    [onManualResume, claimReads, submitApproval]
   );
   const stopStream = useCallback(async () => {
     resetApprovalMode();
@@ -1823,7 +1885,6 @@ export function useChat({
   return useMemo(
     () => ({
       threadId,
-      createdThreadId,
       stream,
       todos,
       files,
@@ -1862,7 +1923,6 @@ export function useChat({
     }),
     [
       threadId,
-      createdThreadId,
       stream,
       todos,
       files,

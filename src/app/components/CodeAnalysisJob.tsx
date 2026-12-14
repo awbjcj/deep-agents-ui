@@ -74,8 +74,16 @@ function AnalysisJobSession({
   workspaceAction?: ReactNode;
   existingFiles?: Readonly<Record<string, unknown>>;
 }) {
-  const { job, error, checkedAt, stages, cancel, refresh } =
-    useCodeAnalysisJob(jobId);
+  const {
+    job,
+    error,
+    retrying,
+    replacementId,
+    checkedAt,
+    stages,
+    cancel,
+    refresh,
+  } = useCodeAnalysisJob(jobId);
   const reportFile = useAnalysisReportFile(job, existingFiles);
   const [expanded, setExpanded] = useState(false);
   const active = Boolean(job && shouldPoll(job.status));
@@ -100,7 +108,7 @@ function AnalysisJobSession({
   const licenseBlocked =
     failed && job?.error_code === "plastic_license_invalid";
   const statusLabel = error
-    ? job
+    ? retrying
       ? "Updates delayed"
       : "Unavailable"
     : licenseBlocked
@@ -134,7 +142,7 @@ function AnalysisJobSession({
         <summary className="min-h-touch hover:bg-muted/50 focus-visible:ring-ring flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           <ChevronRight
             aria-hidden="true"
-            className="text-muted-foreground size-4 shrink-0 group-open/job:rotate-90 motion-safe:transition-transform"
+            className="disclosure-motion text-muted-foreground size-4 shrink-0 group-open/job:rotate-90"
           />
           <span className="font-medium">{title}</span>
           <Badge
@@ -263,9 +271,14 @@ function AnalysisJobSession({
           {error && (
             <Alert>
               <WifiOff aria-hidden="true" />
-              <AlertTitle>Reconnecting</AlertTitle>
+              <AlertTitle>
+                {retrying ? "Reconnecting" : "Status unavailable"}
+              </AlertTitle>
               <AlertDescription>
-                {error}. Retrying automatically.
+                {error}
+                {retrying
+                  ? " Retrying automatically."
+                  : " Select Refresh to try again."}
                 {job && " Showing the last known job state."}
               </AlertDescription>
             </Alert>
@@ -277,6 +290,7 @@ function AnalysisJobSession({
             job={job}
             cancel={cancel}
             refresh={refresh}
+            retried={replacementId !== null}
             allowRelease={allowRelease}
           />
           {workspaceAction}
@@ -289,7 +303,7 @@ function AnalysisJobSession({
             }
           >
             {error
-              ? "Updates delayed"
+              ? statusLabel
               : active
                 ? "Connected"
                 : job

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Check,
   Clipboard,
   ExternalLink,
   GitBranch,
@@ -13,7 +12,9 @@ import {
 import { toast } from "sonner";
 
 import { CopilotQuotaMeter } from "@/app/components/CopilotQuotaMeter";
+import { useCopyFeedback } from "@/app/hooks/useCopyFeedback";
 import { Button } from "@/components/ui/button";
+import { CopyFeedback } from "@/components/ui/copy-feedback";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -417,7 +418,10 @@ function DeviceAuthorization({
     "Waiting for approval in GitHub Enterprise…"
   );
   const [terminalError, setTerminalError] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback(
+    flow.user_code,
+    "Copy failed. Select the code and copy it manually."
+  );
   const stopped = useRef(false);
   // Parent re-renders must not restart polling and abort a completing request.
   const onCompleteRef = useRef(onComplete);
@@ -508,16 +512,6 @@ function DeviceAuthorization({
     onCancel();
   };
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(flow.user_code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      toast.error("Copy failed. Select the code and copy it manually.");
-    }
-  };
-
   return (
     <section
       className="settings-surface space-y-4 p-4"
@@ -550,21 +544,20 @@ function DeviceAuthorization({
           size="sm"
           variant="outline"
           onClick={() => void copy()}
-          aria-label="Copy device code"
         >
-          {copied ? (
-            <Check
-              className="h-4 w-4"
-              aria-hidden="true"
-            />
-          ) : (
-            <Clipboard
-              className="h-4 w-4"
-              aria-hidden="true"
-            />
-          )}
-          {copied ? "Copied" : "Copy"}
+          <CopyFeedback
+            copied={copied}
+            icon={Clipboard}
+          />
+          <span className="sr-only"> device code</span>
         </Button>
+        <span
+          role="status"
+          aria-live="polite"
+          className="sr-only"
+        >
+          {copied ? "Device code copied" : ""}
+        </span>
       </div>
       {safeVerificationUrl ? (
         <Button

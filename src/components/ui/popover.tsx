@@ -31,7 +31,7 @@ const PopoverContent = React.forwardRef<
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "bg-popover text-popover-foreground border-border/60 z-50 max-h-(--radix-popover-content-available-height) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-xl border shadow-md outline-none",
+          "bg-popover text-popover-foreground border-border z-50 max-h-(--radix-popover-content-available-height) origin-(--radix-popover-content-transform-origin) overflow-y-auto rounded-lg border shadow-(--aptiv-shadow-overlay) outline-none",
           motion && "menu-enter",
           className
         )}

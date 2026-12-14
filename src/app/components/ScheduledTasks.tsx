@@ -54,12 +54,15 @@ export function ScheduledTasks({
     : null;
 
   return (
-    <main className="bg-background text-foreground min-h-dvh [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none">
-      <header className="border-border border-b">
+    <main
+      data-accent="schedule"
+      className="task-page bg-background text-foreground min-h-dvh [&_button:focus-visible]:transform-none [&_button:focus-visible]:transition-none"
+    >
+      <header className="border-border bg-card border-b">
         <div className="mx-auto max-w-5xl px-4 pt-2 pb-5 sm:px-8 sm:pb-6">
           <Link
             href="/"
-            className="text-muted-foreground focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 text-sm focus-visible:outline focus-visible:outline-2"
+            className="text-aptiv-action focus-visible:outline-ring inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2"
           >
             <ArrowLeft
               className="h-4 w-4"
@@ -68,7 +71,13 @@ export function ScheduledTasks({
             Back to chat
           </Link>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-4xl">
+              <span className="section-symbol size-11 rounded-lg">
+                <CalendarClock
+                  size={22}
+                  aria-hidden="true"
+                />
+              </span>
               Scheduled tasks
             </h1>
             <div className="flex flex-wrap items-center gap-2">
@@ -152,9 +161,9 @@ export function ScheduledTasks({
           </div>
         )}
         {data?.items.length === 0 && (
-          <div className="text-muted-foreground bg-card flex flex-col items-center gap-3 rounded-xl px-6 py-12 text-center">
+          <div className="text-muted-foreground bg-card border-border flex flex-col items-center gap-3 rounded-xl border px-6 py-12 text-center shadow-sm">
             <CalendarClock
-              className="h-7 w-7"
+              className="size-14 rounded-2xl bg-(--feature-surface) p-3.5 text-(--feature-ink)"
               aria-hidden="true"
             />
             <p className="text-sm font-medium">
@@ -168,7 +177,7 @@ export function ScheduledTasks({
           </div>
         )}
         {!!data?.items.length && (
-          <div className="border-border overflow-hidden rounded-lg border">
+          <div className="border-border bg-card overflow-hidden rounded-xl border shadow-sm">
             {data.items.map((item) => (
               <TaskRow
                 key={item.id}

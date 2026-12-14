@@ -436,6 +436,7 @@ export const analysisJobSchema = z.object({
   created_at: z.string().optional(),
   started_at: z.string().nullable().optional(),
   finished_at: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
   configuration: z
     .object({
       engine: engineIdSchema,

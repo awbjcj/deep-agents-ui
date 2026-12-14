@@ -2,11 +2,11 @@ import type { NextConfig } from "next";
 
 // Three deployment profiles select which host/port the UI talks to:
 //   - dev    (`next dev`)             → http://localhost:2024
-//   - build  (`NEXT_STATIC_EXPORT=1`) → same origin (served by the backend)
-//   - deploy (`NEXT_STATIC_EXPORT=1`) → https://agent.vsda.top
+//   - build  (production)             → same origin (served by the backend)
+//   - deploy (production)             → https://agent.vsda.top
 //
 // For build/deploy the app is a static export served by the backend under
-// /chat. NEXT_PUBLIC_DEPLOYMENT_URL (set by scripts/rebuild.sh) bakes an
+// /chat. NEXT_PUBLIC_DEPLOYMENT_URL (set by the backend's scripts/rebuild.sh) bakes an
 // absolute API URL in at build time; `same-origin` or an unset value makes the
 // export call whichever origin served it (src/lib/config.ts). Static exports
 // ignore rewrites, so the /api/* proxy below only applies to `next dev`.

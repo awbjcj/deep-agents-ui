@@ -24,6 +24,10 @@ import {
   retryLicenseBlockedAnalysis,
   subscribeWorkspaceReleased,
 } from "@/lib/code-analysis/job-store";
+import {
+  canRetryPlasticLicense,
+  PLASTIC_LICENSE_RENEWAL_URL,
+} from "@/lib/code-analysis/status";
 import { saveBlob } from "@/lib/file-downloads";
 
 const noopUnsubscribe = () => {};
@@ -34,15 +38,16 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
   job,
   cancel,
   refresh,
+  retried,
   allowRelease = true,
 }: {
   job: AnalysisJobView | null;
   cancel: () => Promise<void>;
   refresh: () => Promise<void>;
+  retried: boolean;
   allowRelease?: boolean;
 }) {
   const [acting, setActing] = useState<Action | null>(null);
-  const [retried, setRetried] = useState(false);
   const renewal = useRef<"idle" | "opened" | "away">("idle");
   const [localReleased, setLocalReleased] = useState(false);
   const threadId = job?.thread_id ?? null;
@@ -79,17 +84,12 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
     []
   );
   const jobId = job?.job_id;
-  const canRetry =
-    job?.status === "failed" &&
-    job.error_code === "plastic_license_invalid" &&
-    (job.operation === "prepare" || job.operation === "analyze") &&
-    !job.payload?.workspace_handle;
+  const canRetry = canRetryPlasticLicense(job);
   const retry = useCallback(() => {
     if (!jobId) return;
     renewal.current = "idle";
     void act("retry", async () => {
       await retryLicenseBlockedAnalysis(jobId);
-      setRetried(true);
       toast.success("Analysis retry submitted");
     });
   }, [act, jobId]);
@@ -123,7 +123,7 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
   };
   const stopping = job?.status === "cancel_requested";
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="pointer-coarse:[&_a]:min-h-touch pointer-coarse:[&_button]:min-h-touch flex flex-wrap gap-2">
       {canRetry && !retried && (
         <>
           <Button
@@ -132,7 +132,7 @@ export const CodeAnalysisJobActions = memo(function CodeAnalysisJobActions({
             size="sm"
           >
             <a
-              href="https://pep.aptiv.com/projectdb/public/?page=get-plastic-license"
+              href={PLASTIC_LICENSE_RENEWAL_URL}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => {

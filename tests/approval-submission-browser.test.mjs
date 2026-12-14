@@ -34,6 +34,10 @@ test(
           window.setScope = setScope;
           const [streamPending, setStreamPending] = React.useState(true);
           window.setStreamPending = setStreamPending;
+          const [reordered, setReordered] = React.useState(false);
+          window.reorderArgs = () => setReordered(true);
+          const [malformed, setMalformed] = React.useState(false);
+          window.addMalformedReview = () => setMalformed(true);
           const submission = useApprovalSubmission(scope, connection);
           const request = (...ids) => ({
             resume: Object.fromEntries(ids.map(id => [id, { decisions: [{ type: 'approve' }] }])),
@@ -53,8 +57,9 @@ test(
           window.cancelQueued = submission.cancelQueued;
           window.submission = submission;
           const interrupts = usePendingApprovals(streamPending ? [
-            { id: scope, value: { action_requests: [{ name: 'send_email', args: {} }] } },
+            { id: scope, value: { action_requests: [{ name: 'send_email', args: reordered ? { body: 'Hello', subject: 'Original' } : { subject: 'Original', body: 'Hello' } }] } },
             { id: scope + '-other', value: { action_requests: [{ name: 'create_jira_ticket', args: {} }] } },
+            ...(malformed ? [{ id: 'malformed', value: { action_requests: [{ name: 'invalid', args: null }] } }] : []),
           ] : [], submission.submittingIds, scope, connection, false, submission.acceptedIds);
           return <main>
             <output>Queued messages: 1</output>
@@ -231,6 +236,23 @@ test(
       await otherWaiting.waitFor();
       await page.evaluate(() => window.resolveBatch());
       await page.waitForFunction(() => !window.submission.isSubmitting);
+
+      await page.evaluate(() => window.setStreamPending(true));
+      await first.getByRole("button", { name: "Edit", exact: true }).click();
+      const subject = first.getByRole("textbox", { name: /^subject\b/ });
+      await subject.fill("Edited subject");
+      await page.evaluate(() => window.reorderArgs());
+      assert.equal(
+        await subject.inputValue({ timeout: 1000 }),
+        "Edited subject"
+      );
+      await page.evaluate(() => window.addMalformedReview());
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "An approval could not be displayed" })
+        .waitFor();
+      assert.equal(await subject.inputValue(), "Edited subject");
+      assert.equal(await otherApprove.isEnabled(), true);
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

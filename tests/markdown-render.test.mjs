@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { MarkdownRenderer as MarkdownContent } from "../src/app/components/MarkdownRenderer.tsx";
+import { StructuredToolResult } from "../src/app/components/StructuredToolResult.tsx";
 import { normalizeAssistantMarkdown } from "../src/app/utils/markdown.ts";
 
 /**
@@ -387,8 +388,29 @@ test("renders strikethrough and horizontal rules", () => {
 
 test("renders GFM tables as a labelled scrollable region", () => {
   const html = render("| a | b |\n| --- | --- |\n| 1 | 2 |");
+  assert.match(html, /data-slot="markdown-table"/);
   assert.match(html, /aria-label="Markdown table"/);
   assert.match(html, /<table/);
+  assert.match(html, /w-max min-w-full/);
+  assert.match(html, /<th scope="col">a<\/th>/);
+  assert.match(html, /tabindex="0"[^>]+overflow-auto/);
+});
+
+test("structured results use the same labelled table viewport", () => {
+  const html = renderToStaticMarkup(
+    React.createElement(StructuredToolResult, {
+      presentation: {
+        title: "Checks",
+        blocks: [{ type: "table", columns: ["Status"], rows: [["Passed"]] }],
+      },
+    })
+  );
+  assert.match(
+    html,
+    /aria-label="Checks table" tabindex="0"[^>]+overflow-auto/
+  );
+  assert.match(html, /<th scope="col">Status<\/th>/);
+  assert.match(html, /<td>Passed<\/td>/);
 });
 
 test("preserves inline code pipes and column alignment in assistant tables", () => {

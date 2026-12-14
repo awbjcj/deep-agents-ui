@@ -205,7 +205,10 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
       firstType: "human",
       firstContent: "Request",
       secondType: "ai",
-      secondContent: "Answer",
+      secondContent: [
+        { type: "reasoning", reasoning: "Internal reasoning" },
+        { type: "text", text: "Answer" },
+      ],
     },
   };
   const legacy = {
@@ -222,7 +225,7 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
         return [
           {
             thread_id: "legacy",
-            values: {
+            extracted: {
               messages: [
                 { type: "system" },
                 { type: "human", content: "Later prompt" },
@@ -251,7 +254,8 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
     metadata,
     ids: ["legacy"],
     limit: 1,
-    select: ["thread_id", "values"],
+    select: ["thread_id"],
+    extract: { messages: "values.messages" },
   });
   assert.deepEqual(deriveMeta(first), {
     title: "Request",
@@ -261,6 +265,135 @@ test("sidebar projects previews and fetches unusual histories in one scoped batc
   assert.deepEqual(deriveMeta(second), {
     title: "Later prompt",
     description: "Later answer",
+    titled: false,
+  });
+});
+
+test("sidebar finds reply text after tool calls, skips unanswered drafts, and degrades on preview errors", async () => {
+  const request = {
+    type: "human",
+    content: [
+      { type: "image_url", image_url: { url: "data:image/png;base64,AA==" } },
+      { type: "text", text: "Inspect screenshot" },
+    ],
+  };
+  const toolCall = { type: "ai", content: "" };
+  const reply = {
+    type: "ai",
+    content: [
+      { type: "reasoning", reasoning: "Internal reasoning" },
+      { type: "text", text: "Answer from the transcript" },
+    ],
+  };
+  const rows = [
+    {
+      thread_id: "tool-call",
+      extracted: {
+        firstType: "human",
+        firstContent: request.content,
+        secondType: "ai",
+        secondContent: toolCall.content,
+      },
+    },
+    {
+      thread_id: "missing-projection",
+      extracted: { firstType: null, secondType: null },
+      values: {},
+    },
+    {
+      thread_id: "unanswered",
+      extracted: { firstType: "human", firstContent: request.content },
+    },
+  ];
+  const histories = new Map([
+    [
+      "tool-call",
+      [request, toolCall, { type: "tool", content: "Tool result" }, reply],
+    ],
+    ["missing-projection", [request, reply]],
+  ]);
+  const requestedIds = [];
+  const client = {
+    threads: {
+      async search({ ids }) {
+        if (!ids) return rows;
+        requestedIds.push(...ids);
+        return ids.map((id) => ({
+          thread_id: id,
+          extracted: { messages: histories.get(id) },
+        }));
+      },
+    },
+  };
+
+  const summaries = await searchThreadSummaries(client, {});
+  assert.deepEqual(requestedIds, ["tool-call", "missing-projection"]);
+  assert.deepEqual(
+    summaries.map((summary) => deriveMeta(summary)),
+    [
+      {
+        title: "Inspect screenshot",
+        description: "Answer from the transcript",
+        titled: false,
+      },
+      {
+        title: "Inspect screenshot",
+        description: "Answer from the transcript",
+        titled: false,
+      },
+      {
+        title: "Inspect screenshot",
+        description: "",
+        titled: false,
+      },
+    ]
+  );
+
+  // Secondary preview lookup failures preserve primary rows instead of failing the page.
+  const failingClient = {
+    threads: {
+      async search({ ids }) {
+        if (!ids) return rows;
+        throw new Error("timeout");
+      },
+    },
+  };
+  const degraded = await searchThreadSummaries(failingClient, {});
+  assert.equal(degraded.length, rows.length);
+  assert.equal(deriveMeta(degraded[0]).title, "Inspect screenshot");
+});
+
+test("sidebar falls back to values when the server does not return extracted projections", async () => {
+  const queries = [];
+  const client = {
+    threads: {
+      async search(query) {
+        queries.push(query);
+        if (!query.ids) return [{ thread_id: "older-server" }];
+        return [
+          {
+            thread_id: "older-server",
+            values: {
+              messages: [
+                { type: "human", content: "Prompt" },
+                { type: "ai", content: "Reply" },
+              ],
+            },
+          },
+        ];
+      },
+    },
+  };
+  const [summary] = await searchThreadSummaries(client, { limit: 10 });
+  assert.deepEqual(queries[1], {
+    metadata: undefined,
+    ids: ["older-server"],
+    limit: 1,
+    select: ["thread_id", "values"],
+  });
+  assert.deepEqual(deriveMeta(summary), {
+    title: "Prompt",
+    description: "Reply",
     titled: false,
   });
 });

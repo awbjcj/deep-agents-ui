@@ -18,6 +18,7 @@ import {
   readStreamRunId,
   rememberStreamRunId,
 } from "@/app/utils/threadRecovery";
+import { isThreadUnavailable } from "@/app/hooks/useRecoverableThread";
 
 interface Options {
   client: Client;
@@ -29,6 +30,7 @@ interface Options {
   blockJoin?: boolean;
   joinStream: (runId: string) => Promise<void>;
   refreshThread: (isCurrent: () => boolean) => Promise<void>;
+  onThreadUnavailable?: (threadId: string) => void;
 }
 
 const EMPTY_RUNS: Run[] = [];
@@ -170,7 +172,14 @@ export function useMessageRuns(options: Options) {
             runs: nextRuns,
           };
         });
-      } catch {
+      } catch (error) {
+        const unavailable = await isThreadUnavailable(client, threadId!, error);
+        if (disposed || current.current !== session) return;
+        if (unavailable) {
+          disposed = true;
+          latest.current.onThreadUnavailable?.(threadId!);
+          return;
+        }
         // Retain known activity until discovery succeeds again.
       } finally {
         inflight = false;

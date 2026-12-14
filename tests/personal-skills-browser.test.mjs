@@ -427,7 +427,10 @@ async function switchAccount(page, policy) {
     localStorage.setItem("vsda_token_setup_dismissed_account-b", "1")
   );
   policy.switchAccountOnProfileUpdate("account-b");
-  await page.getByRole("button", { name: "Account settings" }).click();
+  await page.getByRole("button", { name: /Account menu for/ }).click();
+  await page
+    .getByRole("menuitem", { name: "Account settings", exact: true })
+    .click();
   const dialog = page.getByRole("dialog", { name: "Account", exact: true });
   await dialog.getByLabel("New username").fill("account-b");
   await dialog.getByRole("button", { name: "Save username" }).click();

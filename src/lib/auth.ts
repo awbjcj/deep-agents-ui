@@ -224,11 +224,14 @@ export async function apiConfirmPasswordReset(
 }
 
 export async function apiRequestPasswordResetEmail(
-  accessToken: string
+  userId: string
 ): Promise<void> {
+  // apiFetch reads the current session, which can change in another tab.
+  if (getAuthUser()?.user_id !== userId) {
+    throw new Error("Your account changed. Reload before requesting a link.");
+  }
   const res = await apiFetch("/user/password-reset-emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));

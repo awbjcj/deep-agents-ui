@@ -36,17 +36,16 @@ export function ThemeToggle({
         iconOnly
         onClick={toggleTheme}
         aria-label={label}
-        title={label}
+        hint={label}
         className={className}
       >
-        <Sun
+        <span
+          className="state-icons theme-icons text-muted-foreground"
           aria-hidden="true"
-          className="text-muted-foreground in-[.dark]:hidden"
-        />
-        <Moon
-          aria-hidden="true"
-          className="text-muted-foreground hidden in-[.dark]:block"
-        />
+        >
+          <Moon />
+          <Sun />
+        </span>
       </HeaderButton>
     );
   }
@@ -63,7 +62,7 @@ export function ThemeToggle({
       title={label}
       className={cn(
         "group/theme border-border bg-muted relative inline-flex h-9 w-16 shrink-0 cursor-pointer items-center rounded-full border px-1 shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)] dark:border-white/10 dark:bg-white/[0.07]",
-        "transition-colors duration-150 hover:border-[hsl(var(--primary)/0.4)]",
+        "hover:border-brand-subtle transition-colors duration-150",
         "focus-visible:ring-primary focus-visible:ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
         className
       )}

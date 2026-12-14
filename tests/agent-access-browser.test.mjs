@@ -92,9 +92,7 @@ test(
             page.waitForResponse((response) =>
               new URL(response.url()).pathname.endsWith("/assistants/search")
             ),
-            page
-              .getByRole("button", { name: "Switch agent", exact: true })
-              .click(),
+            page.getByRole("button", { name: /^Switch agent: .+/ }).click(),
           ]);
           const dialog = page.getByRole("dialog", { name: "Choose an agent" });
           await dialog.getByRole("combobox").click();

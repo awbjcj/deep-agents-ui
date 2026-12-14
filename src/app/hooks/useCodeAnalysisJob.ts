@@ -36,9 +36,11 @@ export function useCodeAnalysisJob(jobId: string | null) {
 
   const job = snapshot.job?.job_id === jobId ? snapshot.job : null;
   return {
-    error: snapshot.jobId === jobId ? snapshot.error : null,
-    stages: snapshot.jobId === jobId ? snapshot.stages : [],
-    checkedAt: snapshot.jobId === jobId ? snapshot.checkedAt : null,
+    error: snapshot.error,
+    retrying: snapshot.retrying,
+    replacementId: snapshot.replacementId,
+    stages: snapshot.stages,
+    checkedAt: snapshot.checkedAt,
     job,
     refresh,
     cancel,

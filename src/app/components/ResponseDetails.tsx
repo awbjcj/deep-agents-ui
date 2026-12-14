@@ -46,7 +46,7 @@ export function ResponseDetails({
       {notice && (
         <div
           role="status"
-          className="text-foreground flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"
+          className="text-foreground border-warning bg-warning-primary flex items-start gap-2.5 rounded-xl border p-3"
         >
           <CircleAlert
             className="mt-0.5 h-4 w-4 shrink-0 text-(--text-warning)"

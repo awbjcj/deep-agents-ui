@@ -921,7 +921,7 @@ After the existing run mode save button (inside the same section), add:
 ```tsx
 {
   connectivity && (
-    <div className="space-y-3 border-t border-border/40 pt-5">
+    <div className="border-border/40 space-y-3 border-t pt-5">
       <SectionHeader
         title="URL Overrides"
         subtitle="Override environment URLs for each provider and mode. Empty = use .env default."
@@ -1219,7 +1219,7 @@ function ConnectivitySection() {
 Find the main return of `UserManagementSidebar` and add `<ConnectivitySection />` after the password change section (and before any admin-only sections). Add a divider before it:
 
 ```tsx
-<div className="border-t border-border/40 pt-4">
+<div className="border-border/40 border-t pt-4">
   <ConnectivitySection />
 </div>
 ```

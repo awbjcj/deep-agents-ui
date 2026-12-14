@@ -82,7 +82,7 @@ test("legacy Outlook system IDs migrate while user-created assistants keep their
   assert.equal(canonicalSystemAssistant(custom), custom);
 });
 
-test("stored configurations read and save the canonical knowledge base graph", () => {
+test("stored configurations validate assistant IDs and migrate legacy selections", () => {
   const previousWindow = globalThis.window;
   const previousUrl = process.env.NEXT_PUBLIC_DEPLOYMENT_URL;
   const values = new Map();
@@ -94,6 +94,14 @@ test("stored configurations read and save the canonical knowledge base graph", (
   };
   process.env.NEXT_PUBLIC_DEPLOYMENT_URL = "https://example.test";
   try {
+    for (const assistantId of [42, {}, ["VSDA Deep Agent"], "   "]) {
+      values.set(
+        "deep-agent-config",
+        JSON.stringify({ assistantId, analysisEngine: "copilot" })
+      );
+      assert.equal(getConfig().assistantId, "");
+      assert.equal(getConfig().analysisEngine, "copilot");
+    }
     values.set(
       "deep-agent-config",
       JSON.stringify({

@@ -96,6 +96,30 @@ test(
       await earlier.click();
       await row(0).waitFor();
       await page.getByRole("button", { name: "Threads", exact: true }).click();
+      const rename = page.getByRole("button", {
+        name: "Rename thread",
+        exact: true,
+      });
+      const remove = page.getByRole("button", {
+        name: "Delete thread",
+        exact: true,
+      });
+      await page.getByRole("button", { name: title, exact: true }).press("Tab");
+      await rename.and(page.locator(":focus")).waitFor();
+      await page.keyboard.press("Enter");
+      const titleInput = page.getByRole("textbox", { name: "Thread title" });
+      await titleInput.fill("Discard this rename");
+      await titleInput.press("Escape");
+      await rename.and(page.locator(":focus")).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("threadId"), "current");
+      await page.keyboard.press("Tab");
+      await remove.and(page.locator(":focus")).waitFor();
+      await page.keyboard.press("Space");
+      const confirm = page.getByRole("dialog", { name: "Delete thread?" });
+      await confirm.waitFor();
+      await page.keyboard.press("Escape");
+      await confirm.waitFor({ state: "hidden" });
+      assert.equal(new URL(page.url()).searchParams.get("threadId"), "current");
       await page.getByText(title, { exact: true }).hover();
       await page
         .getByRole("button", { name: "Delete thread", exact: true })

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { LayoutPanelLeft, Maximize2, Minimize2, Shield, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PanelTabs, type PanelTabDef } from "@/components/ui/panel-tabs";
 import { panelTabPanelProps } from "@/components/ui/panel-tabs-utils";
@@ -31,7 +31,7 @@ export function SettingsPanel<Id extends string>({
   onToggleExpanded?: () => void;
   children: ReactNode;
 }) {
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
   const [layout, setLayout] = useState<"strip" | "grid" | "side-grid" | "rail">(
     "grid"
   );
@@ -39,6 +39,8 @@ export function SettingsPanel<Id extends string>({
     const node = panel.current;
     if (!node) return;
     const updateLayout = ({ width, height }: DOMRectReadOnly) => {
+      // Reserve vertical space for the form and its actions below a two-column grid.
+      const narrowGridHeight = 56 + 16 + Math.ceil(tabs.length / 2) * 48 + 144;
       // A single-column rail needs room for every destination.
       if (
         (idPrefix === "workspace" || expanded) &&
@@ -46,8 +48,7 @@ export function SettingsPanel<Id extends string>({
         height >= 80 + tabs.length * 48
       ) {
         setLayout("rail");
-      } else if (width < 480 && height < 620) {
-        // Wrapped destinations can leave no scrollable room above a form footer.
+      } else if (width < 480 && height < narrowGridHeight) {
         setLayout("strip");
       } else {
         setLayout(width >= 480 && height <= 440 ? "side-grid" : "grid");
@@ -61,14 +62,22 @@ export function SettingsPanel<Id extends string>({
     return () => observer.disconnect();
   }, [expanded, idPrefix, tabs.length]);
   const section = tabs.find((tab) => tab.id === active);
+  const PanelIcon = idPrefix === "workspace" ? LayoutPanelLeft : Shield;
 
   return (
-    <div
+    <section
       ref={panel}
-      className="bg-background @container/panel absolute inset-0 flex min-w-0 flex-col"
+      data-accent={idPrefix === "workspace" ? "workspace" : "agent"}
+      className="settings-panel bg-background @container/panel absolute inset-0 flex min-w-0 flex-col"
     >
       <header className="border-border bg-card flex min-h-14 shrink-0 items-center justify-between gap-3 border-b px-4 @lg/panel:px-6">
-        <h2 className="text-lg leading-tight font-semibold tracking-tight">
+        <h2 className="flex items-center gap-3 text-xl leading-tight font-bold">
+          <span className="section-symbol">
+            <PanelIcon
+              size={18}
+              aria-hidden="true"
+            />
+          </span>
           {title}
         </h2>
         <div className="flex shrink-0 items-center gap-1">
@@ -110,6 +119,7 @@ export function SettingsPanel<Id extends string>({
         )}
       >
         <div
+          data-slot="settings-nav"
           className={cn(
             "bg-card shrink-0",
             layout === "rail" &&
@@ -139,7 +149,10 @@ export function SettingsPanel<Id extends string>({
           className="focus-visible:ring-ring relative flex min-h-0 min-w-0 flex-1 flex-col focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         >
           {section?.description && (
-            <div className="border-border/50 shrink-0 border-b @max-[18rem]/panel:sr-only [@media(max-height:600px)]:sr-only">
+            <div
+              key={active}
+              className="settings-description border-border bg-card shrink-0 border-b @max-[18rem]/panel:sr-only [@media(max-height:600px)]:sr-only"
+            >
               <p
                 id={`${idPrefix}-section-description`}
                 className="text-muted-foreground mx-auto w-full max-w-3xl px-4 py-3 text-sm leading-relaxed @lg/panel:px-6 @4xl/panel:max-w-5xl @6xl/panel:max-w-7xl @6xl/panel:px-8"
@@ -153,6 +166,6 @@ export function SettingsPanel<Id extends string>({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
