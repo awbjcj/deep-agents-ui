@@ -21,7 +21,7 @@ export function usePanelLayout({
   const threadsRef = useRef<PanelImperativeHandle>(null);
   const [geometry, setGeometry] = useState({
     width: 1440,
-    alignedWidth: 640,
+    alignedWidth: 480,
     threadsOpen,
     openPanel,
   });

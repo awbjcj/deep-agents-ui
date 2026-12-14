@@ -40,7 +40,7 @@ test(
               toggle.parentElement.previousElementSibling.getBoundingClientRect();
             const alignedWidth = innerWidth - divider.left - divider.width / 2;
             const expected =
-              id === "admin-panel" ? Math.max(640, alignedWidth) : alignedWidth;
+              id === "admin-panel" ? Math.max(576, alignedWidth) : alignedWidth;
             return Math.abs(panel.getBoundingClientRect().width - expected) < 2;
           },
           await panel.getAttribute("id")
@@ -61,7 +61,7 @@ test(
             .click();
           const adminBox = await alignedBox(admin);
           assert.ok(
-            Math.abs(Math.max(640, workspaceBox.width) - adminBox.width) < 2
+            Math.abs(Math.max(576, workspaceBox.width) - adminBox.width) < 2
           );
 
           const handle = page.locator("[data-separator]").last();
@@ -291,8 +291,8 @@ test(
             left &&
             chat &&
             right &&
-            left.width >= 255.5 &&
-            left.width <= 360.5 &&
+            left.width >= 271.5 &&
+            left.width <= 400.5 &&
             chat.width >= 479.5 &&
             right.width >= 431.5 &&
             right.width <= 768.5 &&
@@ -366,6 +366,7 @@ test(
                 path: `${process.env.PANEL_LAYOUT_EVIDENCE}/${theme}-${width}-${panel.id}.png`,
               });
             }
+            const expectedThreadsMax = Math.min(400, width - 2 - 480 - 432);
             for (const name of ["Resize thread history", panel.handle]) {
               const handle = page.getByRole("separator", { name });
               for (const key of ["Home", "End", "Home"]) {
@@ -377,7 +378,9 @@ test(
                     .locator("#thread-history")
                     .boundingBox();
                   assert.ok(
-                    Math.abs(box.width - (key === "End" ? 360 : 256)) < 1
+                    Math.abs(
+                      box.width - (key === "End" ? expectedThreadsMax : 272)
+                    ) < 1
                   );
                 } else if (key === "End") {
                   assert.ok(
@@ -406,7 +409,8 @@ test(
                     name === "Resize thread history"
                       ? "thread-history"
                       : panel.id;
-                  const expected = name === "Resize thread history" ? 360 : 432;
+                  const expected =
+                    name === "Resize thread history" ? expectedThreadsMax : 432;
                   assert.ok(
                     Math.abs(
                       (await page.locator(`#${target}`).boundingBox()).width -

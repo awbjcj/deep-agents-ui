@@ -1,8 +1,8 @@
 /** Desktop column budgets, in CSS pixels. Narrower screens use overlays. */
 export const PANEL_WIDTHS = {
-  threads: { min: 256, preferred: 288, max: 360 },
+  threads: { min: 272, preferred: 320, max: 400 },
   chat: { min: 480 },
-  settings: { min: 432, adminPreferred: 640, max: 768 },
+  settings: { min: 432, adminPreferred: 576, max: 768 },
 } as const;
 
 const clamp = (value: number, min: number, max: number) =>
