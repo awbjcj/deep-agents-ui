@@ -312,28 +312,25 @@ export function PendingToolApprovals({
       </QueuedReview>
     );
   };
-  if (!canReviewTogether)
-    return (
-      <>
-        {unavailable}
-        {groups.map(renderSeparateGroup)}
-      </>
-    );
+  const showBatch = canReviewTogether && reviewTogether;
+  const separateGroups = showBatch ? inFlightGroups : groups;
   const idleActions = idleGroups.flatMap((group) => group.actions);
   return (
     <>
       {unavailable}
-      {inFlightGroups.map(renderSeparateGroup)}
-      <div className="mt-4 flex justify-end">
-        <Button
-          variant="outline"
-          aria-pressed={reviewTogether}
-          onClick={() => setReviewTogether((previous) => !previous)}
-        >
-          {reviewTogether ? "Review separately" : "Review together"}
-        </Button>
-      </div>
-      {reviewTogether ? (
+      {canReviewTogether && (
+        <div className="mt-4 flex justify-end">
+          <Button
+            variant="outline"
+            aria-pressed={reviewTogether}
+            onClick={() => setReviewTogether((previous) => !previous)}
+          >
+            {reviewTogether ? "Review separately" : "Review together"}
+          </Button>
+        </div>
+      )}
+      {separateGroups.map(renderSeparateGroup)}
+      {showBatch && (
         <QueuedReview
           queued={false}
           submitting={false}
@@ -364,8 +361,6 @@ export function PendingToolApprovals({
             }}
           />
         </QueuedReview>
-      ) : (
-        idleGroups.map(renderSeparateGroup)
       )}
     </>
   );
