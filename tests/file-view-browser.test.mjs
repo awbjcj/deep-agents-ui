@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, readFile, readdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import test from "node:test";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PATH = "/_artifacts/user/thread/confluence/report.md";
@@ -52,16 +52,7 @@ test(
       format: "esm",
       define: { "process.env.NODE_ENV": '"development"' },
     });
-    let css = "";
-    const cssDir = join(ROOT, "out", "_next", "static", "chunks");
-    try {
-      for (const name of await readdir(cssDir)) {
-        if (name.endsWith(".css"))
-          css += await readFile(join(cssDir, name), "utf8");
-      }
-    } catch {
-      /* The behavior tests also run before the first production build. */
-    }
+    const { css } = await compileBrowserStyles();
     const server = createServer((request, response) => {
       if (request.url === "/app.js") {
         response.setHeader("Content-Type", "text/javascript");
@@ -246,7 +237,9 @@ test(
       const back = dialog.getByRole("link", { name: "Back to reference 1" });
       assert.equal(await back.getAttribute("href"), `#${referenceId}`);
       await back.click();
-      const evidence = join(ROOT, "docs", "evidence", "file-preview");
+      const evidence =
+        process.env.FILE_VIEW_EVIDENCE ||
+        join(ROOT, "docs", "evidence", "file-preview");
       await mkdir(evidence, { recursive: true });
       await dialog.screenshot({
         path: join(evidence, "desktop.png"),
@@ -297,6 +290,73 @@ test(
           .evaluate((el) => getComputedStyle(el).textShadow),
         "none"
       );
+      const nested = JSON.stringify({
+        project: "Signal analysis",
+        results: [
+          {
+            name: "Latency",
+            metrics: { mean: 12.6, unit: "ms", passed: true },
+          },
+          {
+            name: "Throughput",
+            metrics: { mean: 982, unit: "rpm", passed: false },
+          },
+        ],
+        updated: null,
+        trace: "segment/".repeat(48),
+      });
+      const updateJson = (content) =>
+        page.evaluate(
+          (value) =>
+            window.fixture.setFiles({ "/_artifacts/result.json": value }),
+          content
+        );
+      await updateJson(nested);
+      const results = dialog.getByRole("button", {
+        name: /Collapse "results"/,
+      });
+      await results.focus();
+      await page.keyboard.press("Enter");
+      await dialog.getByText("2 items", { exact: true }).waitFor();
+      assert.equal(await dialog.getByText(/Latency/).count(), 0);
+      await page.keyboard.press("Space");
+      await dialog.getByText(/Latency/).waitFor();
+      const formatted = dialog.getByRole("region", { name: "Formatted JSON" });
+      assert.equal(
+        await formatted.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        true
+      );
+      await dialog.getByRole("button", { name: "Collapse all" }).click();
+      await dialog.getByRole("button", { name: "Expand all" }).click();
+      await dialog.getByText(/Latency/).waitFor();
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await dialog.screenshot({ path: join(evidence, "json-mobile.png") });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.evaluate(() =>
+        document.documentElement.classList.remove("dark")
+      );
+      await dialog.screenshot({ path: join(evidence, "json-desktop.png") });
+      await dialog.getByRole("button", { name: "Source", exact: true }).click();
+      const wrap = dialog.getByRole("button", { name: "Wrap lines" });
+      await wrap.click();
+      const source = dialog.getByRole("region", { name: "File source" });
+      await source.locator(".token").first().waitFor();
+      assert.equal(
+        await source.evaluate((el) => el.scrollWidth > el.clientWidth),
+        true
+      );
+      await wrap.click();
+      assert.equal(
+        await source.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        true
+      );
+      await dialog.getByRole("button", { name: "Formatted" }).click();
+      await results.click();
+      await updateJson('{"new": {"state": "live"}}');
+      await dialog.getByText(/"live"/).waitFor();
+      await updateJson('{"unfinished":');
+      await dialog.getByText(/incomplete or invalid JSON/).waitFor();
+      assert.equal(await dialog.locator(".json-fold").count(), 0);
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

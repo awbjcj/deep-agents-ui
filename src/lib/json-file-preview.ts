@@ -67,3 +67,51 @@ export function jsonFilePreview(content: string): {
     invalid: false,
   };
 }
+
+export interface JsonLine {
+  indent: string;
+  key: string;
+  value: string;
+  comma: string;
+  children: number;
+  end?: number;
+}
+
+/**
+ * Index the formatter's one-value-per-line output without reserializing it.
+ * Only matched pairs can fold, so an unfinished preview stays readable.
+ */
+export function jsonLines(text: string): JsonLine[] | null {
+  const lines = text.split("\n");
+  // Avoid thousands of interactive DOM rows for dense arrays.
+  if (lines.length > 2500) return null;
+  const rows: JsonLine[] = [];
+  const stack: JsonLine[] = [];
+  for (const line of lines) {
+    const body = line.trimStart();
+    const key = /^"(?:[^"\\]|\\.)*"(?=: )/.exec(body)?.[0] ?? "";
+    const comma = body.endsWith(",") ? "," : "";
+    const value = body.slice(
+      key ? key.length + 2 : 0,
+      body.length - comma.length
+    );
+    const row: JsonLine = {
+      indent: line.slice(0, line.length - body.length),
+      key,
+      value,
+      comma,
+      children: 0,
+    };
+    const parent = stack.at(-1);
+    if (value === "}" || value === "]") {
+      if (!parent || (parent.value === "{") !== (value === "}")) return null;
+      parent.end = rows.length;
+      stack.pop();
+    } else {
+      if (parent) parent.children++;
+      if (value === "{" || value === "[") stack.push(row);
+    }
+    rows.push(row);
+  }
+  return rows;
+}

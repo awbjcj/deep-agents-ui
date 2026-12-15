@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { ExternalLink, FileText, Trash2 } from "lucide-react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   attachmentDisplayName,
   fileContentToText,
   imageMimeForPath,
 } from "@/lib/uploads";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import {
   resolveConversationFile,
@@ -154,11 +155,12 @@ export function FilesPopover({
                       className="ring-border h-16 w-16 rounded-lg object-cover ring-1"
                     />
                   ) : (
-                    <span className="text-primary/70 bg-primary/5 flex h-16 w-16 items-center justify-center rounded-md">
-                      <FileText size={22} />
-                    </span>
+                    <FileTypeIcon
+                      path={filePath}
+                      className="size-16 [&_svg]:size-7"
+                    />
                   )}
-                  <span className="text-foreground block w-full truncate text-center text-sm leading-relaxed wrap-break-word">
+                  <span className="text-foreground line-clamp-2 w-full text-center text-sm leading-relaxed wrap-anywhere">
                     {label}
                   </span>
                   {sourceRecord && (

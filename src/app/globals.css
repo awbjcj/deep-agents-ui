@@ -2509,3 +2509,110 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* File previews share syntax colors with chat but use the full reading pane. */
+.file-code {
+  margin: 0;
+  max-width: 100%;
+  overflow: auto;
+  border: 0;
+  padding: 1rem;
+  font: 0.875rem/1.75rem var(--font-mono);
+  tab-size: 2;
+}
+
+.file-code:focus-visible,
+.json-fold:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.json-lines {
+  padding-inline: 0;
+}
+
+.json-line {
+  display: flex;
+  position: relative;
+  padding: 0 1rem 0 5rem;
+}
+
+.json-line::before {
+  content: attr(data-line);
+  position: absolute;
+  left: 0;
+  width: 2.75rem;
+  color: var(--code-comment);
+  font-size: 0.75rem;
+  text-align: right;
+  user-select: none;
+}
+
+.json-fold {
+  position: absolute;
+  left: 2.875rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  cursor: pointer;
+  border-radius: 0.375rem;
+  color: var(--code-comment);
+}
+
+.json-line:is(:hover, :focus-within),
+.file-code > code > span:has(> .linenumber):hover {
+  background: color-mix(in srgb, var(--code-function) 6%, transparent);
+}
+
+.json-fold:is(:hover, :active, :focus-visible) {
+  color: var(--code-function);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.json-indent {
+  max-width: 35%;
+  overflow: hidden;
+  white-space: pre;
+  background: repeating-linear-gradient(
+    to right,
+    var(--code-block-border) 0 1px,
+    transparent 1px 2ch
+  );
+}
+
+.file-document .prose {
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+
+.file-document .prose :is(h1, h2, h3, h4) {
+  text-wrap: pretty;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+
+.file-document .prose h1 {
+  font-size: clamp(1.5rem, 4cqi, 2rem);
+}
+
+.file-document .prose h2 {
+  font-size: clamp(1.25rem, 3cqi, 1.5rem);
+}
+
+.file-document .prose h2:not(:first-child) {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.file-document .prose blockquote {
+  border-color: var(--aptiv-action);
+  background: color-mix(in srgb, var(--aptiv-action) 6%, transparent);
+  border-radius: 0 0.625rem 0.625rem 0;
+}
+
+.file-document .prose :is(ul, ol) > li::marker {
+  color: var(--aptiv-action);
+  font-weight: 600;
+}
