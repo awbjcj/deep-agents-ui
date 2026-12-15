@@ -207,9 +207,9 @@ export function CodeAnalysisSettingsView({
             onChangeDraft={onChangeDraft}
           />
 
-          <div className="border-border bg-background/95 supports-backdrop-filter:bg-background/85 sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-lg backdrop-blur">
+          <div className="border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-sm @lg/panel:bottom-3 @lg/panel:z-10 @lg/panel:[@media(min-height:700px)]:sticky">
             <p
-              className="text-muted-foreground text-xs"
+              className="text-muted-foreground m-0 text-xs"
               aria-live="polite"
             >
               {dirty ? "Unsaved changes" : "All settings are up to date"}
@@ -217,6 +217,7 @@ export function CodeAnalysisSettingsView({
             <Button
               type="button"
               onClick={onSave}
+              className="min-h-touch h-auto max-w-full whitespace-normal @max-md/panel:w-full"
               disabled={
                 saving ||
                 !dirty ||
