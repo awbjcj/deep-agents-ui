@@ -125,8 +125,8 @@ const AGENT_INFO: Record<string, AgentInfo> = {
   },
   "VSDA Log Analyzer Agent": {
     description:
-      "Find recordings in Aspera. Ask the agent to plot signals from a MAT log or look for moments that match your rules.",
-    note: "Save your Aspera login in Workspace → Tokens before asking for a recording.",
+      "Investigate MAT uploads, Jira log attachments, and Aspera Shares files. Decode MF4 recordings with Wrench or asammdf, render signal or perception plots, read reports, and screen ordered events.",
+    note: "Only for developers and administrators. Save your Aspera login in Workspace → Tokens before opening Aspera Shares links.",
   },
   [CODE_ANALYZER_AGENT_ID]: {
     description:
