@@ -8,7 +8,10 @@ import { AuthField, AuthStatus } from "@/app/components/auth/AuthField";
 import { AuthHeading } from "@/app/components/auth/AuthHeading";
 import { AuthShell } from "@/app/components/auth/AuthShell";
 import { apiConfirmPasswordReset, clearAuthUser } from "@/lib/auth";
-import { newPasswordError, type AuthFieldError } from "@/lib/auth-validation";
+import {
+  validatePasswordReset,
+  type AuthFieldError,
+} from "@/lib/auth-validation";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -35,15 +38,15 @@ export default function ResetPasswordPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    const passwordError = newPasswordError(password);
-    if (passwordError || password !== confirmation) {
-      const id = passwordError ? "password" : "confirmPassword";
-      setFieldError({
-        field: id,
-        message:
-          passwordError || "Passwords don’t match. Re-enter the same password.",
-      });
-      event.currentTarget.querySelector<HTMLInputElement>(`#${id}`)?.focus();
+    const validationError = validatePasswordReset({
+      password,
+      confirmPassword: confirmation,
+    });
+    if (validationError) {
+      setFieldError(validationError);
+      event.currentTarget
+        .querySelector<HTMLInputElement>(`#${validationError.field}`)
+        ?.focus();
       return;
     }
     if (!token || submitting) return;
