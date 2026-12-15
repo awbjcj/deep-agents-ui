@@ -106,7 +106,7 @@ test(
         );
       const trigger = page.getByRole("button", { name: /^Model: / });
       const approval = page.getByRole("combobox", { name: /^Approval mode:/ });
-      const hint = page.getByText(/^\$ skills · @ files/);
+      const hint = page.locator(".composer-surface .composer-keys");
       await trigger.waitFor();
       await approval.waitFor();
       await page

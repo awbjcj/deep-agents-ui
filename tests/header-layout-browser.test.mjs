@@ -69,7 +69,7 @@ test(
                 brand.action,
                 "The exported shell has the scoped Aptiv tokens"
               );
-              const hint = page.getByText(/^\$ skills · @ files/);
+              const hint = page.locator(".composer-surface .composer-keys");
               if (await hint.isVisible()) {
                 const shortcuts = await hint.boundingBox();
                 const send = await page
