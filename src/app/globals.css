@@ -2517,7 +2517,7 @@
   overflow: auto;
   border: 0;
   padding: 1rem;
-  font: 0.875rem/1.75rem var(--font-mono);
+  font: 0.875rem/1.75rem var(--font-family-mono);
   tab-size: 2;
 }
 
@@ -2534,14 +2534,15 @@
 .json-line {
   display: flex;
   position: relative;
-  padding: 0 1rem 0 5rem;
+  --gutter: clamp(2rem, 7cqi, 2.75rem);
+  padding: 0 0.75rem 0 calc(var(--gutter) + 2rem);
 }
 
 .json-line::before {
   content: attr(data-line);
   position: absolute;
   left: 0;
-  width: 2.75rem;
+  width: var(--gutter);
   color: var(--code-comment);
   font-size: 0.75rem;
   text-align: right;
@@ -2550,7 +2551,7 @@
 
 .json-fold {
   position: absolute;
-  left: 2.875rem;
+  left: calc(var(--gutter) + 0.125rem);
   display: grid;
   place-items: center;
   width: 1.75rem;
@@ -2572,6 +2573,7 @@
 
 .json-indent {
   max-width: 35%;
+  flex-shrink: 0;
   overflow: hidden;
   white-space: pre;
   background: repeating-linear-gradient(

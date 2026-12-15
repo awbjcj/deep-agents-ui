@@ -190,7 +190,9 @@ test(
       assert(widthFit.scrollWidth <= widthFit.clientWidth + 1);
       assert(widthFit.scrollHeight > widthFit.clientHeight);
 
-      const evidence = join(ROOT, "docs/evidence/image-preview");
+      const evidence =
+        process.env.IMAGE_PREVIEW_EVIDENCE ||
+        join(ROOT, "docs/evidence/image-preview");
       await mkdir(evidence, { recursive: true });
       await dialog.screenshot({
         path: join(evidence, "desktop.png"),
@@ -309,8 +311,10 @@ test(
       assert.equal((await dimensions()).width, 2400);
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
-      assert(
-        await inlinePreview.evaluate((el) => document.activeElement === el)
+      // Radix restores focus after the closing dialog unmounts.
+      await page.waitForFunction(
+        (el) => document.activeElement === el,
+        await inlinePreview.elementHandle()
       );
       assert.equal(
         await page.locator("a button").count(),
@@ -345,8 +349,10 @@ test(
         1,
         "Escape closes only the image preview"
       );
-      assert(
-        await nestedTrigger.evaluate((el) => document.activeElement === el)
+      // Radix restores focus after the closing dialog unmounts.
+      await page.waitForFunction(
+        (el) => document.activeElement === el,
+        await nestedTrigger.elementHandle()
       );
       await page.keyboard.press("Escape");
 
@@ -357,6 +363,7 @@ test(
         canvas.height = 40;
         window.fixture.setFile({
           path: "small.png",
+          encoding: "base64",
           content: canvas.toDataURL("image/png").split(",")[1],
         });
       });

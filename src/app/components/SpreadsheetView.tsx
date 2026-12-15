@@ -228,13 +228,14 @@ export function SpreadsheetView({
         <div
           role="group"
           aria-label="Sheets"
-          className="flex flex-wrap gap-1"
+          className="bg-muted flex w-fit max-w-full flex-wrap gap-1 rounded-lg p-1"
         >
           {sheets.map((item, index) => (
             <Button
               key={`${index}-${item.name}`}
               size="sm"
-              variant={item === sheet ? "secondary" : "ghost"}
+              variant="ghost"
+              className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal aria-pressed:shadow-sm"
               aria-pressed={item === sheet}
               onClick={() => {
                 setSheetIndex(index);
@@ -261,9 +262,9 @@ export function SpreadsheetView({
           role="region"
           aria-label={`${sheet.name} table`}
           tabIndex={0}
-          className="border-border focus-visible:ring-ring min-h-0 flex-1 overflow-auto rounded-md border focus-visible:ring-2 focus-visible:outline-none"
+          className="border-border focus-visible:ring-ring min-h-0 flex-1 overflow-auto rounded-xl border focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
         >
-          <table className="w-max min-w-full border-collapse text-sm">
+          <table className="w-max min-w-full border-separate border-spacing-0 text-sm tabular-nums">
             <thead>
               <tr>
                 {header.map((cell, column) => {
@@ -273,12 +274,12 @@ export function SpreadsheetView({
                       key={column}
                       scope="col"
                       aria-sort={active ? sort.direction : "none"}
-                      className="border-border bg-secondary sticky top-0 z-10 border-b px-0 py-0 text-left font-semibold"
+                      className="border-border bg-muted sticky top-0 z-10 border-r border-b p-0 text-left font-semibold last:border-r-0"
                     >
                       <button
                         type="button"
                         onClick={() => toggleSort(column)}
-                        className="hover:bg-muted focus-visible:ring-ring flex w-full items-center gap-1 px-3 py-2 text-left whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                        className="hover:bg-primary/10 focus-visible:ring-ring flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
                       >
                         <span className="max-w-[min(40rem,75vw)] wrap-anywhere">
                           {cell || `Column ${column + 1}`}
@@ -305,12 +306,12 @@ export function SpreadsheetView({
               {body.map((row, rowIndex) => (
                 <tr
                   key={rowIndex}
-                  className="border-border border-b last:border-b-0"
+                  className="hover:bg-primary/5 [&:last-child>td]:border-b-0"
                 >
                   {row.map((cell, column) => (
                     <td
                       key={column}
-                      className="max-w-[min(40rem,75vw)] px-3 py-1.5 align-top wrap-anywhere whitespace-pre-wrap"
+                      className="max-w-[min(40rem,75vw)] border-r border-b px-3 py-2 align-top wrap-anywhere whitespace-pre-wrap last:border-r-0"
                     >
                       {cell}
                     </td>

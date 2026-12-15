@@ -53,13 +53,15 @@ test(
       define: { "process.env.NODE_ENV": '"development"' },
     });
     const { css } = await compileBrowserStyles();
-    const server = createServer((request, response) => {
+    const server = createServer(async (request, response) => {
       if (request.url === "/app.js") {
         response.setHeader("Content-Type", "text/javascript");
         response.end(bundle.outputFiles[0].text);
       } else if (request.url === "/style.css") {
         response.setHeader("Content-Type", "text/css");
         response.end(css);
+      } else if (/^\/fonts\/[\w-]+\.(woff2?|ttf)$/.test(request.url ?? "")) {
+        response.end(await readFile(join(ROOT, "public", request.url)));
       } else {
         response.setHeader("Content-Type", "text/html");
         response.end(
@@ -326,6 +328,12 @@ test(
         await formatted.evaluate((el) => el.scrollWidth <= el.clientWidth),
         true
       );
+      assert.match(
+        await formatted
+          .locator("code")
+          .evaluate((el) => getComputedStyle(el).fontFamily),
+        /monospace/
+      );
       await dialog.getByRole("button", { name: "Collapse all" }).click();
       await dialog.getByRole("button", { name: "Expand all" }).click();
       await dialog.getByText(/Latency/).waitFor();
@@ -335,6 +343,10 @@ test(
       await page.evaluate(() =>
         document.documentElement.classList.remove("dark")
       );
+      await dialog
+        .getByRole("button", { name: /Collapse "metrics"/ })
+        .first()
+        .click();
       await dialog.screenshot({ path: join(evidence, "json-desktop.png") });
       await dialog.getByRole("button", { name: "Source", exact: true }).click();
       const wrap = dialog.getByRole("button", { name: "Wrap lines" });
