@@ -18,17 +18,8 @@ import { StructuredToolResult } from "./StructuredToolResult";
 import { RunStatus } from "./RunStatus";
 import { codeAnalysisJobId } from "@/lib/code-analysis-timeline";
 import { readableToolResult } from "@/lib/tool-result";
+import { LOG_TOOL_LABELS } from "@/lib/log-tool-labels";
 import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
-
-const logToolLabels = new Map([
-  ["discover_aspera_logs", "Find MAT recordings"],
-  ["download_aspera_logs", "Download recordings"],
-  ["discover_log_signals", "Find signal paths"],
-  ["extract_log_signals", "Extract signal values"],
-  ["plot_log_signals", "Plot signals"],
-  ["analyze_log_scenarios", "Screen recordings for a scenario"],
-  ["release_log_workspace", "Release downloaded recordings"],
-]);
 
 interface ToolCallBoxProps {
   onUseEvidence?: (text: string) => void;
@@ -55,7 +46,6 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     showAnalysisJob = true,
   }) => {
     const [isExpanded, setIsExpanded] = useState(false);
-    const [pointerMotion, setPointerMotion] = useState(false);
     const contentId = useId();
     const [expandedArgs, setExpandedArgs] = useState<Record<string, boolean>>(
       {}
@@ -70,7 +60,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
       };
     }, [toolCall]);
 
-    const logLabel = logToolLabels.get(name);
+    const logLabel = LOG_TOOL_LABELS.get(name);
 
     // Stable meta for the generative-UI artifact: a fresh object literal each
     // render would re-render LoadExternalComponent even when nothing changed.
@@ -79,13 +69,9 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
       [status, args, result]
     );
 
-    const toggleExpanded = useCallback(
-      (event: React.MouseEvent<HTMLButtonElement>) => {
-        setPointerMotion(event.detail > 0);
-        setIsExpanded((prev) => !prev);
-      },
-      []
-    );
+    const toggleExpanded = useCallback(() => {
+      setIsExpanded((prev) => !prev);
+    }, []);
 
     const toggleArgExpanded = useCallback((argKey: string) => {
       setExpandedArgs((prev) => ({
@@ -176,9 +162,8 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           variant="ghost"
           size="sm"
           onClick={toggleExpanded}
-          data-motion={pointerMotion ? "animate" : "instant"}
           className={cn(
-            "group/tool pointer-coarse:min-h-touch focus-visible:ring-ring flex h-auto min-h-9 w-full items-center justify-between gap-3 rounded-lg border-none px-2.5 py-1.5 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 disabled:cursor-default disabled:opacity-100 dark:hover:bg-transparent"
+            "pointer-coarse:min-h-touch focus-visible:ring-ring flex h-auto min-h-9 w-full items-center justify-between gap-3 rounded-lg border-none px-2.5 py-1.5 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 disabled:cursor-default disabled:opacity-100 dark:hover:bg-transparent"
           )}
           aria-expanded={isExpanded}
           aria-label={logLabel ?? name}
@@ -228,7 +213,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
               size={14}
               aria-hidden="true"
               className={cn(
-                "text-muted-foreground shrink-0 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-data-[motion=instant]/tool:transition-none motion-reduce:transition-none",
+                "text-muted-foreground disclosure-motion shrink-0",
                 isExpanded && "rotate-180"
               )}
             />
@@ -279,45 +264,55 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                       Arguments
                     </h4>
                     <div className="space-y-2">
-                      {Object.entries(args).map(([key, value]) => (
-                        <div
-                          key={key}
-                          className="border-border overflow-hidden rounded-md border"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => toggleArgExpanded(key)}
-                            aria-expanded={!!expandedArgs[key]}
-                            className="min-h-touch bg-muted/30 hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none"
+                      {Object.entries(args).map(([key, value], index) => {
+                        const argPanelId = `${contentId}-arg-${index}`;
+                        const argExpanded = !!expandedArgs[key];
+                        return (
+                          <div
+                            key={key}
+                            className="border-border overflow-hidden rounded-md border"
                           >
-                            <span className="min-w-0 font-mono wrap-anywhere wrap-break-word">
-                              {key}
-                            </span>
-                            <ChevronDown
-                              aria-hidden="true"
-                              size={13}
-                              className={cn(
-                                "text-muted-foreground disclosure-motion shrink-0",
-                                expandedArgs[key] && "rotate-180"
-                              )}
-                            />
-                          </button>
-                          {expandedArgs[key] && (
-                            <div className="border-border bg-muted/20 border-t p-2">
-                              <pre
-                                aria-label={`${key} argument value`}
-                                className="text-foreground focus-visible:ring-ring m-0 max-h-80 overflow-auto overscroll-contain rounded-sm font-mono text-xs leading-6 wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-                                role="region"
-                                tabIndex={0}
+                            <button
+                              type="button"
+                              onClick={() => toggleArgExpanded(key)}
+                              aria-expanded={argExpanded}
+                              aria-controls={
+                                argExpanded ? argPanelId : undefined
+                              }
+                              className="min-h-touch bg-muted/30 hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none"
+                            >
+                              <span className="min-w-0 font-mono wrap-anywhere wrap-break-word">
+                                {key}
+                              </span>
+                              <ChevronDown
+                                aria-hidden="true"
+                                size={13}
+                                className={cn(
+                                  "text-muted-foreground disclosure-motion shrink-0",
+                                  argExpanded && "rotate-180"
+                                )}
+                              />
+                            </button>
+                            {argExpanded && (
+                              <div
+                                id={argPanelId}
+                                className="border-border bg-muted/20 border-t p-2"
                               >
-                                {typeof value === "string"
-                                  ? value
-                                  : JSON.stringify(value, null, 2)}
-                              </pre>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                                <pre
+                                  aria-label={`${key} argument value`}
+                                  className="text-foreground focus-visible:ring-ring m-0 max-h-80 overflow-auto overscroll-contain rounded-sm font-mono text-xs leading-6 wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+                                  role="region"
+                                  tabIndex={0}
+                                >
+                                  {typeof value === "string"
+                                    ? value
+                                    : JSON.stringify(value, null, 2)}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

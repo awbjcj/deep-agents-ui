@@ -150,7 +150,10 @@ export const SubAgentRun = memo(function SubAgentRun({
           </h4>
           {readable && readable.kind !== "text" ? (
             <>
-              <ReadableToolResult result={readable} />
+              <ReadableToolResult
+                result={readable}
+                files={files}
+              />
               <RawToolResult result={result} />
             </>
           ) : (

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { readableToolResult } from "../src/lib/tool-result.ts";
+import { LOG_TOOL_LABELS } from "../src/lib/log-tool-labels.ts";
+import { ReadableToolResult } from "../src/app/components/ReadableToolResult.tsx";
 
 test("metadata and failures retain exact machine fields in a readable data view", () => {
   for (const name of [
@@ -117,4 +121,110 @@ test("only generated conversation file links get an artifact Markdown view", () 
     readableToolResult("read_file", `${header}\n${file}`).kind,
     "text"
   );
+
+  const exported =
+    "Saved Aspera file: [capture.mat](/_artifacts/u/t/aspera/abc/capture.mat)";
+  assert.deepEqual(readableToolResult("export_aspera_file", exported), {
+    kind: "markdown",
+    text: exported,
+  });
+  assert.equal(
+    readableToolResult(
+      "export_aspera_file",
+      "Saved Aspera file: [x](https://example.com/x)"
+    ).kind,
+    "text"
+  );
+});
+
+test("every canonical Log Analyzer tool has a friendly label", () => {
+  const canonical = [
+    "discover_aspera_files",
+    "download_aspera_files",
+    "stage_uploaded_mat",
+    "read_aspera_file",
+    "export_aspera_file",
+    "decode_mf4_logs",
+    "discover_log_signals",
+    "extract_log_signals",
+    "summarize_log_signals",
+    "measure_log_signals",
+    "plot_log_signals",
+    "plot_wrench_replay",
+    "add_plot_notations",
+    "analyze_log_scenarios",
+    "analyze_log_events",
+    "start_log_event_run",
+    "get_log_event_run",
+    "export_log_event_run",
+    "consult_log_specialist",
+    "release_aspera_workspace",
+    "discover_aspera_logs",
+    "download_aspera_logs",
+    "release_log_workspace",
+  ];
+  for (const name of canonical) {
+    const label = LOG_TOOL_LABELS.get(name);
+    assert.ok(label && label.trim().length > 0, `Missing label for ${name}`);
+  }
+});
+
+test("ReadableToolResult renders nested decode_mf4_logs and summarize_log_signals payloads without starving siblings", () => {
+  const mf4 = {
+    decoder: "wrench",
+    profile: "rexcam-mudp",
+    time_basis: "Sampled absolute XVIZ seconds.",
+    warning: "Sampled preview.",
+    recordings: [
+      {
+        files: [{ file_id: "a".repeat(32), name: "capture.mf4" }],
+        total: 2,
+        next_offset: null,
+        signals: [
+          {
+            path: "/MUDP/1/signals/VehSpd",
+            samples: { time_s: [1.0, 1.5, 2.0], values: [12, 13, 14] },
+          },
+          {
+            path: "/MUDP/1/signals/YawRate",
+            samples: { time_s: [1.0, 1.5, 2.0], values: [0.1, 0.2, 0.3] },
+          },
+        ],
+      },
+    ],
+  };
+  const mf4Html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: mf4 },
+      compact: true,
+    })
+  );
+  assert.match(mf4Html, /\/MUDP\/1\/signals\/VehSpd/);
+  assert.match(mf4Html, /12, 13, 14/);
+  assert.match(mf4Html, /\/MUDP\/1\/signals\/YawRate/);
+  assert.doesNotMatch(mf4Html, /Nested details available in raw result/);
+
+  const summary = {
+    files: [
+      {
+        file_id: "b".repeat(32),
+        name: "drive.mat",
+        signals: [
+          {
+            path: "veh.state",
+            runs: [{ value: 1, start: 0.0, end: 2.5, count: 25 }],
+          },
+        ],
+      },
+    ],
+  };
+  const summaryHtml = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: summary },
+      compact: true,
+    })
+  );
+  assert.match(summaryHtml, /veh\.state/);
+  assert.match(summaryHtml, /2\.5/);
+  assert.doesNotMatch(summaryHtml, /Nested details available in raw result/);
 });
