@@ -397,7 +397,10 @@ export function ToolApprovalInterrupt({
               onClick={handleEdit}
               disabled={isLoading || hasErrors}
             >
-              <Check size={14} />
+              <Check
+                size={14}
+                aria-hidden="true"
+              />
               {isLoading
                 ? "Saving..."
                 : onDecisionChange
@@ -439,7 +442,10 @@ export function ToolApprovalInterrupt({
                 disabled={isLoading}
                 className="text-error hover:border-error hover:bg-error-primary hover:text-error"
               >
-                <X size={14} />
+                <X
+                  size={14}
+                  aria-hidden="true"
+                />
                 Reject
               </Button>
             )}
@@ -451,7 +457,10 @@ export function ToolApprovalInterrupt({
                 onClick={startEditing}
                 disabled={isLoading}
               >
-                <Pencil size={14} />
+                <Pencil
+                  size={14}
+                  aria-hidden="true"
+                />
                 Edit
               </Button>
             )}
@@ -462,7 +471,10 @@ export function ToolApprovalInterrupt({
                 onClick={handleApprove}
                 disabled={isLoading}
               >
-                <Check size={14} />
+                <Check
+                  size={14}
+                  aria-hidden="true"
+                />
                 {isLoading ? "Approving..." : "Approve"}
               </Button>
             )}

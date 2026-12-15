@@ -45,6 +45,7 @@ function reviewGroup(
   ) {
     return null;
   }
+  const actions = value.action_requests;
   const parsedConfigs: ReviewConfig[] = [];
   if (Array.isArray(value.review_configs)) {
     for (const config of value.review_configs) {
@@ -71,10 +72,9 @@ function reviewGroup(
     }
   }
   const positional =
-    parsedConfigs.length === value.action_requests.length &&
+    parsedConfigs.length === actions.length &&
     parsedConfigs.every(
-      (config, index) =>
-        config.actionName === value.action_requests[index]!.name
+      (config, index) => config.actionName === actions[index]?.name
     );
   const configsByName = new Map<string, ReviewConfig>();
   if (!positional) {
@@ -97,7 +97,7 @@ function reviewGroup(
       });
     }
   }
-  let coveredReads = value.action_requests.map(() => false);
+  let coveredReads = actions.map(() => false);
   if (readTools) {
     try {
       coveredReads = actionApprovalPermissions(interrupt).map(
@@ -112,8 +112,8 @@ function reviewGroup(
     id: interrupt.id,
     key: approvalReviewKey(interrupt),
     interrupt,
-    actions: value.action_requests,
-    configs: value.action_requests.map((action, index) =>
+    actions,
+    configs: actions.map((action, index) =>
       positional ? parsedConfigs[index] : configsByName.get(action.name)
     ),
   };
