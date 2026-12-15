@@ -83,11 +83,13 @@ export function ScheduledTasks({
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Button
                 variant="ghost"
-                className="size-11 shrink-0"
+                className="size-11 shrink-0 aria-disabled:pointer-events-none aria-disabled:opacity-50"
                 aria-label="Refresh tasks"
                 aria-busy={refreshing}
-                disabled={refreshing}
-                onClick={() => void refresh()}
+                aria-disabled={refreshing || undefined}
+                onClick={() => {
+                  if (!refreshing) void refresh();
+                }}
               >
                 <RefreshCw
                   className={

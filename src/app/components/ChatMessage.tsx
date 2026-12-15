@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { SubAgentRun } from "@/app/components/SubAgentRun";
 import { ToolCallBox } from "@/app/components/ToolCallBox";
 import { reasoningSummary } from "@/lib/reasoning-summary";
@@ -82,7 +82,7 @@ function ToolCallGroup({
     errorCount > 0 ||
     toolCalls.some((c) => c.status === "interrupted");
   const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
-  const [pointerMotion, setPointerMotion] = useState(false);
+  const contentId = useId();
   const expanded = userExpanded ?? needsAttention;
   const names = useMemo(
     () => [...new Set(toolCalls.map((c) => c.name || "tool"))],
@@ -106,13 +106,10 @@ function ToolCallGroup({
     >
       <button
         type="button"
-        onClick={(event) => {
-          setPointerMotion(event.detail > 0);
-          setUserExpanded(!expanded);
-        }}
-        data-motion={pointerMotion ? "animate" : "instant"}
+        onClick={() => setUserExpanded(!expanded)}
         aria-expanded={expanded}
-        className="group/tgroup pointer-coarse:min-h-touch focus-visible:ring-ring flex min-h-9 w-full items-center justify-between gap-2.5 px-2.5 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+        aria-controls={expanded ? contentId : undefined}
+        className="pointer-coarse:min-h-touch focus-visible:ring-ring flex min-h-9 w-full items-center justify-between gap-2.5 px-2.5 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
       >
         <span className="flex min-w-0 flex-1 items-center gap-2.5">
           <span
@@ -139,13 +136,16 @@ function ToolCallGroup({
           size={14}
           aria-hidden="true"
           className={cn(
-            "text-muted-foreground shrink-0 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-data-[motion=instant]/tgroup:transition-none motion-reduce:transition-none",
+            "text-muted-foreground disclosure-motion shrink-0",
             expanded && "rotate-180"
           )}
         />
       </button>
       {expanded && (
-        <div className="disclosure-reveal border-border/70 flex flex-col gap-0.5 border-t p-1">
+        <div
+          id={contentId}
+          className="disclosure-reveal border-border/70 flex flex-col gap-0.5 border-t p-1"
+        >
           {toolCalls.map((toolCall) => (
             <ToolCallBox
               showAnalysisJob={false}

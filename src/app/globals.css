@@ -459,8 +459,10 @@
     text-decoration: none;
     transition: color var(--aptiv-transition) var(--ease-out);
 
-    &:hover {
-      color: var(--aptiv-link-hover);
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--aptiv-link-hover);
+      }
     }
   }
 

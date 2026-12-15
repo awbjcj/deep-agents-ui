@@ -581,7 +581,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
               disabled={isSaving || !dirty || !draft.provider || !draft.model}
               variant={dirty ? "default" : "outline"}
               size="sm"
-              className="min-h-touch h-auto max-w-full whitespace-normal @max-[22.5rem]/panel:w-full"
+              className="min-h-touch h-auto max-w-full py-2 whitespace-normal @max-[22.5rem]/panel:w-full"
             >
               {isSaving ? (
                 <Loader2
