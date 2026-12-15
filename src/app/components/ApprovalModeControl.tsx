@@ -239,8 +239,9 @@ export function ApprovalModeControl({
         </DialogHeader>
         <div className="border-destructive/25 bg-destructive/5 rounded-xl border px-4 py-3 text-sm leading-6">
           <p>
-            The agent can send messages, change external data, and trigger
-            builds without asking. Actions may be irreversible.
+            The agent can send messages and change external data without asking.
+            Actions may be irreversible. Jira logs, Jenkins, schedule, and
+            newsletter changes still ask for your approval.
           </p>
         </div>
         <dl className="space-y-3 text-sm leading-5">
@@ -256,7 +257,7 @@ export function ApprovalModeControl({
             <dt className="font-medium">Allow reads</dt>
             <dd className="text-muted-foreground mt-0.5">
               The agent can search and read on its own. It still asks before
-              changing data or sending messages.
+              downloading Jira logs, changing data, or sending messages.
             </dd>
           </div>
         </dl>
