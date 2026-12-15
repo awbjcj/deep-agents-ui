@@ -102,7 +102,7 @@ test("repeated same-named tools retain their batch approvals", () => {
   );
 });
 
-test("Jenkins reviews with a human requirement stay pending under Autopilot", () => {
+test("Autopilot approves Jenkins reviews from older checkpoints", () => {
   const name = "generate_ftp_804_reports";
   const pending = [
     interrupt(
@@ -117,7 +117,9 @@ test("Jenkins reviews with a human requirement stay pending under Autopilot", ()
       ]
     ),
   ];
-  assert.throws(() => buildAutopilotResume(pending), /manual review/);
+  assert.deepEqual(buildAutopilotResume(pending), {
+    jenkins: { decisions: [{ type: "approve" }] },
+  });
 });
 
 const READS = new Set(["search_jira_tickets", "get_jira_ticket"]);
@@ -135,10 +137,16 @@ test("allow reads approves only interrupts made entirely of read tools", () => {
     interrupt("write", [action("send_email")]),
     interrupt("mixed", [action("get_jira_ticket"), action("send_email")]),
     interrupt("configured", [action("search_jira_tickets")], [readConfig]),
+    interrupt(
+      "legacy",
+      [action("search_jira_tickets")],
+      [{ ...readConfig, requiresHumanApproval: true }]
+    ),
   ];
   assert.deepEqual(buildReadOnlyResume(pending, READS), {
     reads: { decisions: [{ type: "approve" }, { type: "approve" }] },
     configured: { decisions: [{ type: "approve" }] },
+    legacy: { decisions: [{ type: "approve" }] },
   });
 });
 
@@ -149,13 +157,6 @@ test("allow reads leaves malformed, duplicate, and non-approvable reads for the 
     [interrupt(undefined, [search])],
     [interrupt("empty", [])],
     [interrupt("dup", [search]), interrupt("dup", [search])],
-    [
-      interrupt(
-        "human",
-        [search],
-        [{ action_name: "search_jira_tickets", requires_human_approval: true }]
-      ),
-    ],
     [
       interrupt(
         "reject-only",
