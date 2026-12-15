@@ -317,6 +317,15 @@ export function CopilotPolicySection({
               unit: "tokens",
             }}
             value={policy.max_tokens}
+            error={
+              copilotValidation.success
+                ? undefined
+                : copilotValidation.error.issues.find(
+                      (issue) => issue.path[0] === "max_tokens"
+                    )
+                  ? "Enter a positive whole number."
+                  : undefined
+            }
             onChange={(value) =>
               updateCopilot((current) => ({
                 ...current,
@@ -333,6 +342,15 @@ export function CopilotPolicySection({
               unit: "calls",
             }}
             value={policy.max_tool_calls}
+            error={
+              copilotValidation.success
+                ? undefined
+                : copilotValidation.error.issues.find(
+                      (issue) => issue.path[0] === "max_tool_calls"
+                    )
+                  ? "Enter a positive whole number."
+                  : undefined
+            }
             onChange={(value) =>
               updateCopilot((current) => ({
                 ...current,

@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 import type { LimitDefinition } from "./limitDefinitions";
 
@@ -46,7 +47,11 @@ export function LimitInput({
       />
       <p
         id={descriptionId}
-        className="text-muted-foreground text-xs leading-relaxed"
+        role={error ? "alert" : undefined}
+        className={cn(
+          "text-xs leading-relaxed",
+          error ? "text-destructive" : "text-muted-foreground"
+        )}
       >
         {error ?? field.description}
       </p>

@@ -5,6 +5,7 @@ import { Layers3 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 
 import {
   MATLAB_LIMITS,
@@ -86,7 +87,15 @@ export function MatlabSettingsSection({
             />
             <p
               id="analysis-matlab-dependency-servers-help"
-              className="text-muted-foreground text-xs leading-relaxed"
+              role={
+                fieldErrors["matlab-dependency-servers"] ? "alert" : undefined
+              }
+              className={cn(
+                "text-xs leading-relaxed",
+                fieldErrors["matlab-dependency-servers"]
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              )}
             >
               {fieldErrors["matlab-dependency-servers"] ??
                 "Comma-separated IDs of enabled Gerrit, GitLab, GitHub or Plastic SCM servers allowed for runtime dependencies."}

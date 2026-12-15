@@ -85,15 +85,35 @@ export function formatLimit(
   return String(Math.max(1, Math.round(value / BYTES_PER_MB)));
 }
 
+export function parseNonNegativeInteger(value: string): number {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+}
+
+const WORKER_ENGINE_BLOCKERS = new Set([
+  "worker_unavailable",
+  "sdk_runtime",
+  "behavior_probe",
+  "cleanup",
+  "access_service",
+]);
+
+/** True when a blocker reflects worker-level unavailability rather than the caller's personal account or saved policy toggle. */
+export function isWorkerEngineBlocker(code: string): boolean {
+  return WORKER_ENGINE_BLOCKERS.has(code);
+}
+
 export function parseLimit(
   field: Pick<LimitDefinition, "unit">,
   value: string,
   savedValue: number
 ): number {
-  if (field.unit !== "MB") return Number(value);
+  const trimmed = value.trim();
+  if (field.unit !== "MB") return parseNonNegativeInteger(trimmed);
   // Preserve exact byte limits when saving other settings.
-  if (value === formatLimit(field, savedValue)) return savedValue;
-  return /^\d+$/.test(value) ? Number(value) * BYTES_PER_MB : NaN;
+  if (trimmed === formatLimit(field, savedValue)) return savedValue;
+  const parsed = parseNonNegativeInteger(trimmed);
+  return Number.isNaN(parsed) ? NaN : parsed * BYTES_PER_MB;
 }
 
 const WORKER_LIMIT_FIELDS: { [K in WorkerLimitKey]: LimitDefinition<K> } = {
@@ -423,12 +443,12 @@ export function parseSettingsDraft(
       allowed_models: [...draft.copilot.allowed_models],
       allowed_github_hosts: [...draft.copilot.allowed_github_hosts],
       default_model: draft.copilot.default_model,
-      max_tokens: Number(draft.copilot.max_tokens),
-      max_tool_calls: Number(draft.copilot.max_tool_calls),
+      max_tokens: parseNonNegativeInteger(draft.copilot.max_tokens),
+      max_tool_calls: parseNonNegativeInteger(draft.copilot.max_tool_calls),
     },
     native_limits: {
-      max_tokens: Number(draft.native_max_tokens),
-      max_tool_calls: Number(draft.native_max_tool_calls),
+      max_tokens: parseNonNegativeInteger(draft.native_max_tokens),
+      max_tool_calls: parseNonNegativeInteger(draft.native_max_tool_calls),
     },
     model_override: selectedOverride ?? null,
     matlab: {
@@ -498,8 +518,10 @@ export function extractSettingsFieldErrors(
               ? "matlab-dependency-servers"
               : issue.path.join("-");
     errors[key] ??=
-      issue.code === "invalid_type" && key.endsWith("_bytes")
-        ? "Enter a whole number of MB."
+      issue.code === "invalid_type"
+        ? key.endsWith("_bytes")
+          ? "Enter a whole number of MB."
+          : "Enter a whole number."
         : issue.message;
   }
   return errors;

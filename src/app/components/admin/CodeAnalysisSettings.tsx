@@ -25,6 +25,7 @@ import {
   analysisModelValue,
   extractSettingsFieldErrors,
   isSettingsDraftDirty,
+  parseNonNegativeInteger,
   parseSettingsDraft,
   toSettingsDraft,
   type SettingsFormDraft,
@@ -178,8 +179,10 @@ export function CodeAnalysisSettings() {
       copilotDraft
         ? copilotSettingsSchema.safeParse({
             ...copilotDraft,
-            max_tokens: Number(copilotDraft.max_tokens),
-            max_tool_calls: Number(copilotDraft.max_tool_calls),
+            max_tokens: parseNonNegativeInteger(copilotDraft.max_tokens),
+            max_tool_calls: parseNonNegativeInteger(
+              copilotDraft.max_tool_calls
+            ),
           })
         : null,
     [copilotDraft]
@@ -196,6 +199,7 @@ export function CodeAnalysisSettings() {
 
   const updateDraft = useCallback(
     (updater: (current: SettingsFormDraft) => SettingsFormDraft) => {
+      setFieldErrors((current) => (Object.keys(current).length ? {} : current));
       setFormState((current) =>
         current ? { ...current, draft: updater(current.draft) } : current
       );
@@ -215,7 +219,16 @@ export function CodeAnalysisSettings() {
       copilot: copilotValidation.data,
     });
     if (!parsed.success) {
-      setFieldErrors(extractSettingsFieldErrors(parsed.error.issues));
+      const nextErrors = extractSettingsFieldErrors(parsed.error.issues);
+      setFieldErrors(nextErrors);
+      const firstKey = Object.keys(nextErrors)[0];
+      if (firstKey && typeof document !== "undefined") {
+        const element = document.getElementById(`analysis-${firstKey}`);
+        if (element instanceof HTMLElement) {
+          element.focus();
+          element.scrollIntoView?.({ block: "center" });
+        }
+      }
       return;
     }
 

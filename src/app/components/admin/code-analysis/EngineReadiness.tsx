@@ -8,6 +8,7 @@ import {
   type EngineCatalog,
 } from "@/lib/code-analysis";
 import { cn } from "@/lib/utils";
+import { isWorkerEngineBlocker } from "./limitDefinitions";
 
 export function EngineReadiness({
   catalog,
@@ -30,6 +31,13 @@ export function EngineReadiness({
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
         {catalog.engines.map((engine) => {
+          const workerBlockers = engine.blockers.filter(isWorkerEngineBlocker);
+          const accountOrPolicyBlockers = engine.blockers.filter(
+            (code) => !isWorkerEngineBlocker(code)
+          );
+          const workerReady =
+            engine.ready ||
+            (engine.blockers.length > 0 && workerBlockers.length === 0);
           const Icon = engine.ready ? CheckCircle2 : AlertCircle;
           return (
             <div
@@ -55,9 +63,11 @@ export function EngineReadiness({
                 <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
                   {engine.ready
                     ? "Ready for new analyses"
-                    : engine.blockers.length
-                      ? engine.blockers.map(analysisBlockerMessage).join(" ")
-                      : "Unavailable"}
+                    : workerReady
+                      ? `Worker ready. ${accountOrPolicyBlockers.map(analysisBlockerMessage).join(" ")}`
+                      : engine.blockers.length
+                        ? engine.blockers.map(analysisBlockerMessage).join(" ")
+                        : "Unavailable"}
                 </p>
               </div>
             </div>

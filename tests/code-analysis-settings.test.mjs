@@ -288,3 +288,103 @@ test("EngineReadiness renders unavailable fallback when catalog is null", () => 
   );
   assert.match(html, /Live engine readiness is unavailable/);
 });
+
+test("clearing min: 0 numeric fields fails validation instead of silently saving zero", () => {
+  const saved = analysisSettingsSchema.parse({});
+  const draft = toSettingsDraft(saved);
+  const cleared = {
+    ...draft,
+    limits: { ...draft.limits, max_queued_jobs: "" },
+    matlab: {
+      ...draft.matlab,
+      limits: {
+        ...draft.matlab.limits,
+        max_dependency_depth: "   ",
+        max_dependency_repositories: "",
+        max_dependency_restarts: "",
+      },
+    },
+  };
+  assert.equal(isSettingsDraftDirty(cleared, saved), true);
+  const candidate = parseSettingsDraft(cleared, saved, undefined);
+  const parsed = analysisSettingsSchema.safeParse(candidate);
+  assert.equal(parsed.success, false);
+  const errors = extractSettingsFieldErrors(parsed.error.issues);
+  assert.equal(errors.max_queued_jobs, "Enter a whole number.");
+  assert.equal(errors["matlab-max_dependency_depth"], "Enter a whole number.");
+  assert.equal(
+    errors["matlab-max_dependency_repositories"],
+    "Enter a whole number."
+  );
+  assert.equal(
+    errors["matlab-max_dependency_restarts"],
+    "Enter a whole number."
+  );
+});
+
+test("EngineReadiness distinguishes worker readiness from personal account blockers and errors use alert styling", () => {
+  const catalog = engineCatalogSchema.parse({
+    default_engine: "deep_agent",
+    engines: [
+      {
+        id: "copilot",
+        ready: false,
+        blockers: ["disabled", "credential_missing"],
+      },
+      { id: "deep_agent", ready: true, blockers: [] },
+    ],
+  });
+  const readinessHtml = renderToStaticMarkup(
+    createElement(EngineReadiness, { catalog })
+  );
+  assert.match(readinessHtml, /Worker ready\./);
+  assert.match(readinessHtml, /Add your Copilot token in Token settings/);
+
+  const saved = analysisSettingsSchema.parse({
+    default_engine: "deep_agent",
+    copilot: {
+      enabled: true,
+      allowed_models: ["gpt-5"],
+      default_model: "gpt-5",
+    },
+  });
+  const draft = toSettingsDraft(saved);
+  const copilotValidation = copilotSettingsSchema.safeParse({
+    ...draft.copilot,
+    max_tokens: NaN,
+    max_tool_calls: Number(draft.copilot.max_tool_calls),
+  });
+  const html = renderToStaticMarkup(
+    createElement(CodeAnalysisSettingsView, {
+      loading: false,
+      loadError: null,
+      formState: { saved, draft },
+      catalog,
+      allowedModels: new Map([
+        ['["openai","gpt-5"]', { provider: "openai", model: "gpt-5" }],
+      ]),
+      saving: false,
+      dirty: true,
+      overrideInvalid: false,
+      approvedCopilotModels: ["gpt-5"],
+      copilotValidation,
+      fieldErrors: {
+        max_queued_jobs: "Enter a whole number.",
+        "matlab-dependency-servers": "Duplicate server ID",
+      },
+      onRetry() {},
+      onSave() {},
+      onChangeDraft() {},
+    })
+  );
+  assert.match(
+    html,
+    /id="analysis-max_queued_jobs-description"[^>]*role="alert"[^>]*text-destructive/
+  );
+  assert.match(
+    html,
+    /id="analysis-matlab-dependency-servers-help"[^>]*role="alert"[^>]*text-destructive/
+  );
+  assert.match(html, /id="analysis-copilot-tokens"[^>]*aria-invalid="true"/);
+  assert.match(html, /Fix the highlighted settings before saving/);
+});
