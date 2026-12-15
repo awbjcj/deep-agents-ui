@@ -8,6 +8,7 @@ import {
   makePolicyFixture,
 } from "./tool-permissions-browser-fixture.mjs";
 import { loadPlaywright } from "./browser-fixtures.mjs";
+import { LOG_TOOL_LABELS } from "../src/lib/log-tool-labels.ts";
 import { DEFAULT_SKILL_LIMITS } from "../src/lib/skill-drafts.ts";
 
 test(
@@ -439,7 +440,11 @@ test(
           .getByText(`Checking source ${index}`, { exact: true })
           .waitFor({ timeout: 5000 });
         assert.equal(
-          await panel.getByRole("button", { name: tools[index] }).count(),
+          await panel
+            .getByRole("button", {
+              name: LOG_TOOL_LABELS.get(tools[index]) ?? tools[index],
+            })
+            .count(),
           1
         );
         assert.equal(
@@ -456,8 +461,14 @@ test(
         name: agents[1],
         exact: true,
       });
-      const reportBox = await report.boundingBox();
-      const siblingBox = await sibling.boundingBox();
+      // The transcript can auto-scroll between two separate measurements.
+      const [reportBox, siblingBox] = await report.evaluate(
+        (element, next) =>
+          [element, next].map((panel) =>
+            panel.getBoundingClientRect().toJSON()
+          ),
+        await sibling.elementHandle()
+      );
       assert.ok(
         siblingBox.y >= reportBox.y + reportBox.height,
         "subagent panels stack on desktop"

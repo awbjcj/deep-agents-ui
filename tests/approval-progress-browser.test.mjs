@@ -155,7 +155,11 @@ async function fixture(
         return json({
           default_mode: "interactive",
           available_modes: ["interactive", "allow_read"],
-          read_tools: ["search_jira_tickets", "get_confluence_page"],
+          read_tools: [
+            "search_jira_tickets",
+            "get_confluence_page",
+            "get_polarion_work_item",
+          ],
         });
       if (path.endsWith("/threads/progress/history")) {
         if (replayed) {
@@ -244,6 +248,44 @@ const options = {
   skip: process.env.APPROVAL_CONCURRENCY_BROWSER_TEST !== "1",
   timeout: 30000,
 };
+
+test(
+  "Allow reads clears a six-item Polarion batch before a slow response",
+  options,
+  async (t) => {
+    const name = "get_polarion_work_item";
+    const batch = review(firstId, name);
+    batch.value.action_requests = Array.from({ length: 6 }, (_, index) => ({
+      name,
+      args: { work_item_id: `TEST-${index}`, full_content: true },
+    }));
+    batch.value.review_configs = Array(6).fill(batch.value.review_configs[0]);
+    const h = await fixture(t, {
+      currentReviews: [batch],
+      delayFirstEvent: true,
+    });
+    const cards = h.page.getByRole("article", { name: "Approval for " + name });
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 6);
+    await h.page.getByRole("combobox", { name: /^Approval mode/ }).click();
+    await h.page.getByRole("option", { name: /^Allow reads/ }).click();
+    await h.started;
+    assert.equal(await cards.count(), 0);
+    assert.equal(await h.page.getByText("6 of 6 reviewed").count(), 0);
+    assert.deepEqual(
+      h.submissions.map((item) => item.command.resume),
+      [{ [firstId]: { decisions: Array(6).fill({ type: "approve" }) } }]
+    );
+    h.accept();
+    await h.page
+      .getByText("Approving reads automatically")
+      .waitFor({ state: "detached" });
+    assert.equal(h.isStreamOpen(), true);
+    assert.equal(await cards.count(), 0);
+    h.finish();
+    assert.deepEqual(h.pageErrors, []);
+  }
+);
 
 test(
   "Allow reads sends pending reads with a manual continuation before a long stream",

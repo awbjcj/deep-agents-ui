@@ -68,6 +68,19 @@ export function BatchToolApprovalInterrupt({
   const remaining = actionRequests.length - reviewedCount;
   const hintId = useId();
 
+  // A fully covered batch has no choices left to make. Keep only the status
+  // until the server accepts the resume, even during a slow checkpoint read.
+  if (automatic) {
+    return (
+      <p
+        role="status"
+        className="text-muted-foreground mt-4 text-sm"
+      >
+        Approving reads automatically
+      </p>
+    );
+  }
+
   return (
     <section
       aria-labelledby={`${hintId}-title`}
@@ -89,15 +102,11 @@ export function BatchToolApprovalInterrupt({
               id={`${hintId}-title`}
               className="text-sm leading-5 font-semibold tracking-tight"
             >
-              {automatic
-                ? "Approving reads automatically"
-                : "Review pending actions"}
+              Review pending actions
             </h3>
-            {!automatic && (
-              <p className="text-muted-foreground text-xs">
-                Choose what to do with each action, then select Continue.
-              </p>
-            )}
+            <p className="text-muted-foreground text-xs">
+              Choose what to do with each action, then select Continue.
+            </p>
           </div>
         </div>
         <span
@@ -137,26 +146,24 @@ export function BatchToolApprovalInterrupt({
         ))}
       </ol>
 
-      {!automatic && (
-        <footer className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-1 pb-1 sm:px-0 sm:pb-0">
-          {!canSubmit && (
-            <p
-              id={`${hintId}-hint`}
-              className="text-muted-foreground text-xs"
-            >
-              {remaining} {remaining === 1 ? "action needs" : "actions need"} a
-              decision
-            </p>
-          )}
-          <Button
-            onClick={handleSubmit}
-            disabled={isLoading || !canSubmit}
-            aria-describedby={canSubmit ? undefined : `${hintId}-hint`}
+      <footer className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-1 pb-1 sm:px-0 sm:pb-0">
+        {!canSubmit && (
+          <p
+            id={`${hintId}-hint`}
+            className="text-muted-foreground text-xs"
           >
-            {isLoading ? "Continuing..." : "Continue"}
-          </Button>
-        </footer>
-      )}
+            {remaining} {remaining === 1 ? "action needs" : "actions need"} a
+            decision
+          </p>
+        )}
+        <Button
+          onClick={handleSubmit}
+          disabled={isLoading || !canSubmit}
+          aria-describedby={canSubmit ? undefined : `${hintId}-hint`}
+        >
+          {isLoading ? "Continuing..." : "Continue"}
+        </Button>
+      </footer>
     </section>
   );
 }

@@ -1052,8 +1052,9 @@ test(
       name: "search_jira_tickets",
       args: { jql: "project = TEST" },
     });
-    const { page, submissions, pageErrors } = await fixture(t, {
+    const { page, submissions, pageErrors, releaseLookup } = await fixture(t, {
       old: [batch, structuredClone(batch)],
+      holdFirstLookup: true,
     });
     await page.getByRole("combobox", { name: /^Approval mode/ }).click();
     await page.getByRole("option", { name: /^Allow reads/ }).click();
@@ -1062,7 +1063,10 @@ test(
       await page.getByRole("button", { name: "Continue", exact: true }).count(),
       0
     );
-    await page.getByText("2 of 2 reviewed").waitFor({ state: "detached" });
+    releaseLookup();
+    await page
+      .getByText("Approving reads automatically")
+      .waitFor({ state: "detached" });
     assert.deepEqual(
       submissions.map((s) => s.command.resume),
       [
