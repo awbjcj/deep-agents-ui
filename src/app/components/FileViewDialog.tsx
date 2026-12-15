@@ -30,13 +30,14 @@ import { PdfView } from "@/app/components/PdfView";
 import { SpreadsheetView } from "@/app/components/SpreadsheetView";
 import type { FileItem } from "@/app/types/types";
 import { cn } from "@/lib/utils";
-import { attachmentDisplayName, imageMimeForPath } from "@/lib/uploads";
+import { attachmentDisplayName } from "@/lib/uploads";
 import { fileBlob, saveBlob } from "@/lib/file-downloads";
 import { safeSourcePageUrl, SOURCE_IMAGE_LABELS } from "@/lib/source-images";
 import {
   contentByteSize,
   fileViewKind,
   PREVIEW_MAX_BYTES,
+  resolvedImageMime,
 } from "@/lib/file-kind";
 
 interface FileViewDialogProps {
@@ -74,8 +75,13 @@ function FileViewDialogSession({
     : (file?.content ?? fileContent);
 
   const imageMime = useMemo<string | null>(
-    () => imageMimeForPath(fileName),
-    [fileName]
+    () =>
+      resolvedImageMime(
+        file?.filename || fileName,
+        file?.mimeType,
+        file?.encoding
+      ),
+    [file?.filename, fileName, file?.mimeType, file?.encoding]
   );
   const isImage = imageMime !== null;
   const isBinary = file?.encoding === "base64";
@@ -195,9 +201,11 @@ function FileViewDialogSession({
         <DialogTitle className="sr-only">{displayName}</DialogTitle>
         <DialogDescription className="sr-only">
           {file
-            ? sourceImage
-              ? `View, copy, or download ${displayName}.`
-              : `View, copy, download, or edit ${file.path}.`
+            ? sourceImage || isImage
+              ? `View or download ${displayName}.`
+              : isBinary
+                ? `Download ${displayName}.`
+                : `View, copy, download, or edit ${file.path}.`
             : "Create a new file by entering a file name and content."}
         </DialogDescription>
         <div className="border-border mb-4 flex shrink-0 flex-col gap-3 border-b pb-4 min-[520px]:flex-row min-[520px]:items-center min-[520px]:justify-between min-[520px]:pr-10">
@@ -287,6 +295,7 @@ function FileViewDialogSession({
                     <Edit
                       size={16}
                       className="mr-1"
+                      aria-hidden="true"
                     />
                     Edit
                   </Button>
@@ -331,6 +340,7 @@ function FileViewDialogSession({
                   <Download
                     size={16}
                     className="mr-1"
+                    aria-hidden="true"
                   />
                   Download
                 </Button>
@@ -408,6 +418,7 @@ function FileViewDialogSession({
               <X
                 size={16}
                 className="mr-1"
+                aria-hidden="true"
               />
               Cancel
             </Button>
@@ -420,11 +431,13 @@ function FileViewDialogSession({
                 <Loader2
                   size={16}
                   className="mr-1 animate-spin"
+                  aria-hidden="true"
                 />
               ) : (
                 <Save
                   size={16}
                   className="mr-1"
+                  aria-hidden="true"
                 />
               )}
               Save

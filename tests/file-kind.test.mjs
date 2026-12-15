@@ -4,6 +4,7 @@ import {
   contentByteSize,
   fileViewKind,
   PREVIEW_MAX_BYTES,
+  resolvedImageMime,
 } from "../src/lib/file-kind.ts";
 
 test("file kind follows the MIME type before the extension", () => {
@@ -57,4 +58,32 @@ test("content size accounts for base64 decoding", () => {
   assert.equal(contentByteSize("aGk=", "base64"), 2);
   assert.equal(contentByteSize("héllo", "utf-8"), 6);
   assert.equal(PREVIEW_MAX_BYTES, 10_000_000);
+});
+
+test("resolvedImageMime handles explicit MIME, Aspera octet-stream, chat uploads, and rejects non-base64 or SVG", () => {
+  assert.equal(
+    resolvedImageMime("/a/noext", "image/png", "base64"),
+    "image/png"
+  );
+  assert.equal(
+    resolvedImageMime(
+      "/_artifacts/u/t/aspera/id/plot.png",
+      "application/octet-stream",
+      "base64"
+    ),
+    "image/png"
+  );
+  assert.equal(
+    resolvedImageMime(
+      "/_artifacts/u/t/uploads/id__shot.webp",
+      undefined,
+      "base64"
+    ),
+    "image/webp"
+  );
+  assert.equal(resolvedImageMime("/a/notes.png", undefined, "utf-8"), null);
+  assert.equal(
+    resolvedImageMime("/a/vector.png", "image/svg+xml", "base64"),
+    null
+  );
 });

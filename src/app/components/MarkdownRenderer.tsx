@@ -15,7 +15,11 @@ import { fileBlob, fileMetadata, saveBlob } from "@/lib/file-downloads";
 import { attachmentDisplayName, fileContentToText } from "@/lib/uploads";
 import { isPageRelativeImage } from "@/lib/image-src";
 import { splitFrontmatter, type Frontmatter } from "@/lib/frontmatter";
-import { contentByteSize, PREVIEW_MAX_BYTES } from "@/lib/file-kind";
+import {
+  contentByteSize,
+  PREVIEW_MAX_BYTES,
+  resolvedImageMime,
+} from "@/lib/file-kind";
 import { resolveConversationFile } from "@/lib/artifact-links";
 import type { FileItem } from "@/app/types/types";
 
@@ -808,15 +812,17 @@ const ARTIFACT_COMPONENTS: Components = {
     const value = files && Object.hasOwn(files, path) ? files[path] : undefined;
     const metadata = fileMetadata(value);
     const content = fileContentToText(value);
-    const canPreview =
-      metadata.encoding === "base64" &&
-      /^image\/(png|jpeg|gif|webp)$/.test(metadata.mimeType || "") &&
-      content;
+    const imageMime = resolvedImageMime(
+      metadata.filename || path,
+      metadata.mimeType,
+      metadata.encoding
+    );
+    const canPreview = Boolean(imageMime && content);
     const filename = metadata.filename || attachmentDisplayName(path);
     const thumbnail = canPreview ? (
       <MarkdownLinkContext.Provider value={true}>
         <MarkdownImage
-          src={`data:${metadata.mimeType};base64,${content}`}
+          src={`data:${imageMime};base64,${content}`}
           alt={props.alt}
           compact
         />

@@ -130,3 +130,38 @@ test("linked artifact images keep exactly one interactive target", () => {
     }
   }
 });
+
+test("chat-uploaded and Aspera-exported raster images render inline previews without explicit image mime_type", () => {
+  const uploadedPng = "/_artifacts/u/t/uploads/1234__shot.png";
+  const asperaPng = "/_artifacts/u/t/aspera/5678/plot.png";
+  const extraFiles = {
+    [uploadedPng]: { content: "aW1hZ2U=", encoding: "base64" },
+    [asperaPng]: {
+      content: "aW1hZ2U=",
+      encoding: "base64",
+      mime_type: "application/octet-stream",
+      filename: "plot.png",
+    },
+  };
+  for (const [path, label] of [
+    [uploadedPng, "shot.png"],
+    [asperaPng, "plot.png"],
+  ]) {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        FileOpenerProvider,
+        {
+          files: extraFiles,
+          sourceImageAttachments: {},
+          sourceAttachmentRecords: {},
+        },
+        React.createElement(MarkdownContent, {
+          content: `![Preview](${path})`,
+          files: extraFiles,
+        })
+      )
+    );
+    assert.match(html, new RegExp(`aria-label="Open ${label}"`));
+    assert.match(html, /src="data:image\/png;base64,aW1hZ2U="/);
+  }
+});
