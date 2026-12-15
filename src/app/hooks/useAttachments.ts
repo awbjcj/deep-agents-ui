@@ -280,11 +280,30 @@ export function useAttachments({
         }
         const ext = extOf(file.name);
         if (!ALL_EXTS.has(ext)) {
-          toast.error(`Unsupported file type: ${file.name}`);
+          if (ext === ".mf4" || ext === ".log") {
+            toast.error(`Unsupported chat upload: ${file.name}`, {
+              description:
+                "Analyze MF4 and LOG recordings via an Aspera Shares link or Jira ticket.",
+            });
+          } else {
+            toast.error(`Unsupported file type: ${file.name}`);
+          }
+          continue;
+        }
+        if (file.size === 0) {
+          toast.error(`Empty file cannot be uploaded: ${file.name}`);
           continue;
         }
         if (file.size > uploadMaxMb * 1_000_000) {
-          toast.error(`Too large (>${uploadMaxMb} MB): ${file.name}`);
+          toast.error(
+            `Too large (>${uploadMaxMb} MB): ${file.name}`,
+            ext === ".mat"
+              ? {
+                  description:
+                    "For larger MAT recordings, paste an Aspera Shares link or attach via Jira.",
+                }
+              : undefined
+          );
           continue;
         }
         const localId = uuidv4();
