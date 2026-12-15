@@ -270,6 +270,15 @@ test(
               const footer = panel.locator('[data-slot="settings-footer"]');
               await footer.waitFor();
               const box = await footer.boundingBox();
+              if (section === "Models") {
+                const message = footer.getByRole("status");
+                assert.ok(
+                  await message.evaluate(
+                    (node) => node.scrollWidth <= node.clientWidth + 1
+                  ),
+                  "The autosave notice fits beside or above the button"
+                );
+              }
               assert(
                 box.y >= 0 && box.y + box.height <= height + 1,
                 `${theme}, ${width}: ${section} actions fit the viewport`

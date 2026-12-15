@@ -8,7 +8,8 @@ import { AuthField, AuthStatus } from "@/app/components/auth/AuthField";
 import { AuthHeading } from "@/app/components/auth/AuthHeading";
 import { AuthShell } from "@/app/components/auth/AuthShell";
 import { apiConfirmPasswordReset, clearAuthUser } from "@/lib/auth";
-import { newPasswordError } from "@/lib/auth-validation";
+import { newPasswordError, type AuthFieldError } from "@/lib/auth-validation";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -17,6 +18,7 @@ export default function ResetPasswordPage() {
   const [token, setToken] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [fieldError, setFieldError] = useState<AuthFieldError | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
@@ -30,16 +32,18 @@ export default function ResetPasswordPage() {
     setToken(/^[A-Za-z0-9_-]{43}$/.test(value) ? value : "");
   }, []);
 
-  async function submit(event: FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     const passwordError = newPasswordError(password);
-    if (passwordError) {
-      setError(passwordError);
-      return;
-    }
-    if (password !== confirmation) {
-      setError("Passwords don’t match. Re-enter the same password.");
+    if (passwordError || password !== confirmation) {
+      const id = passwordError ? "password" : "confirmPassword";
+      setFieldError({
+        field: id,
+        message:
+          passwordError || "Passwords don’t match. Re-enter the same password.",
+      });
+      event.currentTarget.querySelector<HTMLInputElement>(`#${id}`)?.focus();
       return;
     }
     if (!token || submitting) return;
@@ -82,8 +86,14 @@ export default function ResetPasswordPage() {
             type="password"
             label="New password"
             hint="At least 8 characters."
+            error={
+              fieldError?.field === "password" ? fieldError.message : undefined
+            }
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setFieldError(null);
+            }}
             autoComplete="new-password"
             disabled={submitting}
           />
@@ -91,8 +101,16 @@ export default function ResetPasswordPage() {
             id="confirmPassword"
             type="password"
             label="Confirm new password"
+            error={
+              fieldError?.field === "confirmPassword"
+                ? fieldError.message
+                : undefined
+            }
             value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
+            onChange={(event) => {
+              setConfirmation(event.target.value);
+              if (fieldError?.field === "confirmPassword") setFieldError(null);
+            }}
             autoComplete="new-password"
             disabled={submitting}
           />
@@ -116,12 +134,20 @@ export default function ResetPasswordPage() {
             className="auth-link auth-link--strong"
           >
             Request a new link
+            <ArrowRight
+              className="auth-icon"
+              aria-hidden="true"
+            />
           </Link>
         )}
         <Link
           href="/login"
           className="auth-link auth-link--strong"
         >
+          <ArrowLeft
+            className="auth-icon"
+            aria-hidden="true"
+          />
           Back to sign in
         </Link>
       </AuthAccount>

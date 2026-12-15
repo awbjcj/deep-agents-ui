@@ -144,12 +144,47 @@ test(
             /is verified and email recovery is available/
           );
           await capture(page, "reset-375-dark");
+          await page.goto(`${server.baseUrl}reset-password`);
+          await page
+            .getByText("This reset link is missing or invalid.")
+            .waitFor();
+          for (const width of [320, 375, 768]) {
+            await page.setViewportSize({ width, height: 640 });
+            const request = await page
+              .getByRole("link", { name: "Request a new link" })
+              .boundingBox();
+            const back = await page
+              .getByRole("link", { name: "Back to sign in" })
+              .boundingBox();
+            assert.ok(
+              request.y + request.height <= back.y ||
+                request.x + request.width + 8 <= back.x,
+              "Reset actions have distinct click targets"
+            );
+            await capture(page, `invalid-reset-${width}-dark`);
+          }
+          await page.setViewportSize({ width: 375, height: 812 });
+          await page.getByRole("link", { name: "Request a new link" }).click();
+          await page
+            .getByRole("heading", { name: "Reset your password" })
+            .waitFor();
           await page.goto(
             `${server.baseUrl}reset-password#token=${"a".repeat(43)}`
           );
+          const update = page.getByRole("button", { name: "Update password" });
+          await update.click();
+          await page.locator("#password:focus[aria-invalid=true]").waitFor();
           await page
             .getByLabel("New password", { exact: true })
             .fill("reset-password1!");
+          await update.click();
+          await page
+            .locator("#confirmPassword:focus[aria-invalid=true]")
+            .waitFor();
+          await page
+            .getByText("Passwords don’t match.", { exact: false })
+            .waitFor();
+          await capture(page, "mismatch-375-dark");
           await page
             .getByLabel("Confirm new password")
             .fill("reset-password1!");

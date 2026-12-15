@@ -90,8 +90,10 @@ export default function LoginPage() {
   }, []);
 
   useEffect(() => {
-    if (mode === "verify") document.getElementById("verificationCode")?.focus();
-  }, [mode]);
+    if (!hasSwitchedMode) return;
+    const field = mode === "verify" ? "verificationCode" : "username";
+    document.getElementById(field)?.focus();
+  }, [mode, hasSwitchedMode]);
 
   const switchMode = (next: Mode) => {
     setMode(next);

@@ -119,6 +119,7 @@ export function AuthField({
       {error && (
         <p
           id={errorId}
+          role="alert"
           className="auth-field__error"
         >
           {error}
