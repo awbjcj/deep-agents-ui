@@ -228,3 +228,43 @@ test("ReadableToolResult renders nested decode_mf4_logs and summarize_log_signal
   assert.match(summaryHtml, /2\.5/);
   assert.doesNotMatch(summaryHtml, /Nested details available in raw result/);
 });
+
+test("nested outputs preserve literal strings, empty collections and scalar types", () => {
+  const value = {
+    flags: [false, 0, null, "", [], {}],
+    json_text: '{"code":"literal"}',
+    html: '<img src="x">',
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, { result: { kind: "data", value } })
+  );
+  assert.match(html, /6 items/);
+  assert.match(html, />false</);
+  assert.match(html, />0</);
+  assert.match(html, />null</);
+  assert.match(html, /&quot;&quot;/);
+  assert.match(html, /No items \(empty list\)/);
+  assert.match(html, /No fields \(empty object\)/);
+  assert.match(html, /\{&quot;code&quot;:&quot;literal&quot;\}/);
+  assert.doesNotMatch(html, /<img/);
+});
+
+test("deep and wide tool data stay bounded and leave room for later fields", () => {
+  const deep = Array.from({ length: 500 }).reduce(
+    (value) => ({ child: value }),
+    "deep tail"
+  );
+  const value = {
+    deep,
+    rows: Array.from({ length: 500 }, () => Array(50).fill("sample")),
+    last: "last field",
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, { result: { kind: "data", value } })
+  );
+  assert.match(html, /last field/);
+  assert.match(html, /Showing 50 of 500 entries/);
+  assert.match(html, /Open Raw result/);
+  assert.doesNotMatch(html, /deep tail/);
+  assert.ok((html.match(/>sample</g) ?? []).length < 250);
+});

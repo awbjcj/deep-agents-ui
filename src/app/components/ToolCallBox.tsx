@@ -19,6 +19,7 @@ import { RunStatus } from "./RunStatus";
 import { codeAnalysisJobId } from "@/lib/code-analysis-timeline";
 import { readableToolResult } from "@/lib/tool-result";
 import { LOG_TOOL_LABELS } from "@/lib/log-tool-labels";
+import { ToolDataView } from "./ToolDataView";
 import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
 
 interface ToolCallBoxProps {
@@ -47,10 +48,6 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
   }) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const contentId = useId();
-    const [expandedArgs, setExpandedArgs] = useState<Record<string, boolean>>(
-      {}
-    );
-
     const { name, args, result, status } = useMemo(() => {
       return {
         name: toolCall.name || "Unknown Tool",
@@ -71,13 +68,6 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
 
     const toggleExpanded = useCallback(() => {
       setIsExpanded((prev) => !prev);
-    }, []);
-
-    const toggleArgExpanded = useCallback((argKey: string) => {
-      setExpandedArgs((prev) => ({
-        ...prev,
-        [argKey]: !prev[argKey],
-      }));
     }, []);
 
     const evidence = useMemo(
@@ -128,11 +118,13 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           />
         )}
         {readableResult && (
-          <ReadableToolResult
-            result={readableResult}
-            compact={!!logLabel}
-            files={files}
-          />
+          <div className="pt-3">
+            <ReadableToolResult
+              result={readableResult}
+              compact={!!logLabel}
+              files={files}
+            />
+          </div>
         )}
         {imageUrls?.map((url, index) => (
           <a
@@ -152,7 +144,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     return (
       <div
         className={cn(
-          "w-full overflow-hidden rounded-lg border transition-colors duration-150 motion-reduce:transition-none",
+          "@container/tool w-full min-w-0 overflow-hidden rounded-xl border transition-colors duration-150 motion-reduce:transition-none",
           isExpanded && hasContent
             ? "border-border bg-card/80"
             : "hover:border-border/70 hover:bg-card/50 border-transparent"
@@ -163,7 +155,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           size="sm"
           onClick={toggleExpanded}
           className={cn(
-            "pointer-coarse:min-h-touch focus-visible:ring-ring flex h-auto min-h-9 w-full items-center justify-between gap-3 rounded-lg border-none px-2.5 py-1.5 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 disabled:cursor-default disabled:opacity-100 dark:hover:bg-transparent"
+            "pointer-coarse:min-h-touch focus-visible:ring-ring grid h-auto min-h-10 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 rounded-lg border-none px-2.5 py-1.5 text-left whitespace-normal shadow-none outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:outline-offset-[-2px] focus-visible:ring-inset disabled:cursor-default disabled:opacity-100 @[26rem]/tool:flex @[26rem]/tool:justify-between dark:hover:bg-transparent"
           )}
           aria-expanded={isExpanded}
           aria-label={logLabel ?? name}
@@ -172,11 +164,11 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
           aria-controls={isExpanded && hasContent ? contentId : undefined}
           disabled={!hasContent}
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="contents min-w-0 flex-1 items-center gap-2.5 @[26rem]/tool:flex">
             <span
               aria-hidden="true"
               className={cn(
-                "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+                "row-span-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
                 status === "error"
                   ? "bg-destructive/10 text-destructive"
                   : status === "pending"
@@ -194,26 +186,28 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
             >
               {logLabel ?? name}
             </span>
-          </div>
-          {analysisJobId ? (
-            <Badge
-              id={`${contentId}-status`}
-              variant="outline"
-            >
-              Background job
-            </Badge>
-          ) : (
-            <RunStatus
-              id={`${contentId}-status`}
-              status={status}
-            />
-          )}
+          </span>
+          <span className="col-start-2 row-start-2 flex">
+            {analysisJobId ? (
+              <Badge
+                id={`${contentId}-status`}
+                variant="outline"
+              >
+                Background job
+              </Badge>
+            ) : (
+              <RunStatus
+                id={`${contentId}-status`}
+                status={status}
+              />
+            )}
+          </span>
           {hasContent && (
             <ChevronDown
               size={14}
               aria-hidden="true"
               className={cn(
-                "text-muted-foreground disclosure-motion shrink-0",
+                "text-muted-foreground disclosure-motion col-start-3 row-span-2 row-start-1 shrink-0",
                 isExpanded && "rotate-180"
               )}
             />
@@ -232,7 +226,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
         {isExpanded && hasContent && (
           <div
             id={contentId}
-            className="disclosure-reveal border-border/70 border-t px-3.5 pb-4"
+            className="disclosure-reveal border-border/70 border-t px-2.5 pb-2.5 sm:px-3.5"
           >
             {presentation && (
               <div className="py-3">
@@ -253,72 +247,19 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                   meta={meta}
                   fallback={resultView}
                 />
-                {result != null && <RawToolResult result={result} />}
               </div>
             ) : (
-              <>
-                {resultView}
-                {Object.keys(args).length > 0 && (
-                  <div className="mt-4">
-                    <h4 className="text-xxs text-muted-foreground mb-1.5 font-semibold tracking-wide uppercase">
-                      Arguments
-                    </h4>
-                    <div className="space-y-2">
-                      {Object.entries(args).map(([key, value], index) => {
-                        const argPanelId = `${contentId}-arg-${index}`;
-                        const argExpanded = !!expandedArgs[key];
-                        return (
-                          <div
-                            key={key}
-                            className="border-border overflow-hidden rounded-md border"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => toggleArgExpanded(key)}
-                              aria-expanded={argExpanded}
-                              aria-controls={
-                                argExpanded ? argPanelId : undefined
-                              }
-                              className="min-h-touch bg-muted/30 hover:bg-muted/50 focus-visible:ring-ring flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none"
-                            >
-                              <span className="min-w-0 font-mono wrap-anywhere wrap-break-word">
-                                {key}
-                              </span>
-                              <ChevronDown
-                                aria-hidden="true"
-                                size={13}
-                                className={cn(
-                                  "text-muted-foreground disclosure-motion shrink-0",
-                                  argExpanded && "rotate-180"
-                                )}
-                              />
-                            </button>
-                            {argExpanded && (
-                              <div
-                                id={argPanelId}
-                                className="border-border bg-muted/20 border-t p-2"
-                              >
-                                <pre
-                                  aria-label={`${key} argument value`}
-                                  className="text-foreground focus-visible:ring-ring m-0 max-h-80 overflow-auto overscroll-contain rounded-sm font-mono text-xs leading-6 wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-                                  role="region"
-                                  tabIndex={0}
-                                >
-                                  {typeof value === "string"
-                                    ? value
-                                    : JSON.stringify(value, null, 2)}
-                                </pre>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {result != null && <RawToolResult result={result} />}
-              </>
+              resultView
             )}
+            {Object.keys(args).length > 0 && (
+              <div className="mt-3">
+                <ToolDataView
+                  value={args}
+                  input
+                />
+              </div>
+            )}
+            {result != null && <RawToolResult result={result} />}
           </div>
         )}
       </div>

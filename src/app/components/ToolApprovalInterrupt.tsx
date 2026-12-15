@@ -22,6 +22,9 @@ import type {
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/app/components/MarkdownContent";
 
+import { FILE_PREVIEW_CHARACTERS } from "@/lib/file-preview";
+import { jsonLines } from "@/lib/json-file-preview";
+import { JsonFileView } from "./JsonFileView";
 import { ApprovalArgumentEditor } from "./ApprovalArgumentEditor";
 import { argumentDrafts, parseArgumentDrafts } from "@/lib/approval-fields";
 
@@ -43,6 +46,58 @@ const DESCRIPTION_PROSE_OVERRIDES =
   "text-sm leading-6 [&_p]:mb-2! [&_p:last-child]:mb-0! [&_ul]:my-2! [&_ol]:my-2! " +
   "[&_pre]:my-2! [&_pre]:rounded-md! [&_h1]:text-base! [&_h2]:text-sm! [&_h3]:text-sm! " +
   "[&_h1]:mt-0! [&_h2]:mt-0! [&_h3]:mt-0! [&_h1]:mb-2! [&_h2]:mb-2! [&_h3]:mb-2!";
+
+// Show the complete action on every review, including after an edit. If the
+// JSON is too large for folding, fall back to its unabridged source.
+function ReviewArguments({
+  id,
+  text,
+  hidden,
+}: {
+  id: string;
+  text: string;
+  hidden: boolean;
+}) {
+  const rows = useMemo(
+    () =>
+      text.length <= FILE_PREVIEW_CHARACTERS && text.includes("\n    ")
+        ? jsonLines(text)
+        : null,
+    [text]
+  );
+  const [folds, setFolds] = useState({ text, collapsed: new Set<number>() });
+  if (folds.text !== text) setFolds({ text, collapsed: new Set() });
+  if (rows)
+    return (
+      <JsonFileView
+        id={id}
+        hidden={hidden}
+        label="Action arguments"
+        className="max-h-64 overscroll-contain rounded-none"
+        rows={rows}
+        collapsed={folds.collapsed}
+        toggle={(index) =>
+          setFolds((current) => {
+            const next = new Set(current.collapsed);
+            if (!next.delete(index)) next.add(index);
+            return { text, collapsed: next };
+          })
+        }
+      />
+    );
+  return (
+    <pre
+      id={id}
+      role="region"
+      aria-label="Action arguments"
+      tabIndex={0}
+      hidden={hidden}
+      className="focus-visible:ring-ring m-0 max-h-64 overflow-auto overscroll-contain rounded-none border-0 bg-transparent p-3 font-mono text-xs leading-relaxed wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+    >
+      {text}
+    </pre>
+  );
+}
 
 export function ToolApprovalInterrupt({
   actionRequest,
@@ -336,16 +391,11 @@ export function ToolApprovalInterrupt({
             isLoading={isLoading}
           />
         ) : argFieldCount > 0 ? (
-          <pre
+          <ReviewArguments
             id={argsId}
-            role="region"
-            aria-label="Action arguments"
-            tabIndex={0}
+            text={argsAsJson}
             hidden={!argsExpanded}
-            className="focus-visible:ring-ring m-0 max-h-64 overflow-auto overscroll-contain rounded-none border-0 bg-transparent p-3 font-mono text-xs leading-relaxed wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-          >
-            {argsAsJson}
-          </pre>
+          />
         ) : null}
       </section>
 

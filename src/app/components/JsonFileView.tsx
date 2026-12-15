@@ -21,7 +21,15 @@ export function JsonFileView({
   rows,
   collapsed,
   toggle,
+  label = "Formatted JSON",
+  className,
+  id,
+  hidden,
 }: {
+  label?: string;
+  className?: string;
+  id?: string;
+  hidden?: boolean;
   rows: JsonLine[];
   collapsed: Set<number>;
   toggle: (index: number) => void;
@@ -35,9 +43,11 @@ export function JsonFileView({
 
   return (
     <pre
-      className="code-block file-code json-lines"
+      id={id}
+      hidden={hidden}
+      className={cn("code-block file-code json-lines", className)}
       role="region"
-      aria-label="Formatted JSON"
+      aria-label={label}
       tabIndex={0}
     >
       <code>

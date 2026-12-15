@@ -2624,3 +2624,42 @@
   color: var(--aptiv-action);
   font-weight: 600;
 }
+
+/* Use a single guide per branch, keeping space for values in narrow chat panes. */
+.tool-data-children {
+  margin: 0 0 0.375rem 0.46875rem;
+  padding-left: clamp(0.375rem, 2cqi, 1rem);
+  border-left: 1px solid var(--border);
+}
+
+.tool-data-children:focus-within,
+.tool-data-toggle:focus-visible + .tool-data-children {
+  border-color: var(--aptiv-action);
+}
+
+.tool-data-leaf {
+  display: grid;
+  align-items: baseline;
+  padding: 0.3125rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+@container data (min-width: 23rem) {
+  .tool-data-leaf {
+    grid-template-columns: minmax(0, 32%) minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tool-data-toggle:hover + .tool-data-children {
+    border-color: var(--aptiv-action);
+  }
+}
+
+@container data (max-width: 23rem) {
+  .tool-data-children .tool-data-children {
+    margin-left: 0.25rem;
+    padding-left: 0.25rem;
+  }
+}

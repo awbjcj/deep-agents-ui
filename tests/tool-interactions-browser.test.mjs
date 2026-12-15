@@ -164,6 +164,17 @@ test(
       const single = page.getByRole("article", {
         name: "Approval for update_ticket",
       });
+      const review = single.getByRole("region", { name: "Action arguments" });
+      const options = review.getByRole("button", {
+        name: /Collapse "options"/,
+      });
+      await options.press("Enter");
+      assert.equal(
+        await review.getByText('"open"', { exact: true }).count(),
+        0
+      );
+      await review.getByRole("button", { name: /Expand "options"/ }).click();
+      await review.getByText('"open"', { exact: true }).waitFor();
       await single.getByRole("button", { name: "Edit", exact: true }).click();
       const title = page.getByLabel("title (string)");
       const dimensions = (field) =>
