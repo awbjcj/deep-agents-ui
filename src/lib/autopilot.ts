@@ -96,6 +96,46 @@ export function buildAutopilotResume(
   return Object.fromEntries(entries);
 }
 
+function uniqueInterruptIds(
+  pending: readonly AutopilotInterrupt[]
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const { id } of pending)
+    if (typeof id === "string") counts.set(id, (counts.get(id) ?? 0) + 1);
+  return new Set(
+    Array.from(counts.entries())
+      .filter(([, count]) => count === 1)
+      .map(([id]) => id)
+  );
+}
+
+/**
+ * Compute per-action Allow-reads coverage across pending interrupts using the
+ * same unique-ID and approval-permission rules as automatic resumption.
+ */
+export function coveredReadActions(
+  pending: readonly AutopilotInterrupt[],
+  readTools?: ReadonlySet<string>
+): Map<AutopilotInterrupt, boolean[]> {
+  const coverage = new Map<AutopilotInterrupt, boolean[]>();
+  if (!readTools) return coverage;
+  const uniqueIds = uniqueInterruptIds(pending);
+  for (const item of pending) {
+    if (typeof item.id !== "string" || !uniqueIds.has(item.id)) continue;
+    try {
+      coverage.set(
+        item,
+        actionApprovalPermissions(item).map(
+          ({ name, canApprove }) => canApprove && readTools.has(name)
+        )
+      );
+    } catch {
+      // Reviews outside the automatic approval contract remain manual.
+    }
+  }
+  return coverage;
+}
+
 /**
  * Approve only interrupts whose every action is a read-only tool.
  *
@@ -107,11 +147,9 @@ export function buildReadOnlyResume(
   readTools: ReadonlySet<string>
 ): Record<string, ResumeInterruptValue> {
   const entries: [string, ResumeInterruptValue][] = [];
-  const counts = new Map<string, number>();
-  for (const { id } of pending)
-    if (typeof id === "string") counts.set(id, (counts.get(id) ?? 0) + 1);
+  const uniqueIds = uniqueInterruptIds(pending);
   for (const item of pending) {
-    if (typeof item.id !== "string" || counts.get(item.id) !== 1) continue;
+    if (typeof item.id !== "string" || !uniqueIds.has(item.id)) continue;
     let names: string[];
     try {
       names = approvableActionNames(item);

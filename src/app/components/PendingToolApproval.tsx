@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Clock3 } from "lucide-react";
-import { actionApprovalPermissions } from "@/lib/autopilot";
+import { coveredReadActions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
@@ -24,7 +24,7 @@ import type {
 
 function reviewGroup(
   interrupt: ApprovalInterrupt,
-  readTools?: ReadonlySet<string>
+  coveredReads?: readonly boolean[]
 ) {
   const value = interrupt.value as
     Partial<ToolApprovalInterruptData> | undefined;
@@ -97,18 +97,8 @@ function reviewGroup(
       });
     }
   }
-  let coveredReads = actions.map(() => false);
-  if (readTools) {
-    try {
-      coveredReads = actionApprovalPermissions(interrupt).map(
-        ({ name, canApprove }) => canApprove && readTools.has(name)
-      );
-    } catch {
-      // A review outside the automatic approval contract stays manual.
-    }
-  }
   return {
-    coveredReads,
+    coveredReads: coveredReads ?? actions.map(() => false),
     id: interrupt.id,
     key: approvalReviewKey(interrupt),
     interrupt,
@@ -274,8 +264,9 @@ export function PendingToolApprovals({
   onSubmit: SubmitReview;
 }) {
   const [reviewTogether, setReviewTogether] = useState(false);
+  const readCoverage = coveredReadActions(interrupts, readTools);
   const groups = interrupts
-    .map((item) => reviewGroup(item, readTools))
+    .map((item) => reviewGroup(item, readCoverage.get(item)))
     .filter((group) => group !== null);
   const inFlightGroups = groups.filter(
     (group) => submittingIds.includes(group.id) || queuedIds.includes(group.id)
