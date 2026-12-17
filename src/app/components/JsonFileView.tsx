@@ -1,8 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
-import type { JsonLine } from "@/lib/json-file-preview";
+import { FILE_PREVIEW_CHARACTERS } from "@/lib/file-preview";
+import { jsonLines, type JsonLine } from "@/lib/json-file-preview";
+import { useJsonFolds } from "@/app/hooks/useJsonFolds";
 import { cn } from "@/lib/utils";
 
 function tokenClass(value: string) {
@@ -17,23 +19,80 @@ function childCount(row: JsonLine) {
   return `${row.children} ${unit}${row.children === 1 ? "" : "s"}`;
 }
 
-export function JsonFileView({
-  rows,
-  collapsed,
-  toggle,
-  label = "Formatted JSON",
-  className,
-  id,
-  hidden,
-}: {
+interface JsonFileViewSharedProps {
   label?: string;
   className?: string;
+  fallbackClassName?: string;
   id?: string;
   hidden?: boolean;
-  rows: JsonLine[];
-  collapsed: Set<number>;
-  toggle: (index: number) => void;
-}) {
+}
+
+type JsonFileViewProps = JsonFileViewSharedProps &
+  (
+    | {
+        rows: JsonLine[];
+        collapsed: Set<number>;
+        toggle: (index: number) => void;
+        text?: undefined;
+        requireNested?: undefined;
+      }
+    | {
+        text: string;
+        requireNested?: boolean;
+        rows?: undefined;
+        collapsed?: undefined;
+        toggle?: undefined;
+      }
+  );
+
+export const JsonFileView = React.memo(function JsonFileView({
+  rows: controlledRows,
+  collapsed: controlledCollapsed,
+  toggle: controlledToggle,
+  text,
+  requireNested = false,
+  label = "Formatted JSON",
+  className,
+  fallbackClassName,
+  id,
+  hidden,
+}: JsonFileViewProps) {
+  const parsedRows = useMemo(() => {
+    if (controlledRows !== undefined) return controlledRows;
+    if (
+      text === undefined ||
+      text.length > FILE_PREVIEW_CHARACTERS ||
+      (requireNested && !text.includes("\n    "))
+    ) {
+      return null;
+    }
+    return jsonLines(text);
+  }, [controlledRows, text, requireNested]);
+  const internalFolds = useJsonFolds(
+    controlledCollapsed !== undefined ? null : parsedRows
+  );
+  const rows = parsedRows;
+  const collapsed = controlledCollapsed ?? internalFolds.collapsed;
+  const toggle = controlledToggle ?? internalFolds.toggle;
+
+  if (!rows) {
+    return (
+      <pre
+        id={id}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        hidden={hidden}
+        className={cn(
+          "code-block focus-visible:ring-ring m-0 overflow-auto rounded-none border-none p-3 font-mono text-xs leading-6 wrap-anywhere whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset",
+          fallbackClassName
+        )}
+      >
+        {text ?? ""}
+      </pre>
+    );
+  }
+
   const visible = [];
   for (let i = 0; i < rows.length; i++) {
     visible.push(i);
@@ -109,4 +168,4 @@ export function JsonFileView({
       </code>
     </pre>
   );
-}
+});

@@ -3,6 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readableToolResult } from "../src/lib/tool-result.ts";
+import { toolData } from "../src/lib/tool-data.ts";
 import { LOG_TOOL_LABELS } from "../src/lib/log-tool-labels.ts";
 import { ReadableToolResult } from "../src/app/components/ReadableToolResult.tsx";
 
@@ -267,4 +268,31 @@ test("deep and wide tool data stay bounded and leave room for later fields", () 
   assert.match(html, /Open Raw result/);
   assert.doesNotMatch(html, /deep tail/);
   assert.ok((html.match(/>sample</g) ?? []).length < 250);
+});
+
+test("compact tool data falls back from empty path to name, formats root numbers, and exposes metadata via aria-describedby", () => {
+  const renamed = toolData(
+    [{ path: "", name: "signal_alpha", value: 42 }],
+    true
+  );
+  assert.equal(renamed.fields[0].label, "signal_alpha");
+
+  const rootNums = toolData(
+    Array.from({ length: 60 }, (_, index) => index),
+    true
+  );
+  assert.ok(rootNums.numericSummary?.startsWith("0, 1, 2"));
+  assert.match(rootNums.numericSummary ?? "", /see raw result/);
+
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: { results: [1, 2] } },
+    })
+  );
+  const describedBy = html.match(/aria-describedby="([^"]+)"/);
+  assert.ok(
+    describedBy,
+    "toggle button should expose metadata via aria-describedby"
+  );
+  assert.match(html, new RegExp(`id="${describedBy[1]}"[^>]*>2 items<`));
 });

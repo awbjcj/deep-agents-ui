@@ -12,6 +12,7 @@ import {
   markdownPreviewContent,
 } from "@/app/utils/artifactPreview";
 import { JsonFileView } from "./JsonFileView";
+import { useJsonFolds } from "@/app/hooks/useJsonFolds";
 import { MarkdownContent } from "./MarkdownContent";
 import { ThemedSyntaxHighlighter } from "./ThemedSyntaxHighlighter";
 
@@ -93,13 +94,7 @@ export const FileContentView = React.memo(function FileContentView({
     () => (json && !json.invalid ? jsonLines(json.text) : null),
     [json]
   );
-  // Line numbers belong to one snapshot. A live update can move every key.
-  const [folds, setFolds] = useState({ rows, collapsed: new Set<number>() });
-  if (folds.rows !== rows) setFolds({ rows, collapsed: new Set() });
-  const { collapsed } = folds;
-  const branches =
-    rows?.flatMap((row, i) => (i > 0 && row.end !== undefined ? [i] : [])) ??
-    [];
+  const { collapsed, branches, toggle, toggleAll } = useJsonFolds(rows);
   const foldAction = collapsed.size ? "Expand all" : "Collapse all";
   const formatted = !showSource && json && !json.invalid;
   const document = isMarkdown && !showSource;
@@ -116,14 +111,10 @@ export const FileContentView = React.memo(function FileContentView({
     : language === "text"
       ? "Plain text"
       : language.toUpperCase();
-  const lineCount = text.split("\n").length;
-
-  function toggle(index: number) {
-    const next = new Set(collapsed);
-    if (next.has(index)) next.delete(index);
-    else next.add(index);
-    setFolds({ rows, collapsed: next });
-  }
+  const lineCount = useMemo(
+    () => (formatted && rows ? rows.length : text.split("\n").length),
+    [formatted, rows, text]
+  );
 
   return (
     <div className="border-border bg-card @container flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border">
@@ -165,12 +156,7 @@ export const FileContentView = React.memo(function FileContentView({
                 variant="ghost"
                 size="sm"
                 className="ml-auto text-xs"
-                onClick={() =>
-                  setFolds({
-                    rows,
-                    collapsed: collapsed.size ? new Set() : new Set(branches),
-                  })
-                }
+                onClick={toggleAll}
                 aria-label={foldAction}
                 title={foldAction}
               >

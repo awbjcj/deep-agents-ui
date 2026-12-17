@@ -8,6 +8,7 @@ import {
   fileContentToText,
   imageMimeForPath,
 } from "@/lib/uploads";
+import { fileMetadata } from "@/lib/file-downloads";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import {
@@ -157,6 +158,7 @@ export function FilesPopover({
                   ) : (
                     <FileTypeIcon
                       path={filePath}
+                      mimeType={fileMetadata(files[file]).mimeType}
                       className="size-16 [&_svg]:size-7"
                     />
                   )}

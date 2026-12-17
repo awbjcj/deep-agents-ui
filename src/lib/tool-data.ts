@@ -14,6 +14,21 @@ export interface ToolGroup {
   list: boolean;
   count: number;
   fields: ToolField[];
+  numericSummary?: string;
+}
+
+function formatCompactNumbers(value: unknown): string | undefined {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every((entry) => typeof entry === "number")
+  ) {
+    return undefined;
+  }
+  return (
+    value.slice(0, MAX_ENTRIES).join(", ") +
+    (value.length > MAX_ENTRIES ? " … (see raw result)" : "")
+  );
 }
 
 export function toolData(value: object, compact: boolean): ToolGroup {
@@ -24,7 +39,9 @@ export function toolData(value: object, compact: boolean): ToolGroup {
     const keys = list ? null : Object.keys(data);
     const count = Array.isArray(data) ? data.length : keys!.length;
     const fields: ToolField[] = [];
-    if (depth >= MAX_DEPTH) return { list, count, fields };
+    const numericSummary =
+      compact && depth === 0 ? formatCompactNumbers(data) : undefined;
+    if (depth >= MAX_DEPTH) return { list, count, fields, numericSummary };
 
     // Reserve space for siblings before descending into large branches.
     const limit = Math.min(count, MAX_ENTRIES, remaining);
@@ -45,7 +62,8 @@ export function toolData(value: object, compact: boolean): ToolGroup {
         !Array.isArray(item)
       ) {
         const record = item as Record<string, unknown>;
-        const identity = typeof record.path === "string" ? "path" : "name";
+        const identity =
+          typeof record.path === "string" && record.path ? "path" : "name";
         const title = record[identity];
         if (typeof title === "string" && title) {
           label = title;
@@ -54,15 +72,9 @@ export function toolData(value: object, compact: boolean): ToolGroup {
           item = Object.keys(details).length ? details : undefined;
         }
       }
-      if (
-        compact &&
-        Array.isArray(item) &&
-        item.length &&
-        item.every((entry) => typeof entry === "number")
-      ) {
-        item =
-          item.slice(0, MAX_ENTRIES).join(", ") +
-          (item.length > MAX_ENTRIES ? " … (see raw result)" : "");
+      if (compact) {
+        const summary = formatCompactNumbers(item);
+        if (summary !== undefined) item = summary;
       }
       fields.push({
         key,
@@ -72,7 +84,7 @@ export function toolData(value: object, compact: boolean): ToolGroup {
           item && typeof item === "object" ? group(item, depth + 1) : undefined,
       });
     }
-    return { list, count, fields };
+    return { list, count, fields, numericSummary };
   }
   return group(value, 0);
 }

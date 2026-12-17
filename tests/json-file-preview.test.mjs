@@ -3,6 +3,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FileContentView } from "../src/app/components/FileContentView.tsx";
+import { JsonFileView } from "../src/app/components/JsonFileView.tsx";
 import { jsonFilePreview, jsonLines } from "../src/lib/json-file-preview.ts";
 import { FILE_PREVIEW_CHARACTERS } from "../src/lib/file-preview.ts";
 
@@ -119,4 +120,44 @@ test("JSON rows pair containers without changing keys, escapes or numeric text",
   );
   assert.equal(jsonLines(text.slice(0, -2))[0].end, undefined);
   assert.equal(jsonLines("0,\n".repeat(5000)), null);
+});
+
+test("JsonFileView self-manages bounded nested folding and falls back to plain pre when oversized or flat", () => {
+  const nested = JSON.stringify({ filter: { space: "Engineering" } }, null, 2);
+  const nestedHtml = renderToStaticMarkup(
+    React.createElement(JsonFileView, {
+      text: nested,
+      label: "Raw tool input",
+      requireNested: true,
+    })
+  );
+  assert.match(nestedHtml, /aria-label="Raw tool input"/);
+  assert.match(nestedHtml, /class="json-fold"/);
+  const stripped = nestedHtml
+    .replace(/<span class="json-line"[^>]*>/g, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&quot;/g, '"')
+    .trim();
+  assert.deepEqual(JSON.parse(stripped), { filter: { space: "Engineering" } });
+
+  const flat = JSON.stringify({ query: "simple" }, null, 2);
+  const flatHtml = renderToStaticMarkup(
+    React.createElement(JsonFileView, {
+      text: flat,
+      label: "Action arguments",
+      requireNested: true,
+    })
+  );
+  assert.match(flatHtml, /aria-label="Action arguments"/);
+  assert.doesNotMatch(flatHtml, /class="json-fold"/);
+
+  const oversized = `{"big":"${"x".repeat(FILE_PREVIEW_CHARACTERS)}"}`;
+  const oversizedHtml = renderToStaticMarkup(
+    React.createElement(JsonFileView, {
+      text: oversized,
+      label: "Raw tool input",
+    })
+  );
+  assert.doesNotMatch(oversizedHtml, /class="json-fold"/);
+  assert.match(oversizedHtml, /big/);
 });

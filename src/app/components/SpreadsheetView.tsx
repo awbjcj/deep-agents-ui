@@ -311,7 +311,7 @@ export function SpreadsheetView({
                   {row.map((cell, column) => (
                     <td
                       key={column}
-                      className="max-w-[min(40rem,75vw)] border-r border-b px-3 py-2 align-top wrap-anywhere whitespace-pre-wrap last:border-r-0"
+                      className="border-border max-w-[min(40rem,75vw)] border-r border-b px-3 py-2 align-top wrap-anywhere whitespace-pre-wrap last:border-r-0"
                     >
                       {cell}
                     </td>

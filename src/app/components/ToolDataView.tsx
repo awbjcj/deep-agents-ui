@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { toolData, type ToolField, type ToolGroup } from "@/lib/tool-data";
 import { attachmentDisplayName } from "@/lib/uploads";
 import { useFileOpener } from "./FileOpener";
+import { JsonFileView } from "./JsonFileView";
 
 export function ArtifactButton({
   path,
@@ -87,8 +88,12 @@ function Value({
   );
 }
 
+function fieldKeyPath(parentKeyPath: string, key: string) {
+  return `${parentKeyPath}\0${key}`;
+}
+
 /** Input fields start folded. Output starts expanded for scanning. */
-export function ToolDataView({
+export const ToolDataView = React.memo(function ToolDataView({
   value,
   input = false,
   compact = false,
@@ -102,47 +107,86 @@ export function ToolDataView({
   const id = useId();
   const root = useMemo(() => toolData(value, compact), [value, compact]);
   const [raw, setRaw] = useState(false);
-  const [collapsed, setCollapsed] = useState(
-    () => new Set(input ? root.fields.map((_, i) => `${id}-${i}`) : [])
+  const rawJson = useMemo(
+    () => (raw ? JSON.stringify(value, null, 2) : ""),
+    [raw, value]
   );
+  const topInputKeys = useMemo(
+    () =>
+      input ? root.fields.map((field) => fieldKeyPath("", field.key)) : [],
+    [input, root]
+  );
+  const [foldState, setFoldState] = useState(() => ({
+    input,
+    seen: new Set(topInputKeys),
+    collapsed: new Set(topInputKeys),
+  }));
+  // Reconcile streaming/reordered keys by stable key path rather than index so
+  // late-arriving input keys start folded while existing user toggles survive.
+  let { collapsed } = foldState;
+  if (foldState.input !== input) {
+    const next = {
+      input,
+      seen: new Set(topInputKeys),
+      collapsed: new Set(topInputKeys),
+    };
+    setFoldState(next);
+    collapsed = next.collapsed;
+  } else if (
+    input &&
+    topInputKeys.some((keyPath) => !foldState.seen.has(keyPath))
+  ) {
+    const seen = new Set(foldState.seen);
+    const nextCollapsed = new Set(foldState.collapsed);
+    for (const keyPath of topInputKeys) {
+      if (!seen.has(keyPath)) {
+        seen.add(keyPath);
+        nextCollapsed.add(keyPath);
+      }
+    }
+    setFoldState({ input, seen, collapsed: nextCollapsed });
+    collapsed = nextCollapsed;
+  }
   const branches = useMemo(() => {
     const paths: string[] = [];
-    function visit(group: ToolGroup, parent: string) {
-      group.fields.forEach((field, i) => {
-        const path = `${parent}-${i}`;
-        if ((input && parent === id) || field.group?.count) paths.push(path);
-        if (field.group) visit(field.group, path);
+    function visit(group: ToolGroup, parentKeyPath: string, depth: number) {
+      group.fields.forEach((field) => {
+        const keyPath = fieldKeyPath(parentKeyPath, field.key);
+        if ((input && depth === 0) || field.group?.count) paths.push(keyPath);
+        if (field.group) visit(field.group, keyPath, depth + 1);
       });
     }
-    visit(root, id);
+    visit(root, "", 0);
     return paths;
-  }, [id, input, root]);
+  }, [input, root]);
   const title = input ? "Input" : "Output";
   const Icon = input ? ArrowUpRight : ArrowDownLeft;
   const rawLabel = input ? "Raw input" : "Raw result";
 
-  const canExpand = branches.some((path) => collapsed.has(path));
-  function toggle(path: string) {
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (!next.delete(path)) next.add(path);
-      return next;
+  const canExpand = branches.some((keyPath) => collapsed.has(keyPath));
+  function toggle(keyPath: string) {
+    setFoldState((current) => {
+      const next = new Set(current.collapsed);
+      if (!next.delete(keyPath)) next.add(keyPath);
+      return { ...current, collapsed: next };
     });
   }
   const action = canExpand ? "Expand all" : "Collapse all";
 
   function renderGroup(
     group: ToolGroup,
-    parent: string,
+    parentId: string,
+    parentKeyPath: string,
     depth: number
   ): React.ReactNode {
     return (
       <>
         {group.fields.map((field, index) => {
-          const path = `${parent}-${index}`;
+          const domId = `${parentId}-${index}`;
+          const keyPath = fieldKeyPath(parentKeyPath, field.key);
           const argument = input && depth === 0;
           const branch = field.group && field.group.count > 0;
-          const open = !collapsed.has(path);
+          const open = !collapsed.has(keyPath);
           const label = (
             <span
               className={cn(
@@ -156,7 +200,7 @@ export function ToolDataView({
           if (!branch && !argument) {
             return (
               <div
-                key={path}
+                key={keyPath}
                 className="tool-data-leaf"
               >
                 <span className="text-muted-foreground min-w-0">{label}</span>
@@ -171,7 +215,7 @@ export function ToolDataView({
           }
 
           return (
-            <div key={path}>
+            <div key={keyPath}>
               <button
                 type="button"
                 className={cn(
@@ -181,9 +225,10 @@ export function ToolDataView({
                     : "pointer-coarse:min-h-touch min-h-9"
                 )}
                 aria-label={field.label}
+                aria-describedby={`${domId}-meta`}
                 aria-expanded={open}
-                aria-controls={open ? path : undefined}
-                onClick={() => toggle(path)}
+                aria-controls={open ? domId : undefined}
+                onClick={() => toggle(keyPath)}
               >
                 <ChevronRight
                   aria-hidden
@@ -193,17 +238,20 @@ export function ToolDataView({
                   )}
                 />
                 {label}
-                <span className="text-muted-foreground ml-auto shrink-0 pr-2 text-xs font-normal tabular-nums">
+                <span
+                  id={`${domId}-meta`}
+                  className="text-muted-foreground ml-auto shrink-0 pr-2 text-xs font-normal tabular-nums"
+                >
                   {fieldType(field)}
                 </span>
               </button>
               {open && (
                 <div
-                  id={path}
+                  id={domId}
                   className="tool-data-children"
                 >
                   {branch && field.group ? (
-                    renderGroup(field.group, path, depth + 1)
+                    renderGroup(field.group, domId, keyPath, depth + 1)
                   ) : (
                     <div
                       role="region"
@@ -262,7 +310,12 @@ export function ToolDataView({
             aria-label={`${action} ${title.toLowerCase()}`}
             title={action}
             className="text-muted-foreground pointer-coarse:min-h-touch text-xs"
-            onClick={() => setCollapsed(new Set(canExpand ? [] : branches))}
+            onClick={() =>
+              setFoldState((current) => ({
+                ...current,
+                collapsed: new Set(canExpand ? [] : branches),
+              }))
+            }
           >
             {canExpand ? (
               <ChevronsUpDown aria-hidden />
@@ -287,29 +340,24 @@ export function ToolDataView({
         )}
       </div>
       {raw ? (
-        <pre
-          role="region"
-          aria-label="Raw tool input"
-          tabIndex={0}
-          className="code-block focus-visible:ring-ring m-0 max-h-80 overflow-auto rounded-none border-none p-3 font-mono text-xs leading-6 wrap-anywhere whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-        >
-          {JSON.stringify(value, null, 2)}
-        </pre>
+        <JsonFileView
+          text={rawJson}
+          label="Raw tool input"
+          requireNested
+          className="m-0 max-h-80 rounded-none border-none"
+          fallbackClassName="max-h-80"
+        />
       ) : (
         <div className="divide-border/70 divide-y px-2 py-1.5 @sm/data:px-3">
-          {compact &&
-          Array.isArray(value) &&
-          value.length > 0 &&
-          value.every((entry) => typeof entry === "number") ? (
+          {root.numericSummary !== undefined ? (
             <span className="block px-2 py-1 font-mono text-xs wrap-anywhere">
-              {root.fields.map((field) => field.value).join(", ")}
-              {root.fields.length < root.count && " … (see raw result)"}
+              {root.numericSummary}
             </span>
           ) : (
-            renderGroup(root, id, 0)
+            renderGroup(root, id, "", 0)
           )}
         </div>
       )}
     </div>
   );
-}
+});
