@@ -6,6 +6,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+import type { Root, RootContent } from "mdast";
 import type { Components } from "react-markdown";
 import type { MarkdownContentProps } from "./MarkdownContent";
 import { cn } from "@/lib/utils";
@@ -72,7 +73,21 @@ const PROSE_CLASS =
   // so all .katex-display instances share one source of truth.
   "[&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden";
 
-const REMARK_PLUGINS = [remarkGfm, remarkMath];
+/** GFM cells occupy one source line. Recognize only bare breaks inside them. */
+function remarkTableBreaks() {
+  function walk(parent: { children: RootContent[] }, inCell = false) {
+    parent.children.forEach((node, index) => {
+      if (inCell && node.type === "html" && /^<br\s*\/?>$/i.test(node.value)) {
+        parent.children[index] = { type: "break", position: node.position };
+      } else if ("children" in node) {
+        walk(node, inCell || node.type === "tableCell");
+      }
+    });
+  }
+  return (tree: Root) => walk(tree);
+}
+
+const REMARK_PLUGINS = [remarkGfm, remarkMath, remarkTableBreaks];
 const STREAMING_REMARK_PLUGINS = [...REMARK_PLUGINS, remarkStreamingEmphasis];
 // KaTeX renders malformed math inline in `errorColor` rather than throwing.
 // Pointing that at the theme token keeps malformed math legible on both themes
@@ -128,7 +143,7 @@ function safeImageSrc(value: unknown): string | undefined {
 }
 
 const INLINE_CODE_CLASS =
-  "rounded-sm border border-border/70 bg-muted/80 px-1.5 py-0.5 font-mono " +
+  "rounded-sm border border-border/70 bg-muted/80 px-1.5 py-0.5 font-mono not-italic " +
   "text-[0.95em] font-medium text-foreground wrap-anywhere";
 
 const CODE_BLOCK_STYLE: React.CSSProperties = {
