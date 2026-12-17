@@ -40,6 +40,18 @@ test("analysis limits reject inconsistent resource bounds before submission", ()
   );
 });
 
+test("preparation and model timeouts can be set independently", () => {
+  const settings = analysisSettingsSchema.parse({
+    limits: { job_timeout_seconds: 1800 },
+  });
+  const draft = toSettingsDraft(settings);
+  assert.equal(draft.limits.prepare_timeout_seconds, "7200");
+  draft.limits.prepare_timeout_seconds = "5400";
+  const { limits } = parseSettingsDraft(draft, settings, undefined);
+  assert.equal(limits.prepare_timeout_seconds, 5400);
+  assert.equal(limits.job_timeout_seconds, 1800);
+});
+
 test("engine settings keep the upgrade default and strict native limits", () => {
   const settings = analysisSettingsSchema.parse({});
   assert.equal(settings.default_engine, "copilot");

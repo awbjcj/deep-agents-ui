@@ -18,6 +18,7 @@ export const BYTES_PER_MB = 1_000_000;
 export type WorkerLimitKey =
   | "max_worker_jobs"
   | "max_queued_jobs"
+  | "prepare_timeout_seconds"
   | "job_timeout_seconds"
   | "workspace_idle_ttl_seconds"
   | "workspace_max_lifetime_seconds"
@@ -130,6 +131,13 @@ const WORKER_LIMIT_FIELDS: { [K in WorkerLimitKey]: LimitDefinition<K> } = {
     unit: "jobs",
     min: 0,
   },
+  prepare_timeout_seconds: {
+    key: "prepare_timeout_seconds",
+    label: "Preparation timeout",
+    description:
+      "Time to fetch source and dependencies before analysis begins.",
+    unit: "seconds",
+  },
   job_timeout_seconds: {
     key: "job_timeout_seconds",
     label: "Job timeout",
@@ -198,6 +206,7 @@ export const LIMIT_GROUPS: readonly LimitGroup[] = [
     fields: [
       WORKER_LIMIT_FIELDS.max_worker_jobs,
       WORKER_LIMIT_FIELDS.max_queued_jobs,
+      WORKER_LIMIT_FIELDS.prepare_timeout_seconds,
       WORKER_LIMIT_FIELDS.job_timeout_seconds,
     ],
   },
@@ -370,6 +379,10 @@ export function toSettingsDraft(saved: EngineSettings): SettingsFormDraft {
       max_queued_jobs: formatLimit(
         WORKER_LIMIT_FIELDS.max_queued_jobs,
         saved.limits.max_queued_jobs
+      ),
+      prepare_timeout_seconds: formatLimit(
+        WORKER_LIMIT_FIELDS.prepare_timeout_seconds,
+        saved.limits.prepare_timeout_seconds
       ),
       job_timeout_seconds: formatLimit(
         WORKER_LIMIT_FIELDS.job_timeout_seconds,
