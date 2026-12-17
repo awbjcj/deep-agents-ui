@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
+  TASK_FREQUENCIES,
+  TASK_FREQUENCY_LABELS,
+} from "@/lib/scheduled-task-contracts";
+import {
   scheduledTasksAPI,
   taskDate,
   type TaskInput,
@@ -78,9 +82,14 @@ export function TaskScheduleFields({
               update("frequency", e.target.value as TaskInput["frequency"])
             }
           >
-            <option value="once">Once</option>
-            <option value="daily">Every day</option>
-            <option value="weekly">Every week</option>
+            {TASK_FREQUENCIES.map((value) => (
+              <option
+                key={value}
+                value={value}
+              >
+                {TASK_FREQUENCY_LABELS[value]}
+              </option>
+            ))}
           </select>
         </label>
       </div>
@@ -135,15 +144,19 @@ export function TaskScheduleFields({
                 : "This task has no upcoming run. Choose a later time.")}
         </p>
       </div>
+      <p className="text-muted-foreground text-sm">
+        We email your account address one hour before each scheduled run and
+        when it finishes successfully.
+      </p>
       <details className="text-muted-foreground text-xs leading-relaxed">
         <summary className="focus-visible:outline-ring cursor-pointer py-2 focus-visible:outline focus-visible:outline-2">
           Missed runs and daylight saving time
         </summary>
         <p className="pt-2">
           Missed times count as one catch-up run. If the task or its chat is
-          busy, the agent skips that run. Daily and weekly tasks follow your
-          local time. When clocks move forward, a time that’s skipped won’t run.
-          When clocks move back, a repeated time runs once.
+          busy, the agent skips that run. Recurring tasks follow your local
+          time. When clocks move forward, a time that’s skipped won’t run. When
+          clocks move back, a repeated time runs once.
         </p>
       </details>
     </section>

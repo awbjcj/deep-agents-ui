@@ -1,4 +1,20 @@
 import { z } from "zod";
+import { APPROVAL_MODES } from "./approval-modes";
+
+export const TASK_FREQUENCIES = [
+  "once",
+  "daily",
+  "weekly",
+  "biweekly",
+] as const;
+export type TaskFrequency = (typeof TASK_FREQUENCIES)[number];
+
+export const TASK_FREQUENCY_LABELS: Record<TaskFrequency, string> = {
+  once: "Once",
+  daily: "Every day",
+  weekly: "Every week",
+  biweekly: "Every two weeks",
+};
 
 /** Validate server data once, before it enters the task UI or its cache. */
 export const taskInputSchema = z.object({
@@ -6,10 +22,10 @@ export const taskInputSchema = z.object({
   prompt: z.string().min(1),
   local_start: z.string(),
   timezone: z.string().min(1),
-  frequency: z.enum(["once", "daily", "weekly"]),
+  frequency: z.enum(TASK_FREQUENCIES),
   destination: z.enum(["new", "existing"]),
   thread_id: z.string().nullable(),
-  execution_mode: z.enum(["interactive", "autopilot"]),
+  execution_mode: z.enum(APPROVAL_MODES),
 });
 
 const instant = z

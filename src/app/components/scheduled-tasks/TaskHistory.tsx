@@ -1,4 +1,5 @@
 "use client";
+import { APPROVAL_MODE_COPY } from "@/lib/approval-modes";
 import { chatHref } from "@/lib/chat-links";
 import { useState } from "react";
 import Link from "next/link";
@@ -161,10 +162,7 @@ export function TaskHistory({
                       {run.spec.prompt}
                     </p>
                     <p className="text-muted-foreground mt-2 text-xs">
-                      {run.spec.execution_mode === "autopilot"
-                        ? "Autopilot"
-                        : "Interactive"}{" "}
-                      ·{" "}
+                      {APPROVAL_MODE_COPY[run.spec.execution_mode].label} ·{" "}
                       {run.spec.destination === "new"
                         ? "New chat"
                         : "Existing chat"}

@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { APPROVAL_MODES, APPROVAL_MODE_COPY } from "@/lib/approval-modes";
 import { canUseAutopilot } from "@/lib/autopilot";
 import {
   scheduledTasksAPI,
@@ -180,22 +181,24 @@ export function ScheduledTaskEditor({
                       )
                     }
                   >
-                    <option value="interactive">Interactive</option>
-                    <option
-                      value="autopilot"
-                      disabled={!canUseAutopilot(role)}
-                    >
-                      Autopilot (Allow All)
-                    </option>
+                    {APPROVAL_MODES.map((mode) => (
+                      <option
+                        key={mode}
+                        value={mode}
+                        disabled={
+                          mode === "autopilot" && !canUseAutopilot(role)
+                        }
+                      >
+                        {APPROVAL_MODE_COPY[mode].label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <p
                   id="task-mode-description"
                   className="text-muted-foreground text-sm leading-relaxed"
                 >
-                  {form.execution_mode === "autopilot"
-                    ? "Approves supported actions for you. The agent can still use only the tools your account allows."
-                    : "The agent waits when it needs your approval. Open the task’s chat to respond."}
+                  {APPROVAL_MODE_COPY[form.execution_mode].summary}
                   {!canUseAutopilot(role) &&
                     " Autopilot requires an administrator or developer account."}
                 </p>

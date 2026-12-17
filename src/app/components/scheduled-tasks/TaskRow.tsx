@@ -1,4 +1,6 @@
 "use client";
+import { APPROVAL_MODE_COPY } from "@/lib/approval-modes";
+import { TASK_FREQUENCY_LABELS } from "@/lib/scheduled-task-contracts";
 import { chatHref } from "@/lib/chat-links";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -26,12 +28,7 @@ export function TaskRow({
 }) {
   const active = task.active_run;
   const nextRun = task.status === "active" ? task.next_run_at : null;
-  const frequency =
-    task.frequency === "once"
-      ? "Once"
-      : task.frequency === "daily"
-        ? "Every day"
-        : "Every week";
+  const frequency = TASK_FREQUENCY_LABELS[task.frequency];
   return (
     <article className="border-border bg-card min-w-0 border-b px-4 py-5 last:border-b-0 sm:px-6">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-8">
@@ -66,11 +63,7 @@ export function TaskRow({
                 </Link>
               )}
             </span>
-            <span>
-              {task.execution_mode === "autopilot"
-                ? "Autopilot (Allow All)"
-                : "Interactive"}
-            </span>
+            <span>{APPROVAL_MODE_COPY[task.execution_mode].label}</span>
           </p>
         </div>
         <dl className="min-w-0 space-y-2 text-sm">
