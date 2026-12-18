@@ -11,6 +11,7 @@ import { v4 as uuidv4 } from "uuid";
 import { toast } from "sonner";
 import {
   ACCEPT_ATTR,
+  LOG_UPLOAD_EXTS,
   UPLOAD_MAX_MB,
   UPLOAD_MAX_PER_SEND,
   deleteUpload,
@@ -280,7 +281,7 @@ export function useAttachments({
         }
         const ext = extOf(file.name);
         if (!ALL_EXTS.has(ext)) {
-          if (ext === ".mf4" || ext === ".log") {
+          if (ext === "mf4" || ext === "log") {
             toast.error(`Unsupported chat upload: ${file.name}`, {
               description:
                 "Analyze MF4 and LOG recordings via an Aspera Shares link or Jira ticket.",
@@ -297,10 +298,10 @@ export function useAttachments({
         if (file.size > uploadMaxMb * 1_000_000) {
           toast.error(
             `Too large (>${uploadMaxMb} MB): ${file.name}`,
-            ext === ".mat"
+            LOG_UPLOAD_EXTS.includes(ext)
               ? {
                   description:
-                    "For larger MAT recordings, paste an Aspera Shares link or attach via Jira.",
+                    "For larger files, paste an Aspera Shares link or attach via Jira.",
                 }
               : undefined
           );
@@ -478,11 +479,12 @@ export function useAttachments({
         const meta = it.meta;
         const path =
           meta.artifact_path ?? meta.state_files_key ?? meta.filename;
+        const ext = extOf(meta.filename);
         const detail =
           meta.kind === "image"
             ? undefined
-            : extOf(meta.filename) === "mat"
-              ? `MAT recording, ${meta.byte_size} bytes`
+            : LOG_UPLOAD_EXTS.includes(ext)
+              ? `${ext.toUpperCase()} ${ext === "mat" ? "recording" : "file"}, ${meta.byte_size} bytes`
               : `${meta.markdown_chars} chars` +
                 (meta.engine ? `, engine=${meta.engine}` : "");
         const imageUrl =

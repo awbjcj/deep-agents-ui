@@ -46,6 +46,7 @@ test(
             build.onLoad({ filter: /[\\/]lib[\\/]uploads\.ts$/ }, () => ({
               loader: "ts",
               contents: `
+              export const LOG_UPLOAD_EXTS = ${JSON.stringify(uploads.LOG_UPLOAD_EXTS)};
               export const ACCEPT_ATTR = ${JSON.stringify(uploads.ACCEPT_ATTR)};
               export const SUPPORTED_DOC_EXTS = ${JSON.stringify(uploads.SUPPORTED_DOC_EXTS)};
               export const SUPPORTED_IMAGE_EXTS = ${JSON.stringify(uploads.SUPPORTED_IMAGE_EXTS)};
@@ -66,6 +67,9 @@ test(
                   }, { once: true });
                 });
                 const state_files_key = file.name === 'missing-path.png' ? null : file.name;
+                if (LOG_UPLOAD_EXTS.includes(file.name.split('.').at(-1).toLowerCase())) {
+                  return { filename: file.name, kind: 'document', state_files_key, byte_size: file.size, markdown_chars: 0 };
+                }
                 return { filename: file.name, kind: 'image', state_files_key, image: { media_type: 'image/png', data_b64: 'AAAA' } };
               }
               export async function deleteUpload(thread, path) {
@@ -327,6 +331,32 @@ test(
         ["A", "capture.MAT"],
         ["A", "at-limit.pdf"],
       ]);
+      await reset();
+      const logs = ["data.ZIP", "data.7z", "run.asc", "run.BLF", "line.dbc"];
+      await page.evaluate(
+        (names) =>
+          window.attachments.addFiles(
+            names.map((name) => new File(["abc"], name))
+          ),
+        logs
+      );
+      for (const name of logs) {
+        await page.waitForFunction(
+          (name) =>
+            window.pending.length === 1 && window.started.at(-1)?.[1] === name,
+          name
+        );
+        await settle();
+      }
+      await page.waitForFunction(() => !window.attachments.hasUploading);
+      assert.deepEqual(
+        await page.evaluate(() =>
+          window.attachments
+            .prepareAttachments()
+            .attachments.map((file) => file.detail)
+        ),
+        ["ZIP", "7Z", "ASC", "BLF", "DBC"].map((ext) => `${ext} file, 3 bytes`)
+      );
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
