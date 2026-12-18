@@ -80,13 +80,16 @@ export function ScheduledTasks({
               </span>
               Scheduled tasks
             </h1>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <Button
                 variant="ghost"
-                className="size-11 shrink-0"
+                className="size-11 shrink-0 aria-disabled:pointer-events-none aria-disabled:opacity-50"
                 aria-label="Refresh tasks"
                 aria-busy={refreshing}
-                onClick={() => void refresh()}
+                aria-disabled={refreshing || undefined}
+                onClick={() => {
+                  if (!refreshing) void refresh();
+                }}
               >
                 <RefreshCw
                   className={
@@ -97,7 +100,7 @@ export function ScheduledTasks({
               </Button>
               <Button
                 ref={newTask}
-                className="min-h-11"
+                className="min-h-11 flex-1 sm:flex-none"
                 onClick={() => open({ kind: "edit", task: null })}
               >
                 <Plus
@@ -166,13 +169,13 @@ export function ScheduledTasks({
               className="size-14 rounded-2xl bg-(--feature-surface) p-3.5 text-(--feature-ink)"
               aria-hidden="true"
             />
-            <p className="text-sm font-medium">
+            <p className="text-foreground m-0 text-base font-semibold">
               {offset ? "No tasks on this page" : "No scheduled tasks yet"}
             </p>
             <p className="m-0 max-w-sm text-sm leading-relaxed">
               {offset
                 ? "Go back to the previous page to see your tasks."
-                : "Select New task. Tell the agent what to do, when to run, and which chat to use."}
+                : "Select New task to choose what the agent should do, when to run it, and which chat to use."}
             </p>
           </div>
         )}

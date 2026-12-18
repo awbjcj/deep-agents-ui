@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   MIN_PASSWORD_LENGTH,
   validateLogin,
+  validatePasswordReset,
   validateRegistration,
   validateVerificationCode,
 } from "../src/lib/auth-validation.ts";
@@ -100,4 +101,29 @@ test("verification codes must be exactly six digits", () => {
   for (const bad of ["", "12345", "1234567", "12a456"]) {
     assert.equal(fieldOf(validateVerificationCode(bad)), "verificationCode");
   }
+});
+
+test("password reset validation checks length and confirmation match", () => {
+  assert.equal(
+    validatePasswordReset({
+      password: "correct-horse",
+      confirmPassword: "correct-horse",
+    }),
+    null
+  );
+  assert.equal(
+    fieldOf(
+      validatePasswordReset({ password: "short", confirmPassword: "short" })
+    ),
+    "password"
+  );
+  assert.equal(
+    fieldOf(
+      validatePasswordReset({
+        password: "correct-horse",
+        confirmPassword: "different-horse",
+      })
+    ),
+    "confirmPassword"
+  );
 });

@@ -604,7 +604,13 @@ export const ChatComposer = React.memo<ChatComposerProps>(
             e.preventDefault();
             fileDragDepth.current = 0;
             setIsDragging(false);
-            if (attachmentsDisabled) return;
+            if (attachmentsDisabled) {
+              toast.info(
+                fileUnavailableReason ??
+                  "Attachments are unavailable right now."
+              );
+              return;
+            }
             const dropped = Array.from(e.dataTransfer.files);
             if (dropped.length) addFiles(dropped);
           }}
@@ -663,6 +669,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
           <AttachmentsRow
             items={attachments}
             onRemove={handleRemoveAttachment}
+            onFocusComposer={focusComposer}
             disabled={submitting}
           />
           <ReferenceInput
@@ -702,11 +709,7 @@ export const ChatComposer = React.memo<ChatComposerProps>(
               />
               <AttachMenu
                 disabled={attachmentsDisabled}
-                disabledReason={
-                  !attachmentsEnabled
-                    ? "Attachments have been disabled by an administrator"
-                    : undefined
-                }
+                disabledReason={fileUnavailableReason ?? undefined}
                 fileCount={fileKeysCount}
                 onUpload={() => fileInputRef.current?.click()}
                 onReference={() => setReferenceDialogOpen(true)}

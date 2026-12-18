@@ -369,11 +369,11 @@ test(
         assert.equal(first.y === second.y, panelWidth === 620);
       }
       await logWelcome
-        .getByRole("button", { name: "Plot signals for Jira" })
+        .getByRole("button", { name: "Plot signals or perception" })
         .click();
       assert.match(
         await message.inputValue(),
-        /Plot .* from .*Aspera Shares URL.*Jira comment draft/
+        /Plot .* from .*MAT or MF4 filename.*Jira comment draft/
       );
       await context.close();
       assert.deepEqual(pageErrors, []);

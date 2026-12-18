@@ -43,6 +43,21 @@ export function validateLogin(input: {
   return null;
 }
 
+export function validatePasswordReset(input: {
+  password: string;
+  confirmPassword: string;
+}): AuthFieldError | null {
+  const passwordError = newPasswordError(input.password);
+  if (passwordError) return { field: "password", message: passwordError };
+  if (input.password !== input.confirmPassword) {
+    return {
+      field: "confirmPassword",
+      message: "Passwords don’t match. Re-enter the same password.",
+    };
+  }
+  return null;
+}
+
 export function validateRegistration(input: {
   username: string;
   normalizedEmail: string;
@@ -60,14 +75,8 @@ export function validateRegistration(input: {
   if (!isAllowedRegistrationEmail(input.normalizedEmail)) {
     return { field: "email", message: ALLOWED_EMAIL_ERROR_MESSAGE };
   }
-  const passwordError = newPasswordError(input.password);
-  if (passwordError) return { field: "password", message: passwordError };
-  if (input.password !== input.confirmPassword) {
-    return {
-      field: "confirmPassword",
-      message: "Passwords don’t match. Re-enter the same password.",
-    };
-  }
+  const passwordError = validatePasswordReset(input);
+  if (passwordError) return passwordError;
   if (input.requireInvitationCode && !input.invitationCode.trim()) {
     return {
       field: "invitationCode",

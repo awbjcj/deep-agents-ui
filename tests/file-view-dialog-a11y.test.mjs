@@ -29,3 +29,13 @@ test("source images download with their displayed source filename", async () => 
   assert.match(source, /const displayName =\s*sourceImage\?\.filename/);
   assert.match(source, /saveBlob\([\s\S]*?displayName\s*\)/);
 });
+
+test("file view dialog tailors description for image and binary files", async () => {
+  const source = await readFile(
+    new URL("../src/app/components/FileViewDialog.tsx", import.meta.url),
+    "utf8"
+  );
+
+  assert.match(source, /View or download \$\{displayName\}/);
+  assert.match(source, /Download \$\{displayName\}/);
+});

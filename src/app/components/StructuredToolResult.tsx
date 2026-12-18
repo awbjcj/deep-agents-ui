@@ -154,7 +154,7 @@ export function StructuredToolResult({
                     key={i}
                     variant="outline"
                     size="sm"
-                    className="h-auto max-w-full text-left wrap-break-word whitespace-normal"
+                    className="min-h-touch h-auto max-w-full py-2 text-left wrap-break-word whitespace-normal"
                     disabled={disabled || !onUseSuggestion}
                     onClick={() => onUseSuggestion?.(item)}
                   >

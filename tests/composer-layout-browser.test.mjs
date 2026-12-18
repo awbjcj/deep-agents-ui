@@ -118,10 +118,13 @@ test(
         name: "Background jobs",
         exact: true,
       });
-      const hint = page.getByText(
-        "$ skills · @ files · Enter send · Shift+Enter newline",
-        { exact: true }
-      );
+      const hint = page.locator(".composer-surface .composer-keys");
+      const labels = [
+        "$ Skills",
+        "@ Mention files",
+        "Shift+Enter New line",
+        "Enter Send",
+      ];
       await input.waitFor();
       await approvalMode.waitFor();
       for (const key of ["ArrowDown", "ArrowUp"]) {
@@ -164,6 +167,18 @@ test(
         0
       );
       await hint.waitFor();
+      assert.deepEqual(
+        await hint.locator(":scope > span").allTextContents(),
+        labels
+      );
+      assert.equal(
+        await hint
+          .locator("kbd")
+          .evaluateAll(
+            (keys) => new Set(keys.map((key) => key.offsetHeight)).size
+          ),
+        1
+      );
       await input.fill("Keep this draft");
       assert.equal(await hint.isVisible(), true);
       await input.press("Shift+Enter");
@@ -215,9 +230,12 @@ test(
         if (await shortcuts.isVisible()) {
           await shortcuts.click();
           await page.getByRole("tooltip").waitFor();
-          assert.match(
-            await page.getByRole("tooltip").innerText(),
-            /Shift\+Enter newline/
+          assert.deepEqual(
+            await page
+              .getByRole("tooltip")
+              .locator(".composer-keys > span")
+              .allTextContents(),
+            labels
           );
           await page.keyboard.press("Escape");
           await page.getByRole("tooltip").waitFor({ state: "hidden" });

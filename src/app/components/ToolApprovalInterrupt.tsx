@@ -22,6 +22,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { MarkdownContent } from "@/app/components/MarkdownContent";
 
+import { JsonFileView } from "./JsonFileView";
 import { ApprovalArgumentEditor } from "./ApprovalArgumentEditor";
 import { argumentDrafts, parseArgumentDrafts } from "@/lib/approval-fields";
 
@@ -43,6 +44,9 @@ const DESCRIPTION_PROSE_OVERRIDES =
   "text-sm leading-6 [&_p]:mb-2! [&_p:last-child]:mb-0! [&_ul]:my-2! [&_ol]:my-2! " +
   "[&_pre]:my-2! [&_pre]:rounded-md! [&_h1]:text-base! [&_h2]:text-sm! [&_h3]:text-sm! " +
   "[&_h1]:mt-0! [&_h2]:mt-0! [&_h3]:mt-0! [&_h1]:mb-2! [&_h2]:mb-2! [&_h3]:mb-2!";
+
+const REVIEW_ARGUMENT_FALLBACK_CLASS =
+  "max-h-64 overscroll-contain border-0 bg-transparent leading-relaxed wrap-break-word";
 
 export function ToolApprovalInterrupt({
   actionRequest,
@@ -336,16 +340,15 @@ export function ToolApprovalInterrupt({
             isLoading={isLoading}
           />
         ) : argFieldCount > 0 ? (
-          <pre
+          <JsonFileView
             id={argsId}
-            role="region"
-            aria-label="Action arguments"
-            tabIndex={0}
+            text={argsAsJson}
             hidden={!argsExpanded}
-            className="focus-visible:ring-ring m-0 max-h-64 overflow-auto overscroll-contain rounded-none border-0 bg-transparent p-3 font-mono text-xs leading-relaxed wrap-anywhere wrap-break-word whitespace-pre-wrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
-          >
-            {argsAsJson}
-          </pre>
+            label="Action arguments"
+            requireNested
+            className="max-h-64 overscroll-contain rounded-none"
+            fallbackClassName={REVIEW_ARGUMENT_FALLBACK_CLASS}
+          />
         ) : null}
       </section>
 
@@ -397,7 +400,10 @@ export function ToolApprovalInterrupt({
               onClick={handleEdit}
               disabled={isLoading || hasErrors}
             >
-              <Check size={14} />
+              <Check
+                size={14}
+                aria-hidden="true"
+              />
               {isLoading
                 ? "Saving..."
                 : onDecisionChange
@@ -439,7 +445,10 @@ export function ToolApprovalInterrupt({
                 disabled={isLoading}
                 className="text-error hover:border-error hover:bg-error-primary hover:text-error"
               >
-                <X size={14} />
+                <X
+                  size={14}
+                  aria-hidden="true"
+                />
                 Reject
               </Button>
             )}
@@ -451,7 +460,10 @@ export function ToolApprovalInterrupt({
                 onClick={startEditing}
                 disabled={isLoading}
               >
-                <Pencil size={14} />
+                <Pencil
+                  size={14}
+                  aria-hidden="true"
+                />
                 Edit
               </Button>
             )}
@@ -462,7 +474,10 @@ export function ToolApprovalInterrupt({
                 onClick={handleApprove}
                 disabled={isLoading}
               >
-                <Check size={14} />
+                <Check
+                  size={14}
+                  aria-hidden="true"
+                />
                 {isLoading ? "Approving..." : "Approve"}
               </Button>
             )}

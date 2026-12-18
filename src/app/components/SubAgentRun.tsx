@@ -25,6 +25,7 @@ import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
 import { ResponseRatingBar } from "./ResponseRatingBar";
 import { RunStatus } from "./RunStatus";
 import { SubAgentIndicator } from "./SubAgentIndicator";
+import { ToolDataView } from "./ToolDataView";
 import { ToolCallBox } from "./ToolCallBox";
 
 const EMPTY_MESSAGES: Message[] = [];
@@ -108,12 +109,23 @@ export const SubAgentRun = memo(function SubAgentRun({
 
   const activity = (expanded || view !== null) && (
     <div className="min-w-0 space-y-4 p-4 sm:p-6">
-      <div>
-        <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-          Input
-        </h4>
-        <MarkdownContent content={extractSubAgentContent(subAgent.input)} />
-      </div>
+      {Object.values(subAgent.input).some(
+        (value) => value !== null && typeof value === "object"
+      ) &&
+      !subAgent.input.description &&
+      !subAgent.input.prompt ? (
+        <ToolDataView
+          value={subAgent.input}
+          input
+        />
+      ) : (
+        <div>
+          <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
+            Input
+          </h4>
+          <MarkdownContent content={extractSubAgentContent(subAgent.input)} />
+        </div>
+      )}
       {rows.map(({ message, toolCalls, stableKey }, index) => {
         const text =
           message.type === "ai" ? extractStringFromMessageContent(message) : "";
@@ -145,12 +157,17 @@ export const SubAgentRun = memo(function SubAgentRun({
       })}
       {result && (
         <div>
-          <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-            Output
-          </h4>
+          {readable?.kind !== "data" && (
+            <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
+              Output
+            </h4>
+          )}
           {readable && readable.kind !== "text" ? (
             <>
-              <ReadableToolResult result={readable} />
+              <ReadableToolResult
+                result={readable}
+                files={files}
+              />
               <RawToolResult result={result} />
             </>
           ) : (

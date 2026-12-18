@@ -418,12 +418,12 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
     name: "VSDA Log Analyzer Agent",
     icon: "pattern",
     headline: "Which recording should we investigate?",
-    lede: "Paste an Aspera Shares link from the recording folder or the Log Location in a Jira ticket to investigate a MAT log.",
+    lede: "Attach a MAT file, paste an Aspera Shares link, or name a Jira ticket to decode MF4 and MAT logs or inspect reports.",
     prompts: [
       {
-        title: "Match a Jira recording",
+        title: "Decode an MF4 recording",
         prompt:
-          "The Jira ticket lists [Pre Label] and [Aspera Shares URL]. Find the matching MAT files and flag any raw recordings that still need conversion.",
+          "From [Aspera Shares URL] or [Jira ticket], download [MF4 filename], discover active CAN and Ethernet buses with Wrench or inspect recorded channels with asammdf, and summarize key signals around [event time].",
         icon: "search",
       },
       {
@@ -433,15 +433,15 @@ const AGENT_WELCOME: Record<string, AgentWelcome> = {
         icon: "file",
       },
       {
-        title: "Plot signals for Jira",
+        title: "Plot signals or perception",
         prompt:
-          "Plot [requested signals] from [MAT filename] at [Aspera Shares URL] for five seconds on either side of [event time]. Give me a labeled plot and a short Jira comment draft.",
+          "Plot [requested signals or Wrench perception scene] from [MAT or MF4 filename] for five seconds on either side of [event time]. Give me a labeled plot and a short Jira comment draft.",
         icon: "pattern",
       },
       {
         title: "Measure brake response",
         prompt:
-          "In [MAT files] at [Aspera Shares URL], measure the delay from brake request to brake active using 0-to-1 transitions. Flag delays over 500 ms and gaps in the recording.",
+          "In [MAT files] from chat or [Aspera Shares URL], measure the delay from brake request to brake active using 0-to-1 transitions. Flag delays over 500 ms and gaps in the recording.",
         icon: "report",
       },
     ],

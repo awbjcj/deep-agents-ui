@@ -25,7 +25,10 @@ import {
   type CopilotValidationResult,
 } from "./CopilotPolicySection";
 import { EngineReadiness } from "./EngineReadiness";
-import type { SettingsFormDraft } from "./limitDefinitions";
+import {
+  isWorkerEngineBlocker,
+  type SettingsFormDraft,
+} from "./limitDefinitions";
 import { MatlabSettingsSection } from "./MatlabSettingsSection";
 import { NativeModelPolicySection } from "./NativeModelPolicySection";
 import { WorkerLimitsSection } from "./WorkerLimitsSection";
@@ -154,16 +157,29 @@ export function CodeAnalysisSettingsView({
                       const readiness = catalog?.engines.find(
                         (item) => item.id === engine
                       );
+                      const workerUnavailable = Boolean(
+                        readiness &&
+                        !readiness.ready &&
+                        (readiness.blockers.length === 0 ||
+                          readiness.blockers.some(isWorkerEngineBlocker))
+                      );
+                      const copilotDisabledInDraft =
+                        engine === "copilot" &&
+                        !formState.draft.copilot.enabled;
+                      const optionDisabled =
+                        workerUnavailable || copilotDisabledInDraft;
                       return (
                         <SelectItem
                           key={engine}
                           value={engine}
-                          disabled={readiness ? !readiness.ready : false}
+                          disabled={optionDisabled}
                         >
                           {ANALYSIS_ENGINE_LABELS[engine]}
-                          {readiness && !readiness.ready
+                          {workerUnavailable
                             ? " (unavailable)"
-                            : ""}
+                            : copilotDisabledInDraft
+                              ? " (disabled)"
+                              : ""}
                         </SelectItem>
                       );
                     })}
@@ -207,16 +223,26 @@ export function CodeAnalysisSettingsView({
             onChangeDraft={onChangeDraft}
           />
 
-          <div className="border-border bg-background/95 supports-backdrop-filter:bg-background/85 sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-lg backdrop-blur">
-            <p
-              className="text-muted-foreground text-xs"
-              aria-live="polite"
-            >
-              {dirty ? "Unsaved changes" : "All settings are up to date"}
-            </p>
+          <div className="border-border bg-card flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 shadow-sm @lg/panel:bottom-3 @lg/panel:z-10 @lg/panel:[@media(min-height:700px)]:sticky">
+            {Object.keys(fieldErrors).length > 0 ? (
+              <p
+                className="text-destructive m-0 text-xs font-medium"
+                role="alert"
+              >
+                Fix the highlighted settings before saving.
+              </p>
+            ) : (
+              <p
+                className="text-muted-foreground m-0 text-xs"
+                aria-live="polite"
+              >
+                {dirty ? "Unsaved changes" : "All settings are up to date"}
+              </p>
+            )}
             <Button
               type="button"
               onClick={onSave}
+              className="min-h-touch h-auto max-w-full whitespace-normal @max-md/panel:w-full"
               disabled={
                 saving ||
                 !dirty ||

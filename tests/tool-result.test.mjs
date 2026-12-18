@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { readableToolResult } from "../src/lib/tool-result.ts";
+import { toolData } from "../src/lib/tool-data.ts";
+import { LOG_TOOL_LABELS } from "../src/lib/log-tool-labels.ts";
+import { ReadableToolResult } from "../src/app/components/ReadableToolResult.tsx";
 
 test("metadata and failures retain exact machine fields in a readable data view", () => {
   for (const name of [
@@ -117,4 +122,177 @@ test("only generated conversation file links get an artifact Markdown view", () 
     readableToolResult("read_file", `${header}\n${file}`).kind,
     "text"
   );
+
+  const exported =
+    "Saved Aspera file: [capture.mat](/_artifacts/u/t/aspera/abc/capture.mat)";
+  assert.deepEqual(readableToolResult("export_aspera_file", exported), {
+    kind: "markdown",
+    text: exported,
+  });
+  assert.equal(
+    readableToolResult(
+      "export_aspera_file",
+      "Saved Aspera file: [x](https://example.com/x)"
+    ).kind,
+    "text"
+  );
+});
+
+test("every canonical Log Analyzer tool has a friendly label", () => {
+  const canonical = [
+    "discover_aspera_files",
+    "download_aspera_files",
+    "stage_uploaded_mat",
+    "read_aspera_file",
+    "export_aspera_file",
+    "decode_mf4_logs",
+    "discover_log_signals",
+    "extract_log_signals",
+    "summarize_log_signals",
+    "measure_log_signals",
+    "plot_log_signals",
+    "plot_wrench_replay",
+    "add_plot_notations",
+    "analyze_log_scenarios",
+    "analyze_log_events",
+    "start_log_event_run",
+    "get_log_event_run",
+    "export_log_event_run",
+    "consult_log_specialist",
+    "release_aspera_workspace",
+    "discover_aspera_logs",
+    "download_aspera_logs",
+    "release_log_workspace",
+  ];
+  for (const name of canonical) {
+    const label = LOG_TOOL_LABELS.get(name);
+    assert.ok(label && label.trim().length > 0, `Missing label for ${name}`);
+  }
+});
+
+test("ReadableToolResult renders nested decode_mf4_logs and summarize_log_signals payloads without starving siblings", () => {
+  const mf4 = {
+    decoder: "wrench",
+    profile: "rexcam-mudp",
+    time_basis: "Sampled absolute XVIZ seconds.",
+    warning: "Sampled preview.",
+    recordings: [
+      {
+        files: [{ file_id: "a".repeat(32), name: "capture.mf4" }],
+        total: 2,
+        next_offset: null,
+        signals: [
+          {
+            path: "/MUDP/1/signals/VehSpd",
+            samples: { time_s: [1.0, 1.5, 2.0], values: [12, 13, 14] },
+          },
+          {
+            path: "/MUDP/1/signals/YawRate",
+            samples: { time_s: [1.0, 1.5, 2.0], values: [0.1, 0.2, 0.3] },
+          },
+        ],
+      },
+    ],
+  };
+  const mf4Html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: mf4 },
+      compact: true,
+    })
+  );
+  assert.match(mf4Html, /\/MUDP\/1\/signals\/VehSpd/);
+  assert.match(mf4Html, /12, 13, 14/);
+  assert.match(mf4Html, /\/MUDP\/1\/signals\/YawRate/);
+  assert.doesNotMatch(mf4Html, /Nested details available in raw result/);
+
+  const summary = {
+    files: [
+      {
+        file_id: "b".repeat(32),
+        name: "drive.mat",
+        signals: [
+          {
+            path: "veh.state",
+            runs: [{ value: 1, start: 0.0, end: 2.5, count: 25 }],
+          },
+        ],
+      },
+    ],
+  };
+  const summaryHtml = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: summary },
+      compact: true,
+    })
+  );
+  assert.match(summaryHtml, /veh\.state/);
+  assert.match(summaryHtml, /2\.5/);
+  assert.doesNotMatch(summaryHtml, /Nested details available in raw result/);
+});
+
+test("nested outputs preserve literal strings, empty collections and scalar types", () => {
+  const value = {
+    flags: [false, 0, null, "", [], {}],
+    json_text: '{"code":"literal"}',
+    html: '<img src="x">',
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, { result: { kind: "data", value } })
+  );
+  assert.match(html, /6 items/);
+  assert.match(html, />false</);
+  assert.match(html, />0</);
+  assert.match(html, />null</);
+  assert.match(html, /&quot;&quot;/);
+  assert.match(html, /No items \(empty list\)/);
+  assert.match(html, /No fields \(empty object\)/);
+  assert.match(html, /\{&quot;code&quot;:&quot;literal&quot;\}/);
+  assert.doesNotMatch(html, /<img/);
+});
+
+test("deep and wide tool data stay bounded and leave room for later fields", () => {
+  const deep = Array.from({ length: 500 }).reduce(
+    (value) => ({ child: value }),
+    "deep tail"
+  );
+  const value = {
+    deep,
+    rows: Array.from({ length: 500 }, () => Array(50).fill("sample")),
+    last: "last field",
+  };
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, { result: { kind: "data", value } })
+  );
+  assert.match(html, /last field/);
+  assert.match(html, /Showing 50 of 500 entries/);
+  assert.match(html, /Open Raw result/);
+  assert.doesNotMatch(html, /deep tail/);
+  assert.ok((html.match(/>sample</g) ?? []).length < 250);
+});
+
+test("compact tool data falls back from empty path to name, formats root numbers, and exposes metadata via aria-describedby", () => {
+  const renamed = toolData(
+    [{ path: "", name: "signal_alpha", value: 42 }],
+    true
+  );
+  assert.equal(renamed.fields[0].label, "signal_alpha");
+
+  const rootNums = toolData(
+    Array.from({ length: 60 }, (_, index) => index),
+    true
+  );
+  assert.ok(rootNums.numericSummary?.startsWith("0, 1, 2"));
+  assert.match(rootNums.numericSummary ?? "", /see raw result/);
+
+  const html = renderToStaticMarkup(
+    React.createElement(ReadableToolResult, {
+      result: { kind: "data", value: { results: [1, 2] } },
+    })
+  );
+  const describedBy = html.match(/aria-describedby="([^"]+)"/);
+  assert.ok(
+    describedBy,
+    "toggle button should expose metadata via aria-describedby"
+  );
+  assert.match(html, new RegExp(`id="${describedBy[1]}"[^>]*>2 items<`));
 });

@@ -294,6 +294,10 @@ test(
         .waitFor();
       await article.getByRole("button", { name: "Edit", exact: true }).click();
       assert.equal(await dialog.getByLabel("Frequency").inputValue(), "weekly");
+      await dialog.getByLabel("Frequency").selectOption("biweekly");
+      await dialog.getByLabel("Execution mode").selectOption("allow_read");
+      await dialog.getByText(/All reads run automatically/).waitFor();
+      await dialog.getByText(/one hour before each scheduled run/).waitFor();
       await dialog
         .getByLabel("What should the agent do?", { exact: true })
         .fill("Updated prompt");
@@ -312,6 +316,10 @@ test(
         true
       );
       await article.getByText("Updated prompt").waitFor();
+      await article.getByText("Every two weeks").waitFor();
+      await article.getByText("Allow reads").waitFor();
+      assert.equal(tasks[0].frequency, "biweekly");
+      assert.equal(tasks[0].execution_mode, "allow_read");
       const runNow = article.getByRole("button", {
         name: "Run now",
         exact: true,

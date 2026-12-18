@@ -1,3 +1,5 @@
+import { imageMimeForPath } from "@/lib/uploads";
+
 /**
  * Decide how a conversation file is previewed. The MIME type recorded with
  * the file wins over its extension because agent-saved originals keep a
@@ -72,6 +74,23 @@ export function fileViewKind(
   const byExtension = KIND_BY_EXTENSION[extension];
   if (byExtension) return byExtension;
   return encoding === "base64" ? "binary" : "text";
+}
+
+/**
+ * Return a safe raster image MIME type for previewing base64-encoded image
+ * data, preferring an explicit MIME type and falling back to the extension
+ * when the MIME type is missing or generic `application/octet-stream`.
+ */
+export function resolvedImageMime(
+  path: string,
+  mimeType?: string,
+  encoding?: string
+): string | null {
+  if (encoding !== "base64") return null;
+  const mime = (mimeType || "").split(";")[0]!.trim().toLowerCase();
+  if (IMAGE_MIMES.has(mime)) return mime;
+  if (mime && mime !== "application/octet-stream") return null;
+  return imageMimeForPath(path);
 }
 
 /** Decoded size of stored file content, without decoding it. */

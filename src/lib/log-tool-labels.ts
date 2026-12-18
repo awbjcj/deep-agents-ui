@@ -1,0 +1,27 @@
+/** Friendly labels for VSDA Log Analyzer tools and their legacy aliases. */
+export const LOG_TOOL_LABELS: ReadonlyMap<string, string> = new Map([
+  ["discover_aspera_files", "Find Aspera files"],
+  ["download_aspera_files", "Download Aspera files"],
+  ["stage_uploaded_mat", "Stage uploaded MAT recording"],
+  ["read_aspera_file", "Read Aspera file"],
+  ["export_aspera_file", "Export Aspera file"],
+  ["decode_mf4_logs", "Decode MF4 recordings"],
+  ["discover_log_signals", "Find signal paths"],
+  ["extract_log_signals", "Extract signal values"],
+  ["summarize_log_signals", "Summarize signal states"],
+  ["measure_log_signals", "Measure signal statistics"],
+  ["plot_log_signals", "Plot signals"],
+  ["plot_wrench_replay", "Plot Wrench perception replay"],
+  ["add_plot_notations", "Annotate signal plot"],
+  ["analyze_log_scenarios", "Screen recordings for a scenario"],
+  ["analyze_log_events", "Analyze ordered log events"],
+  ["start_log_event_run", "Start event screening run"],
+  ["get_log_event_run", "Check event screening run"],
+  ["export_log_event_run", "Export event screening report"],
+  ["consult_log_specialist", "Consult domain specialist"],
+  ["release_aspera_workspace", "Release downloaded files"],
+  // Legacy compatibility aliases
+  ["discover_aspera_logs", "Find MAT recordings"],
+  ["download_aspera_logs", "Download recordings"],
+  ["release_log_workspace", "Release downloaded recordings"],
+]);

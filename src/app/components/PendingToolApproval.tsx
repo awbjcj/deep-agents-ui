@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { Clock3 } from "lucide-react";
-import { actionApprovalPermissions } from "@/lib/autopilot";
+import { coveredReadActions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
@@ -24,7 +24,7 @@ import type {
 
 function reviewGroup(
   interrupt: ApprovalInterrupt,
-  readTools?: ReadonlySet<string>
+  coveredReads?: readonly boolean[]
 ) {
   const value = interrupt.value as
     Partial<ToolApprovalInterruptData> | undefined;
@@ -45,7 +45,8 @@ function reviewGroup(
   ) {
     return null;
   }
-  const configs = new Map<string, ReviewConfig>();
+  const actions = value.action_requests;
+  const parsedConfigs: ReviewConfig[] = [];
   if (Array.isArray(value.review_configs)) {
     for (const config of value.review_configs) {
       const actionName = config?.actionName ?? config?.action_name;
@@ -63,30 +64,48 @@ function reviewGroup(
             ))
         )
           return null;
-        configs.set(actionName, {
+        parsedConfigs.push({
           actionName,
           allowedDecisions,
         });
       }
     }
   }
-  let coveredReads = value.action_requests.map(() => false);
-  if (readTools) {
-    try {
-      coveredReads = actionApprovalPermissions(interrupt).map(
-        ({ name, canApprove }) => canApprove && readTools.has(name)
-      );
-    } catch {
-      // A review outside the automatic approval contract stays manual.
+  const positional =
+    parsedConfigs.length === actions.length &&
+    parsedConfigs.every(
+      (config, index) => config.actionName === actions[index]?.name
+    );
+  const configsByName = new Map<string, ReviewConfig>();
+  if (!positional) {
+    const allDecisions: ("approve" | "reject" | "edit")[] = [
+      "approve",
+      "reject",
+      "edit",
+    ];
+    for (const config of parsedConfigs) {
+      const previous = configsByName.get(config.actionName);
+      if (!previous) {
+        configsByName.set(config.actionName, config);
+        continue;
+      }
+      const prevSet = new Set(previous.allowedDecisions ?? allDecisions);
+      const nextList = config.allowedDecisions ?? allDecisions;
+      configsByName.set(config.actionName, {
+        actionName: config.actionName,
+        allowedDecisions: nextList.filter((decision) => prevSet.has(decision)),
+      });
     }
   }
   return {
-    coveredReads,
+    coveredReads: coveredReads ?? actions.map(() => false),
     id: interrupt.id,
     key: approvalReviewKey(interrupt),
     interrupt,
-    actions: value.action_requests,
-    configs: value.action_requests.map((action) => configs.get(action.name)),
+    actions,
+    configs: actions.map((action, index) =>
+      positional ? parsedConfigs[index] : configsByName.get(action.name)
+    ),
   };
 }
 
@@ -245,12 +264,20 @@ export function PendingToolApprovals({
   onSubmit: SubmitReview;
 }) {
   const [reviewTogether, setReviewTogether] = useState(false);
+  const readCoverage = coveredReadActions(interrupts, readTools);
   const groups = interrupts
-    .map((item) => reviewGroup(item, readTools))
+    .map((item) => reviewGroup(item, readCoverage.get(item)))
     .filter((group) => group !== null);
+  const inFlightGroups = groups.filter(
+    (group) => submittingIds.includes(group.id) || queuedIds.includes(group.id)
+  );
+  const idleGroups = groups.filter(
+    (group) =>
+      !submittingIds.includes(group.id) && !queuedIds.includes(group.id)
+  );
   const canReviewTogether =
-    groups.length > 1 &&
-    new Set(groups.map((group) => group.id)).size === groups.length;
+    idleGroups.length > 1 &&
+    new Set(idleGroups.map((group) => group.id)).size === idleGroups.length;
   const unavailable = groups.length < interrupts.length && (
     <p
       role="alert"
@@ -259,7 +286,7 @@ export function PendingToolApprovals({
       An approval could not be displayed. Refresh the conversation to try again.
     </p>
   );
-  const separate = groups.map((group) => {
+  const renderSeparateGroup = (group: ReviewGroup) => {
     const submitting = submittingIds.includes(group.id);
     return (
       <QueuedReview
@@ -275,46 +302,41 @@ export function PendingToolApprovals({
         />
       </QueuedReview>
     );
-  });
-  if (!canReviewTogether)
-    return (
-      <>
-        {unavailable}
-        {separate}
-      </>
-    );
-  const actions = groups.flatMap((group) => group.actions);
-  const reviewTogetherSubmitting = groups.some((group) =>
-    submittingIds.includes(group.id)
-  );
+  };
+  const showBatch = canReviewTogether && reviewTogether;
+  const separateGroups = showBatch ? inFlightGroups : groups;
+  const idleActions = idleGroups.flatMap((group) => group.actions);
   return (
     <>
       {unavailable}
-      <div className="mt-4 flex justify-end">
-        <Button
-          variant="outline"
-          aria-pressed={reviewTogether}
-          onClick={() => setReviewTogether((previous) => !previous)}
-        >
-          {reviewTogether ? "Review separately" : "Review together"}
-        </Button>
-      </div>
-      {reviewTogether ? (
+      {canReviewTogether && (
+        <div className="mt-4 flex justify-end">
+          <Button
+            variant="outline"
+            aria-pressed={reviewTogether}
+            onClick={() => setReviewTogether((previous) => !previous)}
+          >
+            {reviewTogether ? "Review separately" : "Review together"}
+          </Button>
+        </div>
+      )}
+      {separateGroups.map(renderSeparateGroup)}
+      {showBatch && (
         <QueuedReview
-          queued={groups.every((group) => queuedIds.includes(group.id))}
-          submitting={reviewTogetherSubmitting}
-          actions={actions}
+          queued={false}
+          submitting={false}
+          actions={idleActions}
         >
           <BatchToolApprovalInterrupt
-            key={JSON.stringify(groups.map(({ key }) => key))}
-            coveredReads={groups.flatMap((group) => group.coveredReads)}
-            actionRequests={actions}
-            reviewConfigs={groups.flatMap((group) => group.configs)}
-            isLoading={reviewTogetherSubmitting}
+            key={JSON.stringify(idleGroups.map(({ key }) => key))}
+            coveredReads={idleGroups.flatMap((group) => group.coveredReads)}
+            actionRequests={idleActions}
+            reviewConfigs={idleGroups.flatMap((group) => group.configs)}
+            isLoading={false}
             onResume={({ decisions }) => {
               let offset = 0;
               const resume: ApprovalDecisions = {};
-              for (const group of groups) {
+              for (const group of idleGroups) {
                 resume[group.id] = {
                   decisions: decisions.slice(
                     offset,
@@ -325,13 +347,11 @@ export function PendingToolApprovals({
               }
               onSubmit(
                 resume,
-                groups.map((group) => group.interrupt)
+                idleGroups.map((group) => group.interrupt)
               );
             }}
           />
         </QueuedReview>
-      ) : (
-        separate
       )}
     </>
   );

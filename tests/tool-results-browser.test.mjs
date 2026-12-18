@@ -96,7 +96,7 @@ test(
               <ToolCallBox toolCall={{ id: "generic", name: "read_file", args: {}, status: "completed", result: "Plain tool output" }} />
               <ToolCallBox toolCall={{ id: "revision", name: "get_scm_revision", args: {}, status: "completed", result: revision }} />
               <ToolCallBox toolCall={{ id: "validation", name: "validate_scm_access", args: {}, status: "completed", result: validation }} />
-              <ToolCallBox toolCall={{ id: "metadata", name: "list_confluence_pages", args: {}, status: "completed", result: JSON.stringify({ results: [{ id: "exact/ID", title: "Architecture" }], pagination: { hasMore: null, nextStart: 25 }, coverage: "partial" }) }} />
+              <ToolCallBox toolCall={{ id: "metadata", name: "list_confluence_pages", args: { filter: { space: "Engineering", tags: ["api", "release"], archived: false }, limit: 25 }, status: "completed", result: JSON.stringify({ results: [{ id: "exact/ID", title: "Architecture" }], pagination: { hasMore: null, nextStart: 25 }, coverage: "partial" }) }} />
               <ToolCallBox toolCall={{ id: "failure", name: "failed_lookup", args: {}, status: "error", result: JSON.stringify({ ok: false, error: { code: "credentials_invalid", message: "Access denied", retryable: false } }) }} />
               <ToolCallBox toolCall={{ id: "oversized", name: "get_confluence_page_storage", args: {}, status: "completed", result: oversizedResult }} />
               <ToolCallBox toolCall={{ id: "artifact", name: "external_result", args: {}, status: "completed", result: JSON.stringify({ id: "artifact-fallback" }) }} uiComponent={{ id: "ui", name: "example" }} stream={artifactStream} graphId="fixture" />
@@ -362,6 +362,63 @@ test(
               null
             );
             if (name === "list_confluence_pages") {
+              const input = card.getByRole("group", { name: "Tool input" });
+              const filter = input.getByRole("button", {
+                name: "filter",
+                exact: true,
+              });
+              assert.equal(await filter.getAttribute("aria-expanded"), "false");
+              await filter.press("Enter");
+              const tag = input.getByText("release", { exact: true });
+              await tag.waitFor();
+              const tags = input.getByRole("button", { name: "tags" });
+              await tags.press("Space");
+              assert.equal(await tag.count(), 0);
+              assert.equal(
+                await tags.evaluate((node) => node === document.activeElement),
+                true
+              );
+              await input
+                .getByRole("button", { name: "Expand all input" })
+                .click();
+              await tag.waitFor();
+              const rawInput = input.getByRole("button", { name: "Raw input" });
+              await rawInput.click();
+              assert.deepEqual(
+                JSON.parse(
+                  await input
+                    .getByRole("region", { name: "Raw tool input" })
+                    .innerText()
+                ),
+                {
+                  filter: {
+                    space: "Engineering",
+                    tags: ["api", "release"],
+                    archived: false,
+                  },
+                  limit: 25,
+                }
+              );
+              await rawInput.click();
+              await view
+                .getByRole("button", { name: "Collapse all output" })
+                .click();
+              assert.equal(await output.isVisible(), false);
+              assert.equal(await tag.isVisible(), true);
+              await view
+                .getByRole("button", { name: "Expand all output" })
+                .click();
+              assert.equal(await output.isVisible(), true);
+              assert.equal(
+                await card.evaluate(
+                  (node) => node.scrollWidth <= node.clientWidth
+                ),
+                true
+              );
+              if (evidence)
+                await card.screenshot({
+                  path: join(evidence, `nested-${width}.png`),
+                });
               assert.equal(
                 await view.getByText("hasMore", { exact: true }).isVisible(),
                 true
@@ -570,6 +627,11 @@ test(
 
         await summary.click();
         await page.getByRole("button", { name: "present_result" }).click();
+        // Include expanded input and output fields in both theme audits.
+        await page
+          .getByRole("button", { name: "list_confluence_pages", exact: true })
+          .click();
+        await page.getByRole("button", { name: "Expand all input" }).click();
         await page.addScriptTag({
           path: join(ROOT, "node_modules/axe-core/axe.min.js"),
         });

@@ -5,8 +5,7 @@ import {
   Download,
   Edit,
   ExternalLink,
-  FileText,
-  Image as ImageIcon,
+  FileQuestion,
   Loader2,
   Save,
   X,
@@ -17,7 +16,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { FileTypeIcon } from "./FileTypeIcon";
 import { Button } from "@/components/ui/button";
 import { CopyFeedback } from "@/components/ui/copy-feedback";
 import { Input } from "@/components/ui/input";
@@ -30,13 +29,14 @@ import { PdfView } from "@/app/components/PdfView";
 import { SpreadsheetView } from "@/app/components/SpreadsheetView";
 import type { FileItem } from "@/app/types/types";
 import { cn } from "@/lib/utils";
-import { attachmentDisplayName, imageMimeForPath } from "@/lib/uploads";
+import { attachmentDisplayName } from "@/lib/uploads";
 import { fileBlob, saveBlob } from "@/lib/file-downloads";
 import { safeSourcePageUrl, SOURCE_IMAGE_LABELS } from "@/lib/source-images";
 import {
   contentByteSize,
   fileViewKind,
   PREVIEW_MAX_BYTES,
+  resolvedImageMime,
 } from "@/lib/file-kind";
 
 interface FileViewDialogProps {
@@ -74,8 +74,13 @@ function FileViewDialogSession({
     : (file?.content ?? fileContent);
 
   const imageMime = useMemo<string | null>(
-    () => imageMimeForPath(fileName),
-    [fileName]
+    () =>
+      resolvedImageMime(
+        file?.filename || fileName,
+        file?.mimeType,
+        file?.encoding
+      ),
+    [file?.filename, fileName, file?.mimeType, file?.encoding]
   );
   const isImage = imageMime !== null;
   const isBinary = file?.encoding === "base64";
@@ -186,7 +191,7 @@ function FileViewDialogSession({
       <DialogContent
         motion={!isImage && !(showViewer && (isPdf || isSpreadsheet))}
         className={cn(
-          "flex h-[min(80dvh,760px)] max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-5xl min-w-0 flex-col p-4 sm:min-w-[60vw] sm:p-6",
+          "flex h-[min(80dvh,760px)] max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] min-w-0 flex-col gap-3 p-3 sm:max-w-5xl sm:gap-4 sm:p-5",
           isSpreadsheet && showViewer && "max-w-none sm:max-w-none",
           (isImage || (isPdf && showViewer)) &&
             "h-[calc(100dvh-1.5rem)] max-w-none gap-3 sm:max-w-none"
@@ -195,26 +200,19 @@ function FileViewDialogSession({
         <DialogTitle className="sr-only">{displayName}</DialogTitle>
         <DialogDescription className="sr-only">
           {file
-            ? sourceImage
-              ? `View, copy, or download ${displayName}.`
-              : `View, copy, download, or edit ${file.path}.`
+            ? sourceImage || isImage
+              ? `View or download ${displayName}.`
+              : isBinary
+                ? `Download ${displayName}.`
+                : `View, copy, download, or edit ${file.path}.`
             : "Create a new file by entering a file name and content."}
         </DialogDescription>
-        <div className="border-border mb-4 flex shrink-0 flex-col gap-3 border-b pb-4 min-[520px]:flex-row min-[520px]:items-center min-[520px]:justify-between min-[520px]:pr-10">
-          <div className="flex min-w-0 items-center gap-2.5 pr-10 min-[520px]:pr-0">
-            <span className="bg-primary/10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-(--color-primary)">
-              {isImage ? (
-                <ImageIcon
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                />
-              ) : (
-                <FileText
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                />
-              )}
-            </span>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:pr-9">
+          <div className="flex min-w-0 items-center gap-2.5 pr-10 sm:pr-0">
+            <FileTypeIcon
+              path={fileName}
+              mimeType={file?.mimeType}
+            />
             {isEditingMode && file === null ? (
               <Input
                 value={fileName}
@@ -228,14 +226,14 @@ function FileViewDialogSession({
             ) : (
               <div className="min-w-0">
                 <span
-                  className="text-primary block text-base font-medium wrap-anywhere wrap-break-word"
+                  className="text-foreground block text-base font-semibold tracking-tight wrap-anywhere"
                   data-testid="file-view-title"
                 >
                   {displayName}
                 </span>
                 {fullPath && (
                   <span
-                    className="text-muted-foreground mt-0.5 block font-mono text-xs break-all"
+                    className="text-muted-foreground mt-0.5 block font-mono text-xs wrap-anywhere"
                     data-testid="file-view-path"
                   >
                     {fullPath}
@@ -273,7 +271,7 @@ function FileViewDialogSession({
               </div>
             )}
           </div>
-          <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1 self-end min-[520px]:max-w-[60%] min-[520px]:self-auto">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1 self-end sm:max-w-[55%] sm:self-auto">
             {!isEditingMode && (
               <>
                 {!isImage && !isBinary && (
@@ -286,7 +284,7 @@ function FileViewDialogSession({
                   >
                     <Edit
                       size={16}
-                      className="mr-1"
+                      aria-hidden="true"
                     />
                     Edit
                   </Button>
@@ -315,7 +313,6 @@ function FileViewDialogSession({
                     >
                       <ExternalLink
                         size={16}
-                        className="mr-1"
                         aria-hidden="true"
                       />
                       Open in {sourceLink.label}
@@ -324,13 +321,13 @@ function FileViewDialogSession({
                 )}
                 <Button
                   onClick={handleDownload}
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
                   className="h-8 px-2"
                 >
                   <Download
                     size={16}
-                    className="mr-1"
+                    aria-hidden="true"
                   />
                   Download
                 </Button>
@@ -366,35 +363,26 @@ function FileViewDialogSession({
                 />
               )}
             </div>
+          ) : displayedContent && !isTooLarge && !isBinary ? (
+            <FileContentView
+              content={displayedContent}
+              path={fileName}
+              kind={kind === "markdown" || kind === "json" ? kind : undefined}
+            />
           ) : (
-            <ScrollArea className="border-border/60 bg-muted/20 h-full rounded-xl border [&_[data-slot=scroll-area-viewport]>div]:block!">
-              <div className="p-4">
-                {displayedContent ? (
-                  isTooLarge ? (
-                    <p className="text-muted-foreground text-sm">
-                      This file is larger than 10 MB, so it is not previewed.
-                      Download it to open it.
-                    </p>
-                  ) : isBinary ? (
-                    <p className="text-muted-foreground text-sm">
-                      This file is ready to download. A text preview is not
-                      available.
-                    </p>
-                  ) : (
-                    <FileContentView
-                      content={displayedContent}
-                      path={fileName}
-                    />
-                  )
-                ) : (
-                  <div className="flex items-center justify-center p-12">
-                    <p className="text-muted-foreground text-sm">
-                      File is empty
-                    </p>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
+            <div className="border-border bg-muted/30 text-muted-foreground flex h-full flex-col items-center justify-center gap-3 overflow-auto rounded-xl border border-dashed p-4 text-center text-sm">
+              <FileQuestion
+                aria-hidden
+                className="size-7"
+              />
+              <p className="max-w-xs">
+                {!displayedContent
+                  ? "File is empty"
+                  : isTooLarge
+                    ? "This file is larger than 10 MB, so it is not previewed. Download it to open it."
+                    : "This file is ready to download. A text preview is not available."}
+              </p>
+            </div>
           )}
         </div>
         {isEditingMode && (
@@ -407,7 +395,7 @@ function FileViewDialogSession({
             >
               <X
                 size={16}
-                className="mr-1"
+                aria-hidden="true"
               />
               Cancel
             </Button>
@@ -420,11 +408,12 @@ function FileViewDialogSession({
                 <Loader2
                   size={16}
                   className="mr-1 animate-spin"
+                  aria-hidden="true"
                 />
               ) : (
                 <Save
                   size={16}
-                  className="mr-1"
+                  aria-hidden="true"
                 />
               )}
               Save

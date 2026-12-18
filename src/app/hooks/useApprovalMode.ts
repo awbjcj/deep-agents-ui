@@ -372,6 +372,15 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       ids: [] as string[],
       dispatched: false,
     };
+    // There is no manual decision to coalesce when every review is covered.
+    const reads =
+      automatic === "allow_read" && readTools
+        ? buildReadOnlyResume(latest.current.pending, readTools)
+        : undefined;
+    const delay =
+      reads && Object.keys(reads).length === latest.current.pending.length
+        ? 0
+        : 600;
     const timer = setTimeout(async () => {
       request.current = activeRequest;
       try {
@@ -387,8 +396,10 @@ export function useApprovalMode(options: ApprovalModeOptions) {
             latest.current.accountId
           );
         } else {
-          if (!readTools) return;
-          resume = buildReadOnlyResume(candidates, readTools);
+          if (!reads) return;
+          resume = Object.fromEntries(
+            Object.entries(reads).filter(([id]) => !submitted.current.has(id))
+          );
           if (Object.keys(resume).length === 0) return;
         }
         if (
@@ -443,7 +454,7 @@ export function useApprovalMode(options: ApprovalModeOptions) {
       } finally {
         if (request.current === activeRequest) request.current = null;
       }
-    }, 600);
+    }, delay);
     return () => {
       clearTimeout(timer);
       if (!didSubmit) controller.abort();

@@ -191,7 +191,7 @@ export function ActiveConnection({
               </Button>
             }
           >
-            The agent can approve supported actions for you.
+            All actions are approved automatically, including writes.
           </Notice>
         )}
         {binding.mode === "allow_read" && !binding.needs_reconnect && (

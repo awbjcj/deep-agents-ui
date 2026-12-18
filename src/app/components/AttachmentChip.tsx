@@ -74,8 +74,14 @@ export const AttachmentChip = React.memo<Props>(
         data-state={item.phase}
       >
         {item.phase === "uploading" ? (
-          <span className="bg-muted text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <span
+            aria-hidden="true"
+            className="bg-muted text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+          >
+            <Loader2
+              className="h-4 w-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
           </span>
         ) : thumbnailSrc ? (
           <img
@@ -84,12 +90,24 @@ export const AttachmentChip = React.memo<Props>(
             className="ring-border h-8 w-8 shrink-0 rounded object-cover ring-1"
           />
         ) : isImage ? (
-          <span className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-(--color-primary)">
-            <ImageIcon className="h-4 w-4" />
+          <span
+            aria-hidden="true"
+            className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-(--color-primary)"
+          >
+            <ImageIcon
+              className="h-4 w-4"
+              aria-hidden="true"
+            />
           </span>
         ) : (
-          <span className="bg-muted text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md">
-            <FileIcon className="h-4 w-4" />
+          <span
+            aria-hidden="true"
+            className="bg-muted text-muted-foreground flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
+          >
+            <FileIcon
+              className="h-4 w-4"
+              aria-hidden="true"
+            />
           </span>
         )}
         <span className="max-w-[180px] min-w-0 leading-tight">
@@ -118,13 +136,17 @@ export const AttachmentChip = React.memo<Props>(
         </span>
         <button
           type="button"
+          data-attachment-remove={item.localId}
           aria-label={`Remove ${filename}`}
           onClick={() => onRemove(item.localId)}
           disabled={disabled}
           title={`Remove ${filename}`}
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:ring-ring pointer-press:duration-150 pointer-press:scale-95 pointer-coarse:size-touch ml-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-[color,background-color,scale] duration-100 [transition-timing-function:var(--ease-out)] focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none"
         >
-          <X className="h-3 w-3" />
+          <X
+            className="h-3 w-3"
+            aria-hidden="true"
+          />
         </button>
       </div>
     );

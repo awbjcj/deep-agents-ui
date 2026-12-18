@@ -568,7 +568,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p
               role="status"
-              className="text-muted-foreground m-0 min-w-0 flex-1 text-xs leading-snug"
+              className="text-muted-foreground m-0 min-w-0 flex-[1_1_8rem] text-xs leading-snug wrap-anywhere"
             >
               {isSaving
                 ? "Saving model settings…"
@@ -581,7 +581,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
               disabled={isSaving || !dirty || !draft.provider || !draft.model}
               variant={dirty ? "default" : "outline"}
               size="sm"
-              className="min-h-touch h-auto max-w-full whitespace-normal"
+              className="min-h-touch h-auto max-w-full py-2 whitespace-normal @max-[22.5rem]/panel:w-full"
             >
               {isSaving ? (
                 <Loader2

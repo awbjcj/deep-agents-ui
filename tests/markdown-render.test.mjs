@@ -19,6 +19,45 @@ function render(content, files) {
   );
 }
 
+test("inline signals stay upright inside an emphasized requirement", () => {
+  const html = render(
+    '> *"The CADM shall set the following signal states **for 5 seconds**: `Lane_DispPopupSts_HAS.Info = "HAS_Unavailable_Speed_to_High"`"*'
+  );
+  assert.match(html, /<em>&quot;The/);
+  assert.match(
+    html,
+    /<code class="[^"]*\bnot-italic\b[^"]*">Lane_DispPopupSts_HAS\.Info = &quot;HAS_Unavailable_Speed_to_High&quot;<\/code>/
+  );
+});
+
+test("table cells render bare break tags between DBC files", () => {
+  const html = render(
+    [
+      "| Field | Value |",
+      "| --- | --- |",
+      "| DBC Artifacts | `canFd3Dbc`: `PDT26_E2A_R15_FDCAN3.dbc`<br>`canFd14Dbc`: `PDT26_E3A_R2_FDCAN14.dbc`<br/>**PCAN<BR />INSTCAN** |",
+    ].join("\n")
+  );
+  assert.equal(html.match(/<br\s*\/?>/g)?.length, 3);
+  assert.doesNotMatch(html, /&lt;br/i);
+  assert.match(html, /<code[^>]*>canFd14Dbc<\/code>/);
+});
+
+test("table breaks leave literal examples and untrusted HTML inert", () => {
+  const html = render(
+    [
+      "Outside<br>text",
+      "",
+      "| Examples |",
+      "| --- |",
+      '| `<br>` and &lt;br&gt; and <br onclick="alert(1)"> and <img src=x> |',
+    ].join("\n")
+  );
+  assert.equal(html.match(/&lt;br&gt;/g)?.length, 3);
+  assert.match(html, /&lt;br onclick=/);
+  assert.doesNotMatch(html, /<(?:br|img)\b/i);
+});
+
 test("streaming bold never flashes as italic at a partial closing marker", () => {
   const source = "**Checking the evidence**";
   for (let length = 1; length <= source.length; length++) {

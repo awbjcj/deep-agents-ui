@@ -81,6 +81,11 @@ export const analysisLimitsSchema = z
     max_worker_jobs: z.number().int().positive().default(2),
     max_active_jobs_per_session: z.number().int().positive().default(1),
     max_queued_jobs: z.number().int().min(0).default(20),
+    prepare_timeout_seconds: z
+      .number()
+      .int()
+      .positive()
+      .default(2 * 60 * 60),
     job_timeout_seconds: z
       .number()
       .int()

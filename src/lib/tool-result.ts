@@ -30,12 +30,18 @@ const LITERAL_TOOLS = new Set([
 
 const ARTIFACT_LINK = /^!?\[(?:[^[\]\\]|\\.)+\]\(\/_artifacts\/[\w./%~-]+\)$/;
 const ARTIFACT_CHECKSUM = /^Bytes: \d+; SHA-256: [a-f0-9]{64}$/;
+const EXPORTED_ASPERA_LINK =
+  /^Saved Aspera file: \[(?:[^[\]\\]|\\.)+\]\(\/_artifacts\/[\w./%~-]+\)$/;
 
 /** Accept the file-producing tools' link protocol, including only local artifacts. */
 function artifactResultMarkdown(name: string, text: string): string | null {
+  const trimmed = text.trimEnd();
+  if (name === "export_aspera_file") {
+    return EXPORTED_ASPERA_LINK.test(trimmed) ? trimmed : null;
+  }
   if (name !== "render_diagram" && name !== "publish_workspace_file")
     return null;
-  const [heading, ...lines] = text.trimEnd().split(/\r?\n/);
+  const [heading, ...lines] = trimmed.split(/\r?\n/);
   if (
     heading !== "Created conversation files:" ||
     !lines.some((line) => ARTIFACT_LINK.test(line)) ||

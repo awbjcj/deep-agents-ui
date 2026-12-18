@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   Send,
+  Smartphone,
   Sparkles,
   Trash2,
   Users,
@@ -372,7 +373,7 @@ export function NewsletterSection() {
         >
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold">
+              <h3 className="text-lg font-semibold tracking-tight">
                 {editingId ? "Edit draft" : "New newsletter"}
               </h3>
             </div>
@@ -390,16 +391,16 @@ export function NewsletterSection() {
           </div>
 
           {!editingId && !isDirty && (
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 @lg/panel:grid-cols-3">
               {STARTERS.map((starter) => (
                 <button
                   key={starter.label}
                   type="button"
                   onClick={() => applyStarter(starter)}
-                  className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.98] hover:border-brand rounded-lg border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)]"
+                  className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.98] focus-visible:ring-ring hover:border-aptiv-action rounded-lg border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)] focus-visible:ring-2"
                 >
                   <Sparkles className="text-aptiv-action h-3.5 w-3.5" />
-                  <span className="mt-2 block text-xs font-semibold">
+                  <span className="mt-2 block text-sm font-semibold">
                     {starter.label}
                   </span>
                 </button>
@@ -491,7 +492,7 @@ export function NewsletterSection() {
                     value={body}
                     onChange={(event) => setBody(event.target.value)}
                     placeholder={"Hello team,\n\nShare your update…"}
-                    className="min-h-[260px] resize-y font-mono text-xs leading-relaxed"
+                    className="min-h-[260px] resize-y text-sm leading-6"
                   />
                   <p className="text-muted-foreground text-xs leading-relaxed">
                     Use <strong>**bold**</strong>, headings with{" "}
@@ -537,15 +538,11 @@ export function NewsletterSection() {
                   </div>
                   <StatusBadge status="draft" />
                 </div>
-                <div className="border-border bg-muted overflow-hidden rounded-lg border">
-                  <iframe
-                    title="Newsletter email preview"
-                    srcDoc={previewHtml}
-                    sandbox=""
-                    className="h-[480px] w-full bg-white"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
+                <NewsletterPreview
+                  title="Newsletter email preview"
+                  srcDoc={previewHtml}
+                />
+                <div className="grid gap-2 @xs/panel:grid-cols-2">
                   <Button
                     type="button"
                     variant="outline"
@@ -617,9 +614,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <p className="text-lg font-semibold tabular-nums">{value}</p>
-      <p className="text-muted-foreground text-xs font-bold tracking-[0.16em] uppercase">
-        {label}
-      </p>
+      <p className="text-muted-foreground text-xs font-medium">{label}</p>
     </div>
   );
 }
@@ -639,15 +634,51 @@ function AudienceButton({
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "pointer-press:duration-150 pointer-press:scale-[.97] inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)]",
+        "pointer-press:duration-150 pointer-press:scale-[.97] inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-[border-color,background-color,color,scale] duration-100 [transition-timing-function:var(--ease-out)]",
         selected
-          ? "border-primary/50 bg-primary/10 text-primary"
+          ? "border-foreground bg-foreground text-background"
           : "border-border bg-card text-muted-foreground hover:text-foreground"
       )}
     >
       {selected && <Check className="h-3 w-3" />}
       {label}
     </button>
+  );
+}
+
+function NewsletterPreview({
+  title,
+  srcDoc,
+}: {
+  title: string;
+  srcDoc: string;
+}) {
+  const [phone, setPhone] = useState(false);
+  return (
+    <div className="border-border bg-muted overflow-hidden rounded-xl border">
+      <div className="border-border bg-card flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+        <span className="text-sm font-semibold">Email preview</span>
+        <Button
+          type="button"
+          variant={phone ? "secondary" : "ghost"}
+          size="sm"
+          aria-pressed={phone}
+          onClick={() => setPhone(!phone)}
+        >
+          <Smartphone className="size-4" />
+          Phone width
+        </Button>
+      </div>
+      <iframe
+        title={title}
+        srcDoc={srcDoc}
+        sandbox=""
+        className={cn(
+          "mx-auto block h-[clamp(22rem,62dvh,46rem)] w-full bg-white dark:scheme-dark",
+          phone && "max-w-[375px]"
+        )}
+      />
+    </div>
   );
 }
 
@@ -661,7 +692,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-bold tracking-[0.12em] uppercase",
+        "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold capitalize",
         styles
       )}
     >
@@ -725,14 +756,14 @@ function HistoryView({
           key={item.id}
           type="button"
           onClick={() => onSelect(item)}
-          className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.99] hover:border-brand flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)]"
+          className="group border-border bg-card pointer-press:duration-150 pointer-press:scale-[.99] focus-visible:ring-ring hover:border-aptiv-action flex w-full items-center gap-3 rounded-xl border p-3 text-left transition-[border-color,scale] duration-150 [transition-timing-function:var(--ease-out)] focus-visible:ring-2"
         >
           <span className="bg-muted text-muted-foreground group-hover:text-aptiv-action flex h-9 w-9 shrink-0 items-center justify-center rounded-lg">
             <Mail className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2">
-              <span className="truncate text-xs font-semibold">
+              <span className="truncate text-sm font-semibold">
                 {item.subject}
               </span>
               <StatusBadge status={item.status} />
@@ -783,7 +814,7 @@ function NewsletterDetailView({
         </div>
         <dl className="border-border mt-4 grid grid-cols-2 gap-3 border-t pt-4 text-xs">
           <div>
-            <dt className="text-muted-foreground text-xs tracking-wider uppercase">
+            <dt className="text-muted-foreground text-xs font-medium">
               Audience
             </dt>
             <dd className="mt-1 font-semibold">
@@ -791,7 +822,7 @@ function NewsletterDetailView({
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground text-xs tracking-wider uppercase">
+            <dt className="text-muted-foreground text-xs font-medium">
               Created
             </dt>
             <dd className="mt-1 font-semibold">
@@ -831,14 +862,10 @@ function NewsletterDetailView({
           </div>
         )}
       </div>
-      <div className="border-border bg-muted overflow-hidden rounded-lg border">
-        <iframe
-          title={`Preview of ${newsletter.subject}`}
-          srcDoc={newsletter.body_html}
-          sandbox=""
-          className="h-[440px] w-full bg-white"
-        />
-      </div>
+      <NewsletterPreview
+        title={`Preview of ${newsletter.subject}`}
+        srcDoc={newsletter.body_html}
+      />
       {newsletter.status === "draft" && (
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Button
@@ -898,9 +925,7 @@ function DeliveryMetric({
       >
         {value}
       </p>
-      <p className="text-muted-foreground text-xs tracking-wider uppercase">
-        {label}
-      </p>
+      <p className="text-muted-foreground text-xs font-medium">{label}</p>
     </div>
   );
 }

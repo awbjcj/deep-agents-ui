@@ -4,6 +4,7 @@ import {
   buildAutopilotResume,
   buildReadOnlyResume,
   canUseAutopilot,
+  coveredReadActions,
 } from "../src/lib/autopilot.ts";
 
 const action = (name) => ({
@@ -102,7 +103,7 @@ test("repeated same-named tools retain their batch approvals", () => {
   );
 });
 
-test("Jenkins reviews with a human requirement stay pending under Autopilot", () => {
+test("Autopilot approves Jenkins reviews from older checkpoints", () => {
   const name = "generate_ftp_804_reports";
   const pending = [
     interrupt(
@@ -117,7 +118,9 @@ test("Jenkins reviews with a human requirement stay pending under Autopilot", ()
       ]
     ),
   ];
-  assert.throws(() => buildAutopilotResume(pending), /manual review/);
+  assert.deepEqual(buildAutopilotResume(pending), {
+    jenkins: { decisions: [{ type: "approve" }] },
+  });
 });
 
 const READS = new Set(["search_jira_tickets", "get_jira_ticket"]);
@@ -135,10 +138,16 @@ test("allow reads approves only interrupts made entirely of read tools", () => {
     interrupt("write", [action("send_email")]),
     interrupt("mixed", [action("get_jira_ticket"), action("send_email")]),
     interrupt("configured", [action("search_jira_tickets")], [readConfig]),
+    interrupt(
+      "legacy",
+      [action("search_jira_tickets")],
+      [{ ...readConfig, requiresHumanApproval: true }]
+    ),
   ];
   assert.deepEqual(buildReadOnlyResume(pending, READS), {
     reads: { decisions: [{ type: "approve" }, { type: "approve" }] },
     configured: { decisions: [{ type: "approve" }] },
+    legacy: { decisions: [{ type: "approve" }] },
   });
 });
 
@@ -149,13 +158,6 @@ test("allow reads leaves malformed, duplicate, and non-approvable reads for the 
     [interrupt(undefined, [search])],
     [interrupt("empty", [])],
     [interrupt("dup", [search]), interrupt("dup", [search])],
-    [
-      interrupt(
-        "human",
-        [search],
-        [{ action_name: "search_jira_tickets", requires_human_approval: true }]
-      ),
-    ],
     [
       interrupt(
         "reject-only",
@@ -170,4 +172,50 @@ test("allow reads leaves malformed, duplicate, and non-approvable reads for the 
     buildReadOnlyResume([interrupt("one", [search])], new Set()),
     {}
   );
+});
+
+test("PendingToolApprovals keeps duplicate-ID read batches manual instead of hiding controls", async () => {
+  const React = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { PendingToolApprovals } =
+    await import("../src/app/components/PendingToolApproval.tsx");
+  const duplicateBatch = [
+    interrupt("dup-id", [
+      action("search_jira_tickets"),
+      action("get_jira_ticket"),
+    ]),
+    interrupt("dup-id", [
+      action("search_jira_tickets"),
+      action("get_jira_ticket"),
+    ]),
+  ];
+  const html = renderToStaticMarkup(
+    React.createElement(PendingToolApprovals, {
+      interrupts: duplicateBatch,
+      readTools: READS,
+      submittingIds: [],
+      onSubmit: () => {},
+    })
+  );
+  assert.doesNotMatch(html, /Approving reads automatically/);
+  assert.match(html, /Review pending actions/);
+});
+
+test("coveredReadActions shares unique-ID and permission rules while exposing per-action coverage for mixed batches", () => {
+  const mixed = interrupt("mix-1", [
+    action("search_jira_tickets"),
+    action("send_email"),
+  ]);
+  const dupA = interrupt("dup", [action("search_jira_tickets")]);
+  const dupB = interrupt("dup", [action("get_jira_ticket")]);
+  const rejectOnly = interrupt(
+    "ro-1",
+    [action("search_jira_tickets")],
+    [{ action_name: "search_jira_tickets", allowed_decisions: ["reject"] }]
+  );
+  const coverage = coveredReadActions([mixed, dupA, dupB, rejectOnly], READS);
+  assert.deepEqual(coverage.get(mixed), [true, false]);
+  assert.equal(coverage.get(dupA), undefined);
+  assert.equal(coverage.get(dupB), undefined);
+  assert.deepEqual(coverage.get(rejectOnly), [false]);
 });

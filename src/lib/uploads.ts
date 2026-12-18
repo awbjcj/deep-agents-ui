@@ -142,6 +142,7 @@ export const SUPPORTED_IMAGE_EXTS = [
 ] as const;
 
 export const ACCEPT_ATTR = [
+  ".mat",
   ...SUPPORTED_DOC_EXTS.map((e) => `.${e}`),
   ...SUPPORTED_IMAGE_EXTS.map((e) => `.${e}`),
 ].join(",");

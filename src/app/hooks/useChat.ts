@@ -1804,9 +1804,22 @@ export function useChat({
         );
         return;
       }
+      const claimedReads: string[] = [];
+      const trackClaimReads: typeof claimReads = (shown, pending, reserve) => {
+        const claimed = claimReads(shown, pending, reserve);
+        claimedReads.push(...Object.keys(claimed));
+        return claimed;
+      };
       approvalModeRef.current = onManualResume(ids);
-      void submitApproval(resume, reviewed, undefined, claimReads).catch(
+      void submitApproval(resume, reviewed, undefined, trackClaimReads).catch(
         (error: unknown) => {
+          if (
+            claimedReads.some((id) =>
+              pendingApprovalsRef.current.some((item) => item.id === id)
+            )
+          ) {
+            resetApprovalMode();
+          }
           toast.error(
             "Could not submit the approval. Review the current action and try again.",
             {
@@ -1819,7 +1832,7 @@ export function useChat({
         }
       );
     },
-    [onManualResume, claimReads, submitApproval]
+    [onManualResume, claimReads, resetApprovalMode, submitApproval]
   );
   const stopStream = useCallback(async () => {
     resetApprovalMode();
