@@ -142,6 +142,9 @@ test("every canonical Log Analyzer tool has a friendly label", () => {
   const canonical = [
     "discover_aspera_files",
     "download_aspera_files",
+    "stage_uploaded_log",
+    "extract_archive",
+    "decode_can_logs",
     "stage_uploaded_mat",
     "read_aspera_file",
     "export_aspera_file",

@@ -141,8 +141,11 @@ export const SUPPORTED_IMAGE_EXTS = [
   "webp",
 ] as const;
 
+// Preserve original bytes for the managed worker, outside document conversion.
+export const LOG_UPLOAD_EXTS = ["mat", "asc", "blf", "dbc", "zip", "7z"];
+
 export const ACCEPT_ATTR = [
-  ".mat",
+  ...LOG_UPLOAD_EXTS.map((e) => `.${e}`),
   ...SUPPORTED_DOC_EXTS.map((e) => `.${e}`),
   ...SUPPORTED_IMAGE_EXTS.map((e) => `.${e}`),
 ].join(",");

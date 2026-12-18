@@ -2,6 +2,9 @@
 export const LOG_TOOL_LABELS: ReadonlyMap<string, string> = new Map([
   ["discover_aspera_files", "Find Aspera files"],
   ["download_aspera_files", "Download Aspera files"],
+  ["stage_uploaded_log", "Stage log or archive"],
+  ["extract_archive", "Inspect or extract ZIP or 7z"],
+  ["decode_can_logs", "Decode ASC and BLF recordings"],
   ["stage_uploaded_mat", "Stage uploaded MAT recording"],
   ["read_aspera_file", "Read Aspera file"],
   ["export_aspera_file", "Export Aspera file"],

@@ -43,6 +43,7 @@ test(
               loader: "ts",
               contents: `
         export const ACCEPT_ATTR = '.txt';
+        export const LOG_UPLOAD_EXTS = [];
         export const SUPPORTED_DOC_EXTS = new Set(['txt']);
         export const SUPPORTED_IMAGE_EXTS = new Set([]);
         export const UPLOAD_MAX_MB = 30;
