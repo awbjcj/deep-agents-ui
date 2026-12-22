@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
+import { listenForBrowser } from "./browser-fixtures.mjs";
+
 import {
   APP_BUILD_META_NAME,
   buildFreshnessUrl,
@@ -23,6 +25,26 @@ import { handlePopoverMenuKeyDown } from "../src/app/utils/popoverMenu.ts";
 import { isThreadUnavailable } from "../src/app/hooks/useRecoverableThread.ts";
 import { clearAuthUser, getAuthUser, saveAuthUser } from "../src/lib/auth.ts";
 import { getConfig, saveAssistantId } from "../src/lib/config.ts";
+
+test("browser fixtures release blocked ports before retrying on loopback", async () => {
+  const blocked = [6000, 6665, 6666, 6667, 6668, 6669, 10080];
+  const ports = [...blocked, 10081];
+  const closed = [];
+  const server = {
+    listen(port, host, ready) {
+      assert.equal(port, 0);
+      assert.equal(host, "127.0.0.1");
+      ready();
+    },
+    address: () => ({ port: ports[0] }),
+    close(done) {
+      closed.push(ports.shift());
+      done();
+    },
+  };
+  assert.equal(await listenForBrowser(server), "http://127.0.0.1:10081");
+  assert.deepEqual(closed, blocked);
+});
 
 function futureToken() {
   const payload = Buffer.from(

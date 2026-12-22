@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { mkdir, readFile, stat } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
+import { mkdir, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import test from "node:test";
-import { isStaticExportRequest, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  isStaticExportRequest,
+  loadPlaywright,
+  OUT,
+  staticServer,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const OUT = join(ROOT, "out");
 const EVIDENCE =
   process.env.SOURCE_IMAGE_EVIDENCE ??
   join(ROOT, "docs", "evidence", "source-images");
@@ -157,15 +160,6 @@ function checkpointState(files, records) {
   };
 }
 
-const MIME = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-};
-
 function json(route, body, status = 200) {
   return route.fulfill({
     status,
@@ -198,44 +192,6 @@ function effectivePolicies() {
       },
     ])
   );
-}
-
-async function staticServer() {
-  const server = createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url ?? "/", "http://localhost");
-      let relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-      if (relative === "chat" || relative === "chat/") relative = "";
-      if (relative.startsWith("chat/")) relative = relative.slice(5);
-      if (!relative) relative = "index.html";
-      let file = join(OUT, relative);
-      try {
-        if (!(await stat(file)).isFile()) throw new Error("not a file");
-      } catch {
-        file = join(OUT, "index.html");
-      }
-      const bytes = await readFile(file);
-      response.writeHead(200, {
-        "Content-Type": MIME[extname(file)] ?? "application/octet-stream",
-        "Cache-Control": "no-store",
-      });
-      response.end(bytes);
-    } catch (error) {
-      response.writeHead(500, { "Content-Type": "text/plain" });
-      response.end(error instanceof Error ? error.message : String(error));
-    }
-  });
-  await new Promise((resolveListen) =>
-    server.listen(0, "127.0.0.1", resolveListen)
-  );
-  const address = server.address();
-  assert(address && typeof address === "object");
-  const origin = `http://127.0.0.1:${address.port}`;
-  return {
-    origin,
-    baseUrl: `${origin}/chat/`,
-    close: () => new Promise((resolveClose) => server.close(resolveClose)),
-  };
 }
 
 test(

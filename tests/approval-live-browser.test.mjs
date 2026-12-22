@@ -87,8 +87,9 @@ test(
         return fallback.route(route, account);
       },
     };
+    let session;
     try {
-      const { page, context, pageErrors } = await authenticatedPage(
+      session = await authenticatedPage(
         browser,
         {
           ...server,
@@ -98,6 +99,7 @@ test(
         policy,
         "developer"
       );
+      const { page, pageErrors } = session;
       await page
         .getByRole("article", { name: "Approval for fixture_read" })
         .first()
@@ -162,10 +164,15 @@ test(
         );
       }
       assert.deepEqual(pageErrors, []);
-      await context.close();
     } finally {
-      await browser.close();
-      await server.close();
+      // The post-resume checkpoint can still be in flight when the final
+      // answer appears. Finish the proxy requests before disposing the page.
+      try {
+        await session?.page.unrouteAll({ behavior: "wait" });
+      } finally {
+        await browser.close();
+        await server.close();
+      }
     }
   }
 );

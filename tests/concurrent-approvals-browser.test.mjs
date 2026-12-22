@@ -40,7 +40,6 @@ async function fixture(
 ) {
   const { chromium } = await loadPlaywright();
   const browser = await chromium.launch({ headless: true });
-  const server = await staticServer();
   const fallback = makePolicyFixture();
   let pending = current;
   let readCurrent = false;
@@ -55,6 +54,20 @@ async function fixture(
   const releaseLookup = deferred();
   const streamStarted = deferred();
   const releaseStream = deferred();
+  // Setup can fail while opening the page. Register teardown before starting
+  // the server so a failed navigation cannot strand a browser or the runner.
+  let server;
+  t.after(async () => {
+    releaseLookup.resolve();
+    releaseStream.resolve();
+    verifyResume.resolve();
+    try {
+      await browser.close();
+    } finally {
+      await server?.close();
+    }
+  });
+  server = await staticServer();
   const human = { type: "human", id: "human", content: "Test" };
   const messages = [human];
   if (priorTool) {
@@ -165,21 +178,13 @@ async function fixture(
       return fallback.route(route, account);
     },
   };
-  const { page, context, pageErrors } = await authenticatedPage(
+  const { page, pageErrors } = await authenticatedPage(
     browser,
     { ...server, baseUrl: `${server.baseUrl}?threadId=reviews` },
     policy,
     "developer"
   );
   page.setDefaultTimeout(8000);
-  t.after(async () => {
-    releaseLookup.resolve();
-    releaseStream.resolve();
-    verifyResume.resolve();
-    await context.close();
-    await browser.close();
-    await server.close();
-  });
   return {
     page,
     submissions,

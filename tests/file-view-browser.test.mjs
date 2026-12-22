@@ -3,7 +3,11 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import test from "node:test";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  compileBrowserStyles,
+  listenForBrowser,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PATH = "/_artifacts/user/thread/confluence/report.md";
@@ -69,7 +73,7 @@ test(
         );
       }
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage({
@@ -77,7 +81,7 @@ test(
       });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       // Long convention-named files show their whole readable name and path.
       await page.getByTitle(NAMED).click();
       const title = page.getByTestId("file-view-title");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
   "approval controls ignore queued work and recover after resumes",
@@ -85,14 +85,14 @@ test(
           : '<div id="root"></div><script type="module" src="/app.js"></script>'
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     let browser;
     try {
       browser = await chromium.launch({ headless: true });
       const page = await browser.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       const first = page.getByRole("article", {
         name: "Approval for send_email",
         exact: true,

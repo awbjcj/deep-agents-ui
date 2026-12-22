@@ -3,7 +3,11 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import test from "node:test";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  compileBrowserStyles,
+  listenForBrowser,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const EVIDENCE =
@@ -395,7 +399,7 @@ test(
             : '<html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>'
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     let browser;
     try {
       browser = await chromium.launch({ headless: true });
@@ -404,7 +408,7 @@ test(
       });
       page.setDefaultTimeout(8_000);
       page.on("pageerror", (error) => issues.push(error.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       const trigger = page.getByRole("button", {
         name: "Repository workspace",
       });
@@ -578,11 +582,9 @@ test(
       await mkdir(EVIDENCE, { recursive: true });
       await page.screenshot({ path: `${EVIDENCE}/preparing-desktop.png` });
       await page.keyboard.press("Escape");
-      await trigger.waitFor();
-      assert.equal(
-        await trigger.evaluate((button) => button === document.activeElement),
-        true
-      );
+      // The trigger remains visible behind the dialog while focus is restored.
+      await dialog.waitFor({ state: "hidden" });
+      await trigger.and(page.locator(":focus")).waitFor();
       await page
         .getByRole("region", { name: "Background code analysis" })
         .waitFor();
