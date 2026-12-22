@@ -148,7 +148,7 @@ test(
 );
 
 test(
-  "a completed parallel task's plot remains visible while its sibling runs and after reload",
+  "a completed task retains its plot while its sibling runs and after reload",
   { skip: process.env.SIGNAL_PLOTS_BROWSER_TEST !== "1", timeout: 60000 },
   async () => {
     const { chromium } = await loadPlaywright(
@@ -245,10 +245,20 @@ test(
         policy,
         "developer"
       );
-      const preview = page.getByRole("img", { name: "Plot 3: Zoomed drift" });
-      await preview.waitFor({ timeout: 10000 });
-      assert.equal(await preview.evaluate((image) => image.naturalWidth), 64);
-      assert.equal(await page.getByText("(file unavailable)").count(), 0);
+      const showPlot = async () => {
+        const task = page.getByRole("button", {
+          name: "Log-Analyzer-Agent",
+          exact: true,
+        });
+        // Restored completed tasks start collapsed, including on reload.
+        assert.equal(await task.getAttribute("aria-expanded"), "false");
+        await task.click();
+        const preview = page.getByRole("img", { name: "Plot 3: Zoomed drift" });
+        await preview.waitFor({ timeout: 10000 });
+        assert.equal(await preview.evaluate((image) => image.naturalWidth), 64);
+        assert.equal(await page.getByText("(file unavailable)").count(), 0);
+      };
+      await showPlot();
       await page.getByRole("button", { name: "Open plot.png" }).click();
       await page
         .getByRole("dialog")
@@ -256,12 +266,10 @@ test(
         .waitFor();
       await page.keyboard.press("Escape");
       await page.reload();
-      await preview.waitFor();
-      assert.equal(await preview.evaluate((image) => image.naturalWidth), 64);
+      await showPlot();
       committed = true;
       await page.reload();
-      await preview.waitFor();
-      assert.equal(await preview.evaluate((image) => image.naturalWidth), 64);
+      await showPlot();
       assert.deepEqual(pageErrors, []);
     } finally {
       await browser.close();
