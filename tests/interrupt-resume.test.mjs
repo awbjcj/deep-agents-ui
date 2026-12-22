@@ -76,3 +76,53 @@ test("concurrent panels disable only their own submission", () => {
   assert.match(html, /Approving\.\.\./);
   assert.match(html, />Approve<\/button>/);
 });
+
+test("explicit incomplete or conflicting permissions never enable default controls", () => {
+  const name = "create_jira_ticket";
+  for (const review_configs of [
+    [],
+    [{ action_name: "other", allowed_decisions: ["approve"] }],
+    [{ action_name: name, allowedDecisions: null }],
+    [
+      {
+        action_name: name,
+        actionName: "other",
+        allowed_decisions: ["approve"],
+      },
+    ],
+    [
+      {
+        action_name: name,
+        allowedDecisions: ["approve"],
+        allowed_decisions: ["reject"],
+      },
+    ],
+    [
+      { action_name: name, allowed_decisions: ["approve"] },
+      { action_name: name, allowed_decisions: ["reject"] },
+    ],
+  ]) {
+    const item = structuredClone(sameNamedWrites[0]);
+    item.value.review_configs = review_configs;
+    const html = renderToStaticMarkup(approvalPanel([item]));
+    assert.match(html, /approval could not be displayed/i);
+    assert.doesNotMatch(html, />(Approve|Edit|Reject)<\/button>/);
+  }
+});
+
+test("a single named rule applies to every occurrence in a batch", () => {
+  const review = {
+    id: "batch",
+    value: {
+      action_requests: sameNamedWrites.flatMap(
+        (item) => item.value.action_requests
+      ),
+      review_configs: [
+        { actionName: "create_jira_ticket", allowedDecisions: ["reject"] },
+      ],
+    },
+  };
+  const html = renderToStaticMarkup(approvalPanel([review]));
+  assert.equal([...html.matchAll(/>Reject<\/button>/g)].length, 2);
+  assert.doesNotMatch(html, />(Approve|Edit)<\/button>/);
+});

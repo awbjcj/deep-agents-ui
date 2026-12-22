@@ -125,6 +125,51 @@ test("Autopilot approves Jenkins reviews from older checkpoints", () => {
 
 const READS = new Set(["search_jira_tickets", "get_jira_ticket"]);
 
+test("repeated reads use the same positional permissions as the review panel", () => {
+  const name = "get_jira_ticket";
+  const item = interrupt(
+    "pair",
+    [action(name), action(name)],
+    [
+      { action_name: name, allowed_decisions: ["approve"] },
+      { action_name: name, allowed_decisions: ["reject"] },
+    ]
+  );
+  assert.deepEqual(coveredReadActions([item], READS).get(item), [true, false]);
+  assert.deepEqual(buildReadOnlyResume([item], READS), {});
+  assert.throws(() => buildAutopilotResume([item]), /cannot be approved/);
+});
+
+test("conflicting action and permission aliases cannot authorize reads", () => {
+  const name = "get_jira_ticket";
+  const read = action(name);
+  const rule = { action_name: name, allowed_decisions: ["approve"] };
+  for (const value of [
+    { action_requests: [{ ...read, action_name: "send_email" }] },
+    { action_requests: [read], actionRequests: [action("send_email")] },
+    {
+      action_requests: [read],
+      reviewConfigs: [{ actionName: name, allowedDecisions: ["reject"] }],
+    },
+    {
+      action_requests: [read],
+      review_configs: [{ ...rule, actionName: "send_email" }],
+    },
+    {
+      action_requests: [read],
+      review_configs: [{ ...rule, allowedDecisions: ["reject"] }],
+    },
+    { action_requests: [read], review_configs: [rule], reviewConfigs: [] },
+  ]) {
+    const pending = [{ id: "read", value }];
+    assert.deepEqual(buildReadOnlyResume(pending, READS), {});
+    assert.throws(
+      () => buildAutopilotResume(pending),
+      /manual review|cannot be approved/
+    );
+  }
+});
+
 test("allow reads approves only interrupts made entirely of read tools", () => {
   const readConfig = {
     action_name: "search_jira_tickets",
