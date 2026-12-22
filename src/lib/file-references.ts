@@ -1,4 +1,5 @@
 import { shiftSpans, spansOverlap, type TextSpan } from "./reference-spans";
+import { thumbnailMime } from "./file-kind";
 import type {
   SourceImageRecord,
   SourceImageRef,
@@ -6,9 +7,7 @@ import type {
 } from "./source-images";
 import {
   attachmentDisplayName,
-  attachmentKindForPath,
   fileContentToText,
-  imageMimeForPath,
   type UploadKind,
 } from "./uploads";
 
@@ -64,12 +63,15 @@ export function fileReferenceEntries(
       record,
     ])
   );
-  return Object.keys(files).map((path) => ({
-    path,
-    label: attachmentDisplayName(path),
-    kind: attachmentKindForPath(path),
-    source: sources.get(path),
-  }));
+  return Object.keys(files).map((path) => {
+    const source = sources.get(path);
+    return {
+      path,
+      label: attachmentDisplayName(path),
+      kind: thumbnailMime(path, files[path], source) ? "image" : "document",
+      source,
+    };
+  });
 }
 
 /** Build the attachment chip payload for a referenced thread file. */
@@ -84,7 +86,7 @@ export function fileAttachmentReference(
   source_image_ref?: SourceImageRef;
   source?: SourceImageSource;
 } {
-  const mime = imageMimeForPath(entry.path);
+  const mime = thumbnailMime(entry.path, files[entry.path], entry.source);
   return {
     path: entry.path,
     filename: entry.label,

@@ -604,7 +604,7 @@ function ArtifactDownload({
 }) {
   const [error, setError] = useState(false);
   const available = value !== undefined && value !== null;
-  const metadata = fileMetadata(value);
+  const metadata = fileMetadata(value, path);
   const filename = metadata.filename || path.split("/").pop() || "download";
   return (
     <span>
@@ -825,7 +825,7 @@ const ARTIFACT_COMPONENTS: Components = {
         props
       );
     const value = files && Object.hasOwn(files, path) ? files[path] : undefined;
-    const metadata = fileMetadata(value);
+    const metadata = fileMetadata(value, path);
     const content = fileContentToText(value);
     const imageMime = resolvedImageMime(
       metadata.filename || path,
@@ -870,7 +870,7 @@ const ARTIFACT_COMPONENTS: Components = {
       <span>
         {canPreview && (
           <MarkdownImage
-            src={`data:${metadata.mimeType};base64,${content}`}
+            src={`data:${imageMime};base64,${content}`}
             alt={props.alt}
           />
         )}

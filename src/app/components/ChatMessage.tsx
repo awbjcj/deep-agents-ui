@@ -34,10 +34,11 @@ import {
 } from "@/app/utils/utils";
 import {
   fileContentToText,
-  imageMimeForPath,
   inlineImageToFile,
   type MessageAttachment,
 } from "@/lib/uploads";
+import { fileMetadata } from "@/lib/file-downloads";
+import { resolvedImageMime } from "@/lib/file-kind";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import type { FileItem } from "@/app/types/types";
 import {
@@ -420,13 +421,21 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 const fileContent = isMatchingRecord
                   ? fileContentToText(rawFile)
                   : "";
-                const mime = imageMimeForPath(ref.artifact_path);
-                const isLive = Boolean(record && fileContent && mime);
+                const metadata = fileMetadata(
+                  rawFile,
+                  ref.artifact_path,
+                  record
+                );
+                const mime = resolvedImageMime(
+                  metadata.filename || ref.artifact_path,
+                  metadata.mimeType,
+                  metadata.encoding
+                );
                 const sourceUrl = record
                   ? safeSourcePageUrl(record.source_page_url)
                   : null;
 
-                if (!isLive || !record || !mime) {
+                if (!fileContent || !record || !mime) {
                   return (
                     <span
                       key={ref.attachment_id}
@@ -461,6 +470,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                         setViewedAttachment({
                           path: ref.artifact_path,
                           content: fileContent,
+                          ...metadata,
                           sourceImage: record,
                         })
                       }

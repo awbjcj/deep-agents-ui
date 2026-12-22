@@ -58,6 +58,41 @@ test("workspace entries use friendly labels, kinds, and source records", () => {
   assert.equal(fileAttachmentReference(plan, files).thumb, undefined);
 });
 
+test("thumbnail and reference kind respect file metadata before the extension", () => {
+  const files = {
+    "/reports/chart": {
+      content: "aW1n",
+      encoding: "base64",
+      mime_type: "image/webp",
+    },
+    "/notes.png": { content: "text", encoding: "utf-8" },
+    "/uploads/notes.png": { content: "text", encoding: "utf-8" },
+    "/reports/notes.png": "some plain text",
+    "/vector.png": {
+      content: "aW1n",
+      encoding: "base64",
+      mime_type: "image/svg+xml",
+    },
+    "/legacy": "aW1n",
+  };
+  const images = { source: { ...sources.a1, artifact_path: "/legacy" } };
+  const entries = fileReferenceEntries(files, images);
+  assert.deepEqual(
+    entries.map((entry) => [
+      entry.kind,
+      fileAttachmentReference(entry, files).thumb,
+    ]),
+    [
+      ["image", "data:image/webp;base64,aW1n"],
+      ["document", undefined],
+      ["document", undefined],
+      ["document", undefined],
+      ["document", undefined],
+      ["image", "data:image/png;base64,aW1n"],
+    ]
+  );
+});
+
 test("at search follows the caret, allows spaces, and ignores emails", () => {
   assert.deepEqual(activeFileQuery("Read @Release Pl", 16, []), {
     start: 5,

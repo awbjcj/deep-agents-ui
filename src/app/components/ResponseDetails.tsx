@@ -87,7 +87,7 @@ export function ResponseDetails({
                   onClick={() => {
                     try {
                       const value = files[item.path];
-                      const meta = fileMetadata(value);
+                      const meta = fileMetadata(value, item.path);
                       saveBlob(
                         fileBlob(
                           fileContentToText(value),

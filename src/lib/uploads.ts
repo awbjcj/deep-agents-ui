@@ -1,5 +1,6 @@
 import { getDeploymentUrl } from "@/lib/config";
 import { getAuthUser } from "@/lib/auth";
+import type { FileItem } from "@/app/types/types";
 import type { SourceImageRef } from "@/lib/source-images";
 
 export type UploadKind = "image" | "document";
@@ -47,7 +48,7 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
 /** Return the image MIME type for a path, or null when it is not an image. */
 export function imageMimeForPath(path: string): string | null {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  return IMAGE_MIME_BY_EXT[ext] ?? null;
+  return Object.hasOwn(IMAGE_MIME_BY_EXT, ext) ? IMAGE_MIME_BY_EXT[ext] : null;
 }
 
 /**
@@ -65,30 +66,23 @@ export function imageExtForMime(mime: string): string | null {
 }
 
 /**
- * Adapts an inline `data:` image (how attachments ride along on a message) to
- * the `{ path, content }` shape the file viewer reads, so an attached image
- * opens in the same viewer as a workspace file instead of needing a second
- * lightbox implementation. `path` carries a real extension because the viewer
- * infers the MIME from it; `content` is the bare base64 payload, matching how
- * thread image files are stored.
- *
- * Returns null for anything that is not a base64 `data:image/*` URL — remote
- * http(s) images have no base64 body to hand the viewer.
+ * Keep the encoding and raster MIME when handing an inline image to the
+ * shared viewer. Remote URLs have no downloadable bytes in the message.
  */
 export function inlineImageToFile(
   url: string,
   displayName: string
-): { path: string; content: string } | null {
+): FileItem | null {
   const match = /^data:(image\/[a-z+]+);base64,([\s\S]+)$/i.exec(url.trim());
   if (!match) return null;
   const ext = imageExtForMime(match[1]!);
   if (!ext) return null;
-  return { path: `${displayName}.${ext}`, content: match[2]! };
-}
-
-/** Classify a thread file path as an image or a document by extension. */
-export function attachmentKindForPath(path: string): UploadKind {
-  return imageMimeForPath(path) ? "image" : "document";
+  return {
+    path: `${displayName}.${ext}`,
+    content: match[2]!,
+    encoding: "base64",
+    mimeType: match[1]!.toLowerCase(),
+  };
 }
 
 /** Friendly label for a file key: basename with the upload id prefix stripped. */

@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import test from "node:test";
 import * as XLSX from "xlsx";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const ORIGINAL = "/_artifacts/u/t/source-attachments/k1__report.xlsx";
@@ -13,6 +13,7 @@ const CSV = "/_artifacts/u/t/generated/scores.csv";
 const PDF = "/_artifacts/u/t/source-attachments/k3__spec.pdf";
 const BROKEN = "/_artifacts/u/t/uploads/broken.png";
 const PNG = "/_artifacts/u/t/uploads/k2__shot.png";
+const LEGACY = "/_artifacts/u/t/uploads/old__legacy.png";
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const JIRA_URL = "https://jira.example.com/browse/VSDA-1";
@@ -71,6 +72,7 @@ test(
         },
         [READABLE]: { content: ["# Report"], encoding: "utf-8" },
         [CSV]: "name,score\nb,10\na,9\nc,100",
+        [LEGACY]: PNG_BASE64,
         [PDF]: {
           content: PDF_BASE64,
           encoding: "base64",
@@ -189,15 +191,17 @@ test(
         );
       }
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
-    const browser = await chromium.launch({ headless: true });
+    const origin = await listenForBrowser(server);
+    let browser;
     try {
+      // The PDF assertion needs the full browser's built-in viewer.
+      browser = await chromium.launch({ headless: true, channel: "chromium" });
       const page = await browser.newPage({
         viewport: { width: 1280, height: 900 },
       });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       const dialog = page.getByRole("dialog");
 
       // A linked image has one activation target; broken bytes stay visible
@@ -355,6 +359,20 @@ test(
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "detached" });
 
+      // Raw uploads predate typed FileData and have no external source record.
+      await page.getByTitle(LEGACY).click();
+      const [legacyDownload] = await Promise.all([
+        page.waitForEvent("download"),
+        dialog.getByRole("button", { name: "Download", exact: true }).click(),
+      ]);
+      assert.equal(legacyDownload.suggestedFilename(), "legacy.png");
+      assert.equal(
+        (await readFile(await legacyDownload.path())).toString("base64"),
+        PNG_BASE64
+      );
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+
       // Literal tool output keeps its text and links the artifact path.
       await page.getByRole("button", { name: PNG, exact: true }).click();
       assert.equal(
@@ -421,7 +439,7 @@ test(
       }
       assert.deepEqual(errors, []);
     } finally {
-      await browser.close();
+      await browser?.close();
       await new Promise((done) => server.close(done));
     }
   }

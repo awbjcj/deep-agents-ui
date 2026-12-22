@@ -48,7 +48,10 @@ export function filePreview(content: string): string {
 
 export function fileLanguage(path: string): string {
   const name = path.split("/").pop()?.toLowerCase() ?? "";
-  return LANGUAGE_MAP[name.split(".").pop() ?? ""] ?? "text";
+  const extension = name.split(".").pop() ?? "";
+  return Object.hasOwn(LANGUAGE_MAP, extension)
+    ? LANGUAGE_MAP[extension]
+    : "text";
 }
 
 export function isMarkdownFile(path: string): boolean {

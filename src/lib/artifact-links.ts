@@ -103,8 +103,7 @@ export function resolveConversationFile(
   const document =
     (Object.hasOwn(documents, path) ? documents[path] : undefined) ??
     Object.values(documents).find((record) => record?.readable_path === path);
-  const metadata = fileMetadata(value);
-  const mimeType = metadata.mimeType ?? image?.mime_type;
+  const metadata = fileMetadata(value, path, image);
   const isOriginal = document?.original_path === path;
   const filename =
     image?.filename ||
@@ -123,14 +122,13 @@ export function resolveConversationFile(
           path,
           content: fileContentToText(value),
           ...metadata,
-          mimeType,
           filename,
           sourceImage: image,
           source: sourceUrl && label ? { url: sourceUrl, label } : undefined,
         };
   return {
     file,
-    kind: fileViewKind(path, mimeType, metadata.encoding),
+    kind: fileViewKind(path, metadata.mimeType, metadata.encoding),
     filename,
     sourceUrl,
     sourceLabel: label,

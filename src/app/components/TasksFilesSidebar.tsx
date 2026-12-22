@@ -3,11 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  attachmentDisplayName,
-  fileContentToText,
-  imageMimeForPath,
-} from "@/lib/uploads";
+import { attachmentDisplayName, fileContentToText } from "@/lib/uploads";
+import { thumbnailMime } from "@/lib/file-kind";
 import { fileMetadata } from "@/lib/file-downloads";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
@@ -121,13 +118,13 @@ export function FilesPopover({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,256px),1fr))] gap-2">
           {Object.keys(files).map((file) => {
             const filePath = String(file);
-            const mime = imageMimeForPath(filePath);
+            const sourceRecord = sourceByPath.get(filePath);
+            const mime = thumbnailMime(filePath, files[file], sourceRecord);
             // Text is decoded only for the open file, never for every card.
             const fileContent = mime ? fileContentToText(files[file]) : "";
             const thumbnailSrc =
               mime && fileContent ? `data:${mime};base64,${fileContent}` : null;
             const label = attachmentDisplayName(filePath);
-            const sourceRecord = sourceByPath.get(filePath);
             const sourcePageUrl = sourceRecord
               ? safeSourcePageUrl(sourceRecord.source_page_url)
               : null;
@@ -158,7 +155,10 @@ export function FilesPopover({
                   ) : (
                     <FileTypeIcon
                       path={filePath}
-                      mimeType={fileMetadata(files[file]).mimeType}
+                      mimeType={
+                        fileMetadata(files[file], filePath, sourceRecord)
+                          .mimeType
+                      }
                       className="size-16 [&_svg]:size-7"
                     />
                   )}

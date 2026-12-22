@@ -73,6 +73,16 @@ test("with a file opener, artifact images are bounded thumbnails that open the v
   assert.doesNotMatch(html, /Download|Expand/);
 });
 
+test("a legacy upload previews the same way in chat and standalone Markdown", () => {
+  const element = React.createElement(MarkdownContent, {
+    content: `![Diagram](${PNG})`,
+    files: { [PNG]: "iVBORw0KGgo=" },
+  });
+  for (const html of [withOpener(element), renderToStaticMarkup(element)]) {
+    assert.match(html, /src="data:image\/png;base64,iVBORw0KGgo="/);
+  }
+});
+
 test("data URL images keep the raster allowlist", () => {
   const html = withOpener(
     React.createElement(MarkdownContent, {
@@ -163,5 +173,16 @@ test("chat-uploaded and Aspera-exported raster images render inline previews wit
     );
     assert.match(html, new RegExp(`aria-label="Open ${label}"`));
     assert.match(html, /src="data:image\/png;base64,aW1hZ2U="/);
+    const withoutOpener = renderToStaticMarkup(
+      React.createElement(MarkdownContent, {
+        content: `![Preview](${path})`,
+        files: extraFiles,
+      })
+    );
+    assert.match(withoutOpener, /src="data:image\/png;base64,aW1hZ2U="/);
+    assert.doesNotMatch(
+      withoutOpener,
+      /data:(undefined|application\/octet-stream);/
+    );
   }
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileLanguage } from "../src/lib/file-preview.ts";
 import {
   contentByteSize,
   fileViewKind,
@@ -51,6 +52,16 @@ test("unknown files are binary when base64 and text otherwise", () => {
   );
   assert.equal(fileViewKind("/a/notes.log"), "text");
   assert.equal(fileViewKind("/a/notes", undefined, "utf-8"), "text");
+});
+
+test("file names and MIME types never select inherited object properties", () => {
+  for (const key of ["constructor", "__proto__"]) {
+    const path = "/uploads/file." + key;
+    assert.equal(fileViewKind(path, undefined, "base64"), "binary");
+    assert.equal(fileViewKind("/note.txt", key), "text");
+    assert.equal(resolvedImageMime(path, undefined, "base64"), null);
+    assert.equal(fileLanguage(path), "text");
+  }
 });
 
 test("content size accounts for base64 decoding", () => {
