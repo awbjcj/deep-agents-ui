@@ -55,6 +55,7 @@ requests and linked Copilot accounts in the **Admin console**.
 | ----------------------------------- | ----------------------------------------------------------------- |
 | `yarn dev`                          | Dev server with Turbopack on `localhost:3000`                     |
 | `yarn build`                        | Export production files to `out/` for the backend's `/chat` route |
+| `yarn typecheck`                    | Generate Next.js declarations and check types without a build     |
 | `yarn lint` / `yarn lint:fix`       | ESLint                                                            |
 | `yarn format` / `yarn format:check` | Prettier                                                          |
 | `yarn test`                         | Node test runner over `tests/**/*.mjs`                            |
