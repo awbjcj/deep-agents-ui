@@ -51,7 +51,10 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     const { name, args, result, status } = useMemo(() => {
       return {
         name: toolCall.name || "Unknown Tool",
-        args: toolCall.args || {},
+        args:
+          toolCall.status === "pending" || toolCall.status === "interrupted"
+            ? {}
+            : toolCall.args || {},
         result: toolCall.result,
         status: toolCall.status,
       };
@@ -171,7 +174,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
                 "row-span-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
                 status === "error"
                   ? "bg-destructive/10 text-destructive"
-                  : status === "pending"
+                  : status === "running"
                     ? "bg-primary/12 text-(--color-primary)"
                     : "bg-muted text-muted-foreground"
               )}

@@ -7,6 +7,7 @@ import { NotificationBanner } from "@/app/components/NotificationBanner";
 import { PendingToolApprovals } from "@/app/components/PendingToolApproval";
 import { Assistant } from "@langchain/langgraph-sdk";
 import { useChatContext } from "@/providers/ChatProvider";
+import { useTurnTimings } from "@/app/hooks/internal/useTurnTimings";
 import { useAuth } from "@/providers/AuthProvider";
 import { cn } from "@/lib/utils";
 import { canUseCodeAnalyzer, CODE_ANALYZER_AGENT_ID } from "@/lib/agent-access";
@@ -217,6 +218,12 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
       taskVerification,
     } = useChatContext();
     const hasPendingApproval = interrupts.length > 0;
+    useTurnTimings(
+      processedMessages,
+      threadId,
+      isLoading && !isThreadLoading,
+      hasPendingApproval
+    );
     // Once the latest answer is being checked or has an outcome, the status
     // card reports progress; an earlier answer's outcome never silences a new
     // turn's activity.

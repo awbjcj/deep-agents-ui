@@ -41,6 +41,7 @@ import {
   AdaptiveThinkingControl,
   OutputTokenControl,
   ReasoningEffortControl,
+  ModelControlNotice,
   TaskBudgetControl,
 } from "@/app/components/ModelInferenceControls";
 import {
@@ -498,6 +499,12 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                 <RequestActions location="model" />
               </section>
 
+              <ModelControlNotice
+                entry={currentModelEntry}
+                draft={draft}
+                onApply={updateDraft}
+                disabled={isSaving}
+              />
               <ReasoningEffortControl
                 options={effortOptions}
                 value={draft.effort}
@@ -528,6 +535,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                 value={draft.max_tokens}
                 disabled={isSaving}
                 allowUnlimited={!!currentModelEntry?.supports_unlimited_output}
+                limit={currentModelEntry?.max_output_tokens}
                 recommended={currentModelEntry?.recommended_max_tokens ?? 65536}
                 onChange={(max_tokens) => updateDraft({ max_tokens })}
               />

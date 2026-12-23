@@ -6,7 +6,7 @@ const row = (type, content = "", toolCalls = []) => ({
   message: { type, content },
   toolCalls,
 });
-const call = (name, status = "pending") => ({ name, status });
+const call = (name, status = "running") => ({ name, status });
 
 test("run activity covers the quiet gap, delegation, tools and streamed writing", () => {
   const human = row("human", "Research this");

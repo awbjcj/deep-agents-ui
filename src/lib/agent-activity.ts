@@ -17,11 +17,19 @@ export function agentActivity(
 
   let agents = 0;
   let tools = 0;
+  let preparingAgents = 0;
+  let preparingTools = 0;
+  let approval = false;
   for (let i = messages.length - 1; i >= 0; i--) {
     const entry = messages[i];
     if (entry.message.type === "human") break;
     for (const call of entry.toolCalls) {
-      if (call.status !== "pending") continue;
+      if (call.status === "pending") {
+        if (call.name === "task") preparingAgents++;
+        else preparingTools++;
+      }
+      if (call.status === "approval") approval = true;
+      if (call.status !== "running") continue;
       if (call.name === "task") agents++;
       else tools++;
     }
@@ -30,6 +38,16 @@ export function agentActivity(
   if (agents)
     return agents === 1 ? "Running agent" : `Running ${agents} agents`;
   if (tools) return tools === 1 ? "Running tool" : `Running ${tools} tools`;
+  if (approval) return "Waiting for approval";
+  if (preparingAgents && preparingTools) return "Preparing tools and agents";
+  if (preparingAgents)
+    return preparingAgents === 1
+      ? "Preparing agent"
+      : `Preparing ${preparingAgents} agents`;
+  if (preparingTools)
+    return preparingTools === 1
+      ? "Preparing tool"
+      : `Preparing ${preparingTools} tools`;
 
   const latest = messages.at(-1);
   return latest?.message.type === "ai" &&

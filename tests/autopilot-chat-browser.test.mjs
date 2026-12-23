@@ -154,13 +154,15 @@ test(
       assert.equal(submissions[0].config.recursion_limit, 1000);
       assert.equal(submissions[0].multitask_strategy, "reject");
       assert.equal(submissions[0].checkpoint, undefined);
-      await mkdir("docs/evidence/autopilot", { recursive: true });
+      const evidence =
+        process.env.AUTOPILOT_BROWSER_EVIDENCE || "docs/evidence/autopilot";
+      await mkdir(evidence, { recursive: true });
       await page.screenshot({
-        path: "docs/evidence/autopilot/chat-desktop.png",
+        path: `${evidence}/chat-desktop.png`,
       });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.screenshot({
-        path: "docs/evidence/autopilot/chat-mobile.png",
+        path: `${evidence}/chat-mobile.png`,
       });
       await choose("Interactive");
       assert.equal(

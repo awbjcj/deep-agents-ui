@@ -68,7 +68,16 @@ test("reasoning disclosure uses provider display text and ignores opaque encrypt
   assert.equal(
     reasoningSummary({
       type: "ai",
-      content: [{ type: "reasoning", encrypted_content: "secret" }],
+      content: [
+        {
+          type: "reasoning",
+          encrypted_content: "secret",
+          reasoning: "ambiguous",
+          reasoning_content: "private",
+        },
+        { type: "thinking", signature: "sealed" },
+        { type: "redacted_thinking", data: "private" },
+      ],
     }),
     ""
   );

@@ -17,6 +17,7 @@ import { Assistant } from "@langchain/langgraph-sdk";
 import { type StateType, useChat } from "@/app/hooks/useChat";
 import type { UseStreamThread } from "@langchain/langgraph-sdk/react";
 import { useClient } from "@/providers/ClientProvider";
+import { ToolProgressContext } from "@/app/hooks/internal/conversationProjection";
 
 interface ChatProviderProps {
   children: ReactNode;
@@ -207,7 +208,11 @@ export function ChatProvider({
         />
       ))}
       {context && (
-        <ChatContext.Provider value={context}>{children}</ChatContext.Provider>
+        <ChatContext.Provider value={context}>
+          <ToolProgressContext value={context.toolProgress}>
+            {children}
+          </ToolProgressContext>
+        </ChatContext.Provider>
       )}
     </>
   );

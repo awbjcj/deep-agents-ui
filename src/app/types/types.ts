@@ -6,7 +6,15 @@ export interface ToolCall {
   args: Record<string, unknown>;
   result?: string;
   imageUrls?: readonly string[];
-  status: "pending" | "waiting" | "completed" | "error" | "interrupted";
+  status:
+    | "pending"
+    | "running"
+    | "waiting"
+    | "approval"
+    | "completed"
+    | "error"
+    | "interrupted"
+    | "cancelled";
 }
 
 export interface SubAgent {

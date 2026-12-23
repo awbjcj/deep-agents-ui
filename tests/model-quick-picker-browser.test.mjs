@@ -32,6 +32,7 @@ const MODELS = [
     thinking_required: false,
     recommended_effort: "high",
     recommended_max_tokens: 32768,
+    max_output_tokens: 35001,
   },
 ];
 
@@ -223,6 +224,20 @@ test(
       );
       await page.keyboard.press("ArrowDown");
       assert.equal(await cap.getAttribute("aria-valuenow"), "24576");
+      assert.equal(await cap.getAttribute("aria-valuemax"), "35001");
+      await cap.press("ArrowUp");
+      await cap.press("ArrowUp");
+      await cap.press("ArrowUp");
+      assert.equal(await cap.getAttribute("aria-valuenow"), "35001");
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Increase output cap" })
+          .isDisabled(),
+        true
+      );
+      await expectEventually(() =>
+        assert.equal(puts.at(-1)?.max_tokens, 35001)
+      );
       await page.getByRole("button", { name: "Unlimited output" }).click();
       await expectEventually(() => assert.equal(puts.at(-1)?.max_tokens, 0));
       assert.equal(await cap.count(), 0, "Unlimited hides the numeric editor");

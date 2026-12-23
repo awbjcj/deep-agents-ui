@@ -2,6 +2,7 @@
 
 import React, { useId, useMemo, useState } from "react";
 import { SubAgentRun } from "@/app/components/SubAgentRun";
+import { toolGroupSummary } from "@/lib/tool-progress";
 import { ToolCallBox } from "@/app/components/ToolCallBox";
 import { reasoningSummary } from "@/lib/reasoning-summary";
 import { ReasoningSummary } from "./ReasoningSummary";
@@ -76,7 +77,9 @@ function ToolCallGroup({
   isLoading?: boolean;
   files: Record<string, string>;
 }) {
-  const activeCount = toolCalls.filter((c) => c.status === "pending").length;
+  const activeCount = toolCalls.filter((c) =>
+    ["pending", "running", "approval", "waiting"].includes(c.status)
+  ).length;
   const errorCount = toolCalls.filter((c) => c.status === "error").length;
   const needsAttention =
     activeCount > 0 ||
@@ -89,12 +92,7 @@ function ToolCallGroup({
     () => [...new Set(toolCalls.map((c) => c.name || "tool"))],
     [toolCalls]
   );
-  const summary =
-    activeCount > 0
-      ? `Running ${activeCount} of ${toolCalls.length} tools`
-      : errorCount > 0
-        ? `Used ${toolCalls.length} tools · ${errorCount} failed`
-        : `Used ${toolCalls.length} tools`;
+  const summary = toolGroupSummary(toolCalls);
 
   return (
     <div

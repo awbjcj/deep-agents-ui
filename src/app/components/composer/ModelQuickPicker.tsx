@@ -20,6 +20,7 @@ import { effortDisplayName, modelDisplayName } from "@/lib/model-names";
 import { useModelSelection } from "@/app/hooks/useModelSelection";
 import {
   ReasoningEffortControl,
+  ModelControlNotice,
   TaskBudgetControl,
 } from "@/app/components/ModelInferenceControls";
 import { COMPOSER_TRIGGER, TRIGGER_TONE } from "../composerMenuStyles";
@@ -58,7 +59,11 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
   const thinkingRequired = requiresThinking(entry, draft?.effort ?? null);
   const effortLabel =
     effortSupported && draft?.effort ? effortDisplayName(draft.effort) : null;
-  const capLabel = draft ? formatTokenCap(draft.max_tokens) : null;
+  const effectiveCap = Math.min(
+    draft?.max_tokens ?? 0,
+    entry?.max_output_tokens ?? Infinity
+  );
+  const capLabel = draft ? formatTokenCap(effectiveCap) : null;
   const modelName = draft?.model ? modelDisplayName(draft.model) : null;
 
   const compactSettings = [effortLabel, capLabel].filter(Boolean).join(" · ");
@@ -67,7 +72,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
         effortLabel && `${effortLabel} effort`,
         draft.max_tokens === 0
           ? "unlimited output (provider limits apply)"
-          : `${draft.max_tokens.toLocaleString("en-US")} max output tokens`,
+          : `${effectiveCap.toLocaleString("en-US")} max output tokens`,
       ]
         .filter(Boolean)
         .join(", ")
@@ -242,6 +247,11 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               />
             </div>
             <div className="border-border space-y-3 border-t px-3 py-3">
+              <ModelControlNotice
+                entry={entry}
+                draft={draft}
+                onApply={edit(selection.update)}
+              />
               <ReasoningEffortControl
                 options={
                   entry?.efforts.length ? entry.efforts : DEFAULT_EFFORTS
@@ -265,6 +275,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               <OutputStepper
                 value={draft.max_tokens}
                 allowUnlimited={!!entry?.supports_unlimited_output}
+                limit={entry?.max_output_tokens}
                 recommended={entry?.recommended_max_tokens ?? 65536}
                 onChange={edit((max_tokens: number) =>
                   selection.update({ max_tokens })

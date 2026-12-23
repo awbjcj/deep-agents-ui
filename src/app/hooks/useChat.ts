@@ -32,6 +32,12 @@ import {
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import {
+  beginRun,
+  EMPTY_PROGRESS,
+  ingestProgress,
+  type ToolProgress,
+} from "@/lib/tool-progress";
+import {
   useApprovalMode,
   type ApprovalModeState,
   type AutomaticSubmission,
@@ -191,6 +197,8 @@ export function useChat({
   const { user } = useAuth();
   const { ingestStreamEvent } = useNotifications();
   const threadIdRef = useRef(threadId);
+  const [toolProgress, setToolProgress] =
+    useState<ToolProgress>(EMPTY_PROGRESS);
   const creatingThreadRef = useRef<Promise<string> | null>(null);
   const reportedHistoryErrorsRef = useRef(new Set<string>());
   const pendingSendRef = useRef<((accepted: boolean) => void) | null>(null);
@@ -211,6 +219,7 @@ export function useChat({
   } | null>(null);
   useEffect(() => {
     setVerifiedApprovalHead(null);
+    setToolProgress(EMPTY_PROGRESS);
   }, [threadId, client, userId]);
   const handleStreamStopped = useCallback(
     ({ mutate }: { mutate: (values: Partial<StateType>) => void }) => {
@@ -279,6 +288,17 @@ export function useChat({
       ) {
         options?.mutate(
           () => event[PARTIAL_STREAM_VALUES] as Partial<StateType>
+        );
+        return;
+      }
+      if (
+        event &&
+        typeof event === "object" &&
+        "kind" in event &&
+        event.kind === "tool_progress"
+      ) {
+        setToolProgress((previous) =>
+          ingestProgress(previous, event, options?.namespace)
         );
         return;
       }
@@ -477,12 +497,16 @@ export function useChat({
     },
     [onHistoryRevalidate]
   );
-  const handleRunCreated = useCallback(() => {
-    setVerifiedApprovalHead(null);
-    pendingSendRef.current?.(true);
-    pendingSendRef.current = null;
-    onHistoryRevalidate?.();
-  }, [onHistoryRevalidate]);
+  const handleRunCreated = useCallback(
+    (run: { run_id: string }) => {
+      setToolProgress((previous) => beginRun(previous, run.run_id));
+      setVerifiedApprovalHead(null);
+      pendingSendRef.current?.(true);
+      pendingSendRef.current = null;
+      onHistoryRevalidate?.();
+    },
+    [onHistoryRevalidate]
+  );
 
   const sourceHistory = thread ?? recoverableThread;
   const history = useMemo<UseStreamThread<StateType>>(
@@ -535,6 +559,8 @@ export function useChat({
       onFinish: onHistoryRevalidate,
       onError: handleRunError,
       onCreated: handleRunCreated,
+      onMetadataEvent: ({ run_id }: { run_id: string }) =>
+        setToolProgress((previous) => beginRun(previous, run_id)),
       onStop: handleStreamStopped,
       onUpdateEvent: handleUpdateEvent,
       thread: history,
@@ -915,6 +941,10 @@ export function useChat({
   const runActive = stream.isLoading || messageRuns.serverRunning;
   const approvalPending = pendingApprovals.length > 0 || isApprovalSubmitting;
   const runSettled = !runActive && !approvalPending;
+  const activeProgress = runSettled ? EMPTY_PROGRESS : toolProgress;
+  useEffect(() => {
+    if (runSettled) setToolProgress(EMPTY_PROGRESS);
+  }, [runSettled]);
 
   // Conversation Projection (see CONTEXT.md): the identity-stable transform
   // from the raw stream into render-ready messages. Tool-call reconciliation
@@ -946,7 +976,8 @@ export function useChat({
   const processedMessages = useProcessedMessages(
     visibleMessages,
     approvalPending && !runActive,
-    runActive || stream.isThreadLoading
+    runActive || stream.isThreadLoading,
+    activeProgress
   );
 
   // Optimistic file state.
@@ -1007,7 +1038,7 @@ export function useChat({
       for (const call of toolCalls) {
         if (
           call.name !== "task" ||
-          (call.status !== "pending" && call.status !== "waiting")
+          !["pending", "running", "approval", "waiting"].includes(call.status)
         )
           continue;
         const values = subagents.get(call.id)?.values;
@@ -1912,6 +1943,7 @@ export function useChat({
       removeSourceImage,
       messages,
       processedMessages,
+      toolProgress: activeProgress,
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,
@@ -1950,6 +1982,7 @@ export function useChat({
       removeSourceImage,
       messages,
       processedMessages,
+      activeProgress,
       isLoading,
       isApprovalSubmitting,
       approvalSubmittingIds,

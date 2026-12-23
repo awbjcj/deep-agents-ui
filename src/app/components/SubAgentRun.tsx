@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useContext, useMemo, useRef, useState } from "react";
 import type { Message } from "@langchain/langgraph-sdk";
 import type { SubagentStream } from "@langchain/langgraph-sdk/react";
 import { Expand, Maximize, Minimize, X } from "lucide-react";
@@ -11,7 +11,11 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useProcessedMessages } from "@/app/hooks/internal/conversationProjection";
+import {
+  ToolProgressContext,
+  useProcessedMessages,
+} from "@/app/hooks/internal/conversationProjection";
+import { EMPTY_PROGRESS } from "@/lib/tool-progress";
 import type { ThreadRatings } from "@/app/hooks/useThreadRatings";
 import type { SubAgent } from "@/app/types/types";
 import {
@@ -50,6 +54,8 @@ export const SubAgentRun = memo(function SubAgentRun({
   const [expanded, setExpanded] = useState(
     () =>
       subAgent.status === "pending" ||
+      subAgent.status === "running" ||
+      subAgent.status === "approval" ||
       subAgent.status === "active" ||
       subAgent.status === "waiting"
   );
@@ -59,19 +65,34 @@ export const SubAgentRun = memo(function SubAgentRun({
   const name = subAgent.subAgentName;
 
   let status = subAgent.status;
-  if (status === "pending" || status === "waiting") {
+  if (
+    status === "pending" ||
+    status === "running" ||
+    status === "waiting" ||
+    status === "approval"
+  ) {
+    if (
+      status === "pending" &&
+      execution?.status === "running" &&
+      execution.startedAt
+    )
+      status = "running";
     if (execution?.status === "complete") status = "completed";
     if (execution?.status === "error") status = "error";
   }
-  const running = status === "pending" || status === "active";
+  const running = status === "running" || status === "active";
+  const progress = useContext(ToolProgressContext);
+  const namespace = execution?.namespace?.join("|") ?? "";
   const indicatorAgent = useMemo(
     () => (status === subAgent.status ? subAgent : { ...subAgent, status }),
     [subAgent, status]
   );
   const rows = useProcessedMessages(
     execution?.messages ?? EMPTY_MESSAGES,
-    status === "waiting",
-    running
+    status === "waiting" || status === "approval",
+    running || status === "pending",
+    namespace ? progress : EMPTY_PROGRESS,
+    namespace
   );
   const result = subAgent.output
     ? extractSubAgentContent(subAgent.output)
@@ -109,23 +130,25 @@ export const SubAgentRun = memo(function SubAgentRun({
 
   const activity = (expanded || view !== null) && (
     <div className="min-w-0 space-y-4 p-4 sm:p-6">
-      {Object.values(subAgent.input).some(
-        (value) => value !== null && typeof value === "object"
-      ) &&
-      !subAgent.input.description &&
-      !subAgent.input.prompt ? (
-        <ToolDataView
-          value={subAgent.input}
-          input
-        />
-      ) : (
-        <div>
-          <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
-            Input
-          </h4>
-          <MarkdownContent content={extractSubAgentContent(subAgent.input)} />
-        </div>
-      )}
+      {status !== "pending" &&
+        status !== "interrupted" &&
+        (Object.values(subAgent.input).some(
+          (value) => value !== null && typeof value === "object"
+        ) &&
+        !subAgent.input.description &&
+        !subAgent.input.prompt ? (
+          <ToolDataView
+            value={subAgent.input}
+            input
+          />
+        ) : (
+          <div>
+            <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wider uppercase">
+              Input
+            </h4>
+            <MarkdownContent content={extractSubAgentContent(subAgent.input)} />
+          </div>
+        ))}
       {rows.map(({ message, toolCalls, stableKey }, index) => {
         const text =
           message.type === "ai" ? extractStringFromMessageContent(message) : "";

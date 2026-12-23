@@ -40,7 +40,7 @@ export const SubAgentIndicator = React.memo<SubAgentIndicatorProps>(
                 "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
                 subAgent.status === "error"
                   ? "bg-destructive/10 text-destructive"
-                  : subAgent.status === "pending" ||
+                  : subAgent.status === "running" ||
                       subAgent.status === "active"
                     ? "bg-primary/12 text-(--color-primary)"
                     : "bg-muted text-muted-foreground"

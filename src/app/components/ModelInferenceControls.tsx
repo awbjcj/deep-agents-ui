@@ -5,8 +5,61 @@ import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { outputTokenStops } from "@/lib/model-controls";
+import type { ModelEntry, ModelControlDefaults } from "@/lib/auth";
+import {
+  type ModelDraft,
+  formatTokenCap,
+  outputTokenStops,
+  recommendedModelControls,
+  savedControlConflict,
+} from "@/lib/model-controls";
 import { effortDisplayName } from "@/lib/model-names";
+
+export function ModelControlNotice({
+  entry,
+  draft,
+  onApply,
+  disabled,
+}: {
+  entry: ModelEntry | null | undefined;
+  draft: ModelDraft;
+  onApply: (controls: ModelControlDefaults) => void;
+  disabled?: boolean;
+}) {
+  if (!entry)
+    return (
+      <p
+        role="status"
+        className="text-sm"
+      >
+        This model is unavailable. Choose another model.
+      </p>
+    );
+  if (!savedControlConflict(entry, draft)) return null;
+  const suggested = recommendedModelControls(entry);
+  return (
+    <div
+      role="status"
+      className="border-border space-y-2 rounded-md border p-3 text-sm"
+    >
+      <p>
+        Your saved reasoning settings are unavailable on this route. Choose a
+        supported setting or switch models.
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => onApply(suggested)}
+      >
+        Use{" "}
+        {suggested.effort
+          ? effortDisplayName(suggested.effort) + " effort"
+          : "suggested settings"}
+      </Button>
+    </div>
+  );
+}
 
 /** Discrete slider over the reasoning levels offered by the selected model. */
 export function ReasoningEffortControl({
@@ -162,30 +215,42 @@ export function OutputTokenControl({
   onChange,
   allowUnlimited = true,
   recommended = 65536,
+  limit,
 }: {
   value: number;
   disabled: boolean;
   onChange: (value: number) => void;
   allowUnlimited?: boolean;
   recommended?: number;
+  limit?: number;
 }) {
   const id = useId();
-  const sliderValue = value === 0 ? recommended : value;
-  const [stops, setStops] = useState(() => outputTokenStops(sliderValue));
+  const sliderValue = Math.min(
+    value === 0 ? recommended : value,
+    limit ?? Infinity
+  );
+  const [retained, setRetained] = useState<number[]>([]);
+  const stops = outputTokenStops(sliderValue, retained, limit);
   // Keep positions stable during edits and autosaves. A new server-provided cap
   // joins the list without replacing a custom cap already shown in this panel.
   const index = stops.indexOf(sliderValue);
-  if (index === -1) {
-    setStops(outputTokenStops(sliderValue, stops));
+  if (!retained.includes(sliderValue)) {
+    setRetained([...retained, sliderValue]);
   }
   const lastIndex = stops.length - 1;
+  const marks = stops.filter(
+    (stop, i) =>
+      i === 0 ||
+      i === lastIndex ||
+      ([4096, 16384, 32768].includes(stop) && i < lastIndex - 1 && i > 1)
+  );
   const selectIndex = (nextIndex: number) => onChange(stops[nextIndex]);
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={value === 0 ? undefined : id}>Output cap</Label>
         <span className="border-border bg-muted/40 rounded-md border px-2.5 py-1 font-mono text-sm font-semibold tabular-nums">
-          {value === 0 ? "Unlimited" : value.toLocaleString("en-US")}
+          {value === 0 ? "Unlimited" : sliderValue.toLocaleString("en-US")}
           <span className="text-muted-foreground ml-1.5 text-xs font-normal">
             {value === 0 ? "" : "tokens"}
           </span>
@@ -215,14 +280,14 @@ export function OutputTokenControl({
                 max={lastIndex}
                 step={1}
                 value={Math.max(0, index)}
-                disabled={disabled}
+                disabled={disabled || !lastIndex}
                 aria-valuetext={`${sliderValue.toLocaleString("en-US")} tokens`}
                 aria-describedby={`${id}-help`}
                 onChange={(event) => selectIndex(Number(event.target.value))}
                 style={
                   {
                     "--aptiv-slider-fill": `${
-                      (Math.max(0, index) / lastIndex) * 100
+                      (Math.max(0, index) / Math.max(1, lastIndex)) * 100
                     }%`,
                   } as CSSProperties
                 }
@@ -235,7 +300,7 @@ export function OutputTokenControl({
                   <span
                     key={stop}
                     className={`h-1 w-1 rounded-full ${
-                      stop === value
+                      stop === sliderValue
                         ? "bg-primary"
                         : "bg-(--slider-track-border)"
                     }`}
@@ -246,25 +311,25 @@ export function OutputTokenControl({
                 aria-hidden="true"
                 className="text-muted-foreground relative mx-[7px] mb-2 h-4 font-mono text-xs"
               >
-                {[512, 4096, 16384, 32768, 65536].map((stop, markIndex) => (
+                {marks.map((stop, markIndex) => (
                   <span
                     key={stop}
                     className={
-                      markIndex === 0 || markIndex === 4
+                      markIndex === 0 || markIndex === marks.length - 1
                         ? "absolute"
                         : "absolute hidden @sm/cap:block"
                     }
                     style={{
-                      left: `${(stops.indexOf(stop) / lastIndex) * 100}%`,
+                      left: `${(stops.indexOf(stop) / Math.max(1, lastIndex)) * 100}%`,
                       transform:
                         markIndex === 0
                           ? undefined
-                          : markIndex === 4
+                          : markIndex === marks.length - 1
                             ? "translateX(-100%)"
                             : "translateX(-50%)",
                     }}
                   >
-                    {stop === 512 ? "512" : `${stop / 1024}K`}
+                    {formatTokenCap(stop)}
                   </span>
                 ))}
               </div>
@@ -290,6 +355,8 @@ export function OutputTokenControl({
         {allowUnlimited
           ? "Unlimited removes the app cap. Provider defaults, model limits, and context still apply."
           : "Choose an output cap for this model."}
+        {limit != null &&
+          ` This route allows up to ${limit.toLocaleString("en-US")} tokens.`}
       </p>
       {allowUnlimited && (
         <Button

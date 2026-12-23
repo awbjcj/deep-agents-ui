@@ -177,19 +177,23 @@ export function ThinkingRow({
 
 /** − value + stepper over the shared output-cap stops. */
 export function OutputStepper({
-  value,
+  value: saved,
   onChange,
   allowUnlimited = true,
   recommended = 65536,
+  limit,
 }: {
   value: number;
   onChange: (value: number) => void;
   allowUnlimited?: boolean;
   recommended?: number;
+  limit?: number;
 }) {
   const labelId = useId();
+  const value = Math.min(saved, limit ?? Infinity);
   const min = Math.min(COMMON_OUTPUT_TOKEN_CAPS[0], value);
-  const max = Math.max(COMMON_OUTPUT_TOKEN_CAPS.at(-1) ?? value, value);
+  const max =
+    limit ?? Math.max(COMMON_OUTPUT_TOKEN_CAPS.at(-1) ?? value, value);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const step =
@@ -200,7 +204,7 @@ export function OutputStepper({
           : 0;
     if (!step) return;
     event.preventDefault();
-    onChange(stepOutputTokenCap(value, step));
+    onChange(stepOutputTokenCap(value, step, limit));
   }
 
   const stepButton =
@@ -225,7 +229,7 @@ export function OutputStepper({
               aria-label="Decrease output cap"
               tabIndex={-1}
               disabled={value <= min}
-              onClick={() => onChange(stepOutputTokenCap(value, -1))}
+              onClick={() => onChange(stepOutputTokenCap(value, -1, limit))}
               className={stepButton}
             >
               <Minus
@@ -254,7 +258,7 @@ export function OutputStepper({
               aria-label="Increase output cap"
               tabIndex={-1}
               disabled={value >= max}
-              onClick={() => onChange(stepOutputTokenCap(value, 1))}
+              onClick={() => onChange(stepOutputTokenCap(value, 1, limit))}
               className={stepButton}
             >
               <Plus
@@ -273,6 +277,11 @@ export function OutputStepper({
         >
           {value === 0 ? "Use a token cap" : "Unlimited output"}
         </button>
+      )}
+      {limit != null && (
+        <p className="text-muted-foreground text-xs">
+          This route allows up to {limit.toLocaleString("en-US")} tokens.
+        </p>
       )}
       {value === 0 && (
         <p className="text-muted-foreground text-xs">
