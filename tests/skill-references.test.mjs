@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   activeSkillQuery,
+  isProseQuery,
   searchSkills,
   insertSkillReference,
   reconcileSkillReferences,
@@ -185,6 +186,51 @@ test("search matches introductions case-insensitively and excludes unavailable s
   ]);
   assert.deepEqual(searchSkills([skill], "release"), [skill]);
   assert.deepEqual(searchSkills([skill], "nonexistent"), []);
+});
+
+test("search finds hyphenated names typed with spaces, partial words or another word order", () => {
+  const triage = {
+    ...skill,
+    id: "triage",
+    name: "five-why-triage",
+    description: "Trace a CAN 2.5 symptom to its cause",
+  };
+  for (const query of [
+    "five why",
+    "Five Why Triage",
+    "five_why",
+    "triage five",
+    "five tri",
+    "five why ",
+  ])
+    assert.deepEqual(searchSkills([skill, triage], query), [triage], query);
+  // Every word must belong to the name, so a sentence stops matching.
+  assert.deepEqual(searchSkills([skill, triage], "five why for this"), []);
+  const other = { ...skill, id: "other", name: "a-why-five" };
+  assert.deepEqual(searchSkills([other, triage], "five why"), [triage, other]);
+});
+
+test("amounts match skill names but never numbers inside descriptions", () => {
+  const numbered = { ...skill, name: "can", description: "CAN 2.5 in 5 steps" };
+  for (const query of ["5", "2.5", "5 steps", "1,000"])
+    assert.deepEqual(searchSkills([numbered], query), [], query);
+  const named = { ...skill, name: "5-whys" };
+  assert.deepEqual(searchSkills([numbered, named], "5"), [named]);
+  assert.deepEqual(searchSkills([numbered, named], "5 whys"), [named]);
+});
+
+test("unmatched sentences and amounts are prose while an unmatched name is a search", () => {
+  for (const query of [
+    "5",
+    "20",
+    "1,000.50",
+    "5 for each",
+    "HOME to foo",
+    "x ",
+  ])
+    assert.equal(isProseQuery(query), true, query);
+  for (const query of ["", "no-such-skill", "3d-review", "HOME"])
+    assert.equal(isProseQuery(query), false, query);
 });
 
 test("selection replaces only the query, preserves surrounding text, and restores the caret", () => {

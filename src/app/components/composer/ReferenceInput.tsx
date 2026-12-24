@@ -20,6 +20,7 @@ import {
 } from "@/lib/file-references";
 import {
   activeSkillQuery,
+  isProseQuery,
   MAX_SKILL_REFERENCES,
   searchSkills,
   type SkillQuery,
@@ -102,9 +103,17 @@ export function ReferenceInput({
       ? selection.start
       : null;
 
-  const skillQuery =
+  const rawSkillQuery =
     caret !== null && accountId
       ? activeSkillQuery(value, caret, skillReferences, fileReferences)
+      : null;
+  const skillMatches = rawSkillQuery
+    ? searchSkills(skillCatalog, rawSkillQuery.query)
+    : [];
+  // An unmatched sentence or amount ("$5 for each") must not hold back Enter.
+  const skillQuery =
+    rawSkillQuery && (skillMatches.length || !isProseQuery(rawSkillQuery.query))
+      ? rawSkillQuery
       : null;
   const rawFileQuery =
     caret !== null
@@ -124,10 +133,6 @@ export function ReferenceInput({
       : fileQuery
         ? "file"
         : null;
-  const skillMatches =
-    mode === "skill" && skillQuery
-      ? searchSkills(skillCatalog, skillQuery.query)
-      : [];
   const atLimit = skillReferences.length >= MAX_SKILL_REFERENCES;
   const matchCount =
     mode === "skill" ? skillMatches.length : fileMatches.length;

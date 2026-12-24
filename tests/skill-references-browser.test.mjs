@@ -625,13 +625,42 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
             await page.locator("mark[data-skill-reference]").count(),
             0
           );
-          await message.fill("Price $20");
-          assert.equal(
-            await page.locator("mark[data-skill-reference]").count(),
-            0
-          );
-          await message.press("Escape");
+          await message.fill("$clear wri");
+          await page.getByRole("option", { name: /clear-writing/ }).waitFor();
+          await message.press("Enter");
+          assert.equal(await message.inputValue(), "$clear-writing ");
           assert.equal(policy.requests.length, 0);
+          for (const text of ["Price is $5 for each", "Price $20"]) {
+            await message.fill("");
+            await message.pressSequentially(text);
+            await page
+              .getByRole("region", { name: "Skill suggestions" })
+              .waitFor({ state: "detached" });
+            assert.equal(
+              await page.locator("mark[data-skill-reference]").count(),
+              0
+            );
+            const sent = page.waitForRequest(
+              (request) =>
+                request.url().includes("/runs") && request.method() === "POST",
+              { timeout: 5000 }
+            );
+            await page
+              .getByText("Checking skills…", { exact: true })
+              .waitFor({ state: "detached" });
+            await message.press("Enter");
+            const [human] = (await sent).postDataJSON().input.messages;
+            assert.equal(human.content, text);
+            await page.waitForFunction(
+              () =>
+                document.querySelector('textarea[aria-label="Message"]')
+                  .value === ""
+            );
+            await page
+              .getByText("Ready.", { exact: true })
+              .nth(policy.requests.length - 1)
+              .waitFor();
+          }
           assert.deepEqual(pageErrors, []);
         } finally {
           policy.release();

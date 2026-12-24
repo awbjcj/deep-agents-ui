@@ -147,21 +147,48 @@ export function activeSkillQuery(
   };
 }
 
+const nameWords = (text: string) =>
+  text
+    .toLocaleLowerCase()
+    .split(/[\s_:-]+/u)
+    .filter(Boolean);
+
+/** A leading standalone number, as in "$5 each" but not "$3d-review". */
+const amount = /^\d[\d.,]*(?:\s|$)/u;
+
+/**
+ * Match a phrase from the name or description, or name words in any order so
+ * "five why" finds "five-why-triage". Amounts match names only, because
+ * descriptions often contain unrelated numbers.
+ */
 export function searchSkills(entries: SkillCatalogEntry[], query: string) {
   const needle = query.trim().toLocaleLowerCase();
-  return entries
-    .filter(
-      (entry) =>
-        entry.availability === "available" &&
+  const words = nameWords(needle);
+  const phrase = words.join(" ");
+  const matches = (entry: SkillCatalogEntry) => {
+    const name = nameWords(entry.name);
+    return (
+      (words.length > 0 &&
+        words.every((word) => name.some((part) => part.startsWith(word)))) ||
+      (!amount.test(needle) &&
         `${entry.name} ${entry.description}`
           .toLocaleLowerCase()
-          .includes(needle)
-    )
-    .sort((a, b) => {
-      const aName = a.name.toLocaleLowerCase().startsWith(needle);
-      const bName = b.name.toLocaleLowerCase().startsWith(needle);
-      return Number(bName) - Number(aName) || a.name.localeCompare(b.name);
-    });
+          .includes(needle))
+    );
+  };
+  const leads = (entry: SkillCatalogEntry) =>
+    nameWords(entry.name).join(" ").startsWith(phrase);
+  return entries
+    .filter((entry) => entry.availability === "available" && matches(entry))
+    .sort(
+      (a, b) =>
+        Number(leads(b)) - Number(leads(a)) || a.name.localeCompare(b.name)
+    );
+}
+
+/** Whether an unmatched `$` query reads as ordinary text ("$5 for each"). */
+export function isProseQuery(query: string): boolean {
+  return /\s/u.test(query) || amount.test(query);
 }
 
 /** Preserve selections outside an edit; editing a token makes it plain text. */
