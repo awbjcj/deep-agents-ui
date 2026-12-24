@@ -12,13 +12,13 @@ import { coveredReadActions } from "@/lib/autopilot";
 import { Button } from "@/components/ui/button";
 import { BatchToolApprovalInterrupt } from "@/app/components/BatchToolApprovalInterrupt";
 import { ToolApprovalInterrupt } from "@/app/components/ToolApprovalInterrupt";
+import type { ApprovalDecisions } from "@/app/utils/interruptResume";
+import type { ToolApprovalInterruptData } from "@/app/types/types";
 import {
   approvalReviewKey,
-  type ApprovalDecisions,
+  toolReview,
   type ApprovalInterrupt,
-} from "@/app/utils/interruptResume";
-import type { ToolApprovalInterruptData } from "@/app/types/types";
-import { toolReview } from "@/lib/approval-review";
+} from "@/lib/approval-review";
 
 function reviewGroup(
   interrupt: ApprovalInterrupt,

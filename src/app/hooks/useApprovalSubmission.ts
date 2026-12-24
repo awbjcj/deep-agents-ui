@@ -1,10 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type {
-  ApprovalDecisions,
-  ApprovalInterrupt,
-} from "@/app/utils/interruptResume";
+import type { ApprovalDecisions } from "@/app/utils/interruptResume";
+import type { ApprovalInterrupt } from "@/lib/approval-review";
 
 const EMPTY_IDS: readonly string[] = [];
 

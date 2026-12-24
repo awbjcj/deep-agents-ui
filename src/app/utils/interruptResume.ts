@@ -4,8 +4,6 @@ import {
   type ApprovalInterrupt,
 } from "../../lib/approval-review";
 
-export { approvalReviewKey, type ApprovalInterrupt };
-
 /** A safe, actionable explanation that can be shown when a review fails. */
 export class ApprovalReviewError extends Error {}
 
