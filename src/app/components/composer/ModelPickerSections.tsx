@@ -15,6 +15,8 @@ import type { ModelEntry } from "@/lib/auth";
 import { modelDisplayName, providerDisplayName } from "@/lib/model-names";
 import {
   COMMON_OUTPUT_TOKEN_CAPS,
+  effectiveOutputCap,
+  outputLimitHint,
   stepOutputTokenCap,
 } from "@/lib/model-controls";
 
@@ -179,23 +181,26 @@ export function ThinkingRow({
 export function OutputStepper({
   value: saved,
   onChange,
+  disabled = false,
   allowUnlimited = true,
   recommended = 65536,
   limit,
 }: {
   value: number;
   onChange: (value: number) => void;
+  disabled?: boolean;
   allowUnlimited?: boolean;
   recommended?: number;
   limit?: number;
 }) {
   const labelId = useId();
-  const value = Math.min(saved, limit ?? Infinity);
+  const value = effectiveOutputCap(saved, limit);
   const min = Math.min(COMMON_OUTPUT_TOKEN_CAPS[0], value);
   const max =
     limit ?? Math.max(COMMON_OUTPUT_TOKEN_CAPS.at(-1) ?? value, value);
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (disabled) return;
     const step =
       event.key === "ArrowUp" || event.key === "ArrowRight"
         ? 1
@@ -228,7 +233,7 @@ export function OutputStepper({
               type="button"
               aria-label="Decrease output cap"
               tabIndex={-1}
-              disabled={value <= min}
+              disabled={disabled || value <= min}
               onClick={() => onChange(stepOutputTokenCap(value, -1, limit))}
               className={stepButton}
             >
@@ -239,7 +244,8 @@ export function OutputStepper({
             </button>
             <div
               role="spinbutton"
-              tabIndex={0}
+              tabIndex={disabled ? -1 : 0}
+              aria-disabled={disabled || undefined}
               aria-labelledby={labelId}
               aria-valuenow={value}
               aria-valuemin={min}
@@ -257,7 +263,7 @@ export function OutputStepper({
               type="button"
               aria-label="Increase output cap"
               tabIndex={-1}
-              disabled={value >= max}
+              disabled={disabled || value >= max}
               onClick={() => onChange(stepOutputTokenCap(value, 1, limit))}
               className={stepButton}
             >
@@ -272,15 +278,16 @@ export function OutputStepper({
       {allowUnlimited && (
         <button
           type="button"
+          disabled={disabled}
           onClick={() => onChange(value === 0 ? recommended : 0)}
-          className="text-primary focus-visible:ring-ring/50 inline-flex min-h-8 items-center rounded-sm text-xs font-medium underline underline-offset-4 outline-none focus-visible:ring-2"
+          className="text-primary focus-visible:ring-ring/50 inline-flex min-h-8 items-center rounded-sm text-xs font-medium underline underline-offset-4 outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40"
         >
           {value === 0 ? "Use a token cap" : "Unlimited output"}
         </button>
       )}
       {limit != null && (
         <p className="text-muted-foreground text-xs">
-          This route allows up to {limit.toLocaleString("en-US")} tokens.
+          {outputLimitHint(limit)}
         </p>
       )}
       {value === 0 && (

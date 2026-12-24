@@ -1,4 +1,8 @@
-import type { ModelControlDefaults, ModelEntry } from "./auth";
+import type {
+  EffectiveModelSelection,
+  ModelControlDefaults,
+  ModelEntry,
+} from "./auth";
 
 function fixedThinking(model: ModelEntry): false | null {
   return model.control_defaults?.length &&
@@ -87,6 +91,48 @@ export interface ModelDraft {
   thinking: boolean | null;
   max_tokens: number;
   task_budget?: number | null;
+}
+
+export function draftFromEffective(
+  effective: EffectiveModelSelection
+): ModelDraft {
+  return {
+    provider: effective.provider ?? "",
+    model: effective.model ?? "",
+    effort: effective.effort,
+    thinking: effective.thinking,
+    max_tokens: effective.max_tokens,
+    task_budget: effective.task_budget ?? null,
+  };
+}
+
+export function draftsEqual(
+  a: ModelDraft | null,
+  b: ModelDraft | null
+): boolean {
+  if (!a || !b) return a === b;
+  return (
+    a.provider === b.provider &&
+    a.model === b.model &&
+    (a.effort ?? null) === (b.effort ?? null) &&
+    (a.thinking ?? null) === (b.thinking ?? null) &&
+    a.max_tokens === b.max_tokens &&
+    (a.task_budget ?? null) === (b.task_budget ?? null)
+  );
+}
+
+/** Explain a route ceiling in every output control. */
+export function outputLimitHint(limit: number): string {
+  return `This route allows up to ${limit.toLocaleString("en-US")} tokens.`;
+}
+
+/** Clamp a saved output cap to a route ceiling while preserving Unlimited (0). */
+export function effectiveOutputCap(
+  maxTokens: number,
+  limit?: number | null
+): number {
+  if (maxTokens === 0) return 0;
+  return limit != null ? Math.min(maxTokens, limit) : maxTokens;
 }
 
 /**

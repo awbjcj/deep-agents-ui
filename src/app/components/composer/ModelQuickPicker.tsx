@@ -15,7 +15,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { formatTokenCap, requiresThinking } from "@/lib/model-controls";
+import {
+  effectiveOutputCap,
+  formatTokenCap,
+  requiresThinking,
+} from "@/lib/model-controls";
 import { effortDisplayName, modelDisplayName } from "@/lib/model-names";
 import { useModelSelection } from "@/app/hooks/useModelSelection";
 import {
@@ -59,9 +63,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
   const thinkingRequired = requiresThinking(entry, draft?.effort ?? null);
   const effortLabel =
     effortSupported && draft?.effort ? effortDisplayName(draft.effort) : null;
-  const effectiveCap = Math.min(
+  const effectiveCap = effectiveOutputCap(
     draft?.max_tokens ?? 0,
-    entry?.max_output_tokens ?? Infinity
+    entry?.max_output_tokens
   );
   const capLabel = draft ? formatTokenCap(effectiveCap) : null;
   const modelName = draft?.model ? modelDisplayName(draft.model) : null;
@@ -274,6 +278,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               )}
               <OutputStepper
                 value={draft.max_tokens}
+                disabled={!entry}
                 allowUnlimited={!!entry?.supports_unlimited_output}
                 limit={entry?.max_output_tokens}
                 recommended={entry?.recommended_max_tokens ?? 65536}

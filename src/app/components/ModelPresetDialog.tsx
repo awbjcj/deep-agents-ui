@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { ModelPreset } from "@/lib/auth";
-import type { ModelDraft } from "@/lib/model-controls";
+import { effectiveOutputCap, type ModelDraft } from "@/lib/model-controls";
 import { effortDisplayName, modelDisplayName } from "@/lib/model-names";
 
 type PresetAction = "save" | "reset";
@@ -23,6 +23,7 @@ interface ModelPresetDialogProps {
   customized: ModelPreset[];
   activePreset: ModelPreset | null;
   draft: ModelDraft;
+  maxOutputTokens?: number;
   canSave: boolean;
   open: boolean;
   busy: boolean;
@@ -35,6 +36,7 @@ export function ModelPresetDialog({
   customized,
   activePreset,
   draft,
+  maxOutputTokens,
   canSave,
   open,
   busy,
@@ -82,12 +84,13 @@ export function ModelPresetDialog({
     }
   }
 
+  const effectiveCap = effectiveOutputCap(draft.max_tokens, maxOutputTokens);
   const settings = [
     draft.effort && `${effortDisplayName(draft.effort)} effort`,
     draft.thinking != null && (draft.thinking ? "Thinking on" : "Thinking off"),
-    draft.max_tokens === 0
+    effectiveCap === 0
       ? "Unlimited output"
-      : `${draft.max_tokens.toLocaleString()} output tokens`,
+      : `${effectiveCap.toLocaleString()} output tokens`,
   ]
     .filter(Boolean)
     .join(" · ");

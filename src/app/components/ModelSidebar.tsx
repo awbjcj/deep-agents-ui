@@ -45,6 +45,8 @@ import {
   TaskBudgetControl,
 } from "@/app/components/ModelInferenceControls";
 import {
+  draftFromEffective,
+  draftsEqual,
   nextModelDraft,
   requiresThinking,
   switchModelDraft,
@@ -56,7 +58,6 @@ import {
   apiGetAllowedModels,
   apiGetUserModel,
   apiSetUserModel,
-  type EffectiveModelSelection,
   type ModelEntry,
   type ModelPreset,
   type UserModelSelection,
@@ -88,28 +89,6 @@ function activePresetFrom(selection: UserModelSelection): ModelPreset | null {
 
 function modelKey(provider: string, model: string): string {
   return `${provider}::${model}`;
-}
-
-function draftFromEffective(eff: EffectiveModelSelection): DraftState {
-  return {
-    provider: eff.provider ?? "",
-    model: eff.model ?? "",
-    effort: eff.effort,
-    thinking: eff.thinking,
-    max_tokens: eff.max_tokens,
-    task_budget: eff.task_budget ?? null,
-  };
-}
-
-function draftsEqual(a: DraftState, b: DraftState): boolean {
-  return (
-    a.provider === b.provider &&
-    a.model === b.model &&
-    (a.effort ?? null) === (b.effort ?? null) &&
-    (a.thinking ?? null) === (b.thinking ?? null) &&
-    a.max_tokens === b.max_tokens &&
-    (a.task_budget ?? null) === (b.task_budget ?? null)
-  );
 }
 
 export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
@@ -390,6 +369,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                       customized={selection.custom_presets}
                       activePreset={activePreset}
                       draft={draft}
+                      maxOutputTokens={currentModelEntry?.max_output_tokens}
                       canSave={!!currentModelEntry}
                       open={managePresetsOpen}
                       busy={isSaving}
@@ -532,8 +512,9 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                 onChange={(thinking) => updateDraft({ thinking })}
               />
               <OutputTokenControl
+                key={modelKey(draft.provider, draft.model)}
                 value={draft.max_tokens}
-                disabled={isSaving}
+                disabled={isSaving || !currentModelEntry}
                 allowUnlimited={!!currentModelEntry?.supports_unlimited_output}
                 limit={currentModelEntry?.max_output_tokens}
                 recommended={currentModelEntry?.recommended_max_tokens ?? 65536}
@@ -586,7 +567,13 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
             </p>
             <Button
               onClick={handleSave}
-              disabled={isSaving || !dirty || !draft.provider || !draft.model}
+              disabled={
+                isSaving ||
+                !dirty ||
+                !currentModelEntry ||
+                !draft.provider ||
+                !draft.model
+              }
               variant={dirty ? "default" : "outline"}
               size="sm"
               className="min-h-touch h-auto max-w-full py-2 whitespace-normal @max-[22.5rem]/panel:w-full"

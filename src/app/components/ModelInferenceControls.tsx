@@ -7,8 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { ModelEntry, ModelControlDefaults } from "@/lib/auth";
 import {
+  COMMON_OUTPUT_TOKEN_CAPS,
   type ModelDraft,
+  effectiveOutputCap,
   formatTokenCap,
+  outputLimitHint,
   outputTokenStops,
   recommendedModelControls,
   savedControlConflict,
@@ -90,9 +93,13 @@ export function ReasoningEffortControl({
     previewIndex !== null && previewIndex <= lastIndex
       ? previewIndex
       : committedIndex;
-  const effort = available
-    ? effortDisplayName(options[index])
-    : "Not supported";
+  const unavailableSaved =
+    available && savedIndex < 0 && value != null && previewIndex === null;
+  const effort = !available
+    ? "Not supported"
+    : unavailableSaved
+      ? `${effortDisplayName(value)} (unavailable)`
+      : effortDisplayName(options[index]);
 
   useEffect(() => {
     const input = inputRef.current;
@@ -225,16 +232,21 @@ export function OutputTokenControl({
   limit?: number;
 }) {
   const id = useId();
-  const sliderValue = Math.min(
+  const sliderValue = effectiveOutputCap(
     value === 0 ? recommended : value,
-    limit ?? Infinity
+    limit
   );
-  const [retained, setRetained] = useState<number[]>([]);
+  const isCustomStop = (cap: number) =>
+    !(COMMON_OUTPUT_TOKEN_CAPS as readonly number[]).includes(cap) &&
+    cap !== limit;
+  const [retained, setRetained] = useState<number[]>(() =>
+    isCustomStop(sliderValue) ? [sliderValue] : []
+  );
   const stops = outputTokenStops(sliderValue, retained, limit);
-  // Keep positions stable during edits and autosaves. A new server-provided cap
-  // joins the list without replacing a custom cap already shown in this panel.
+  // Keep positions stable during edits and autosaves. A new server-provided
+  // non-standard cap joins the list without polluting standard stops or other models.
   const index = stops.indexOf(sliderValue);
-  if (!retained.includes(sliderValue)) {
+  if (isCustomStop(sliderValue) && !retained.includes(sliderValue)) {
     setRetained([...retained, sliderValue]);
   }
   const lastIndex = stops.length - 1;
@@ -355,8 +367,7 @@ export function OutputTokenControl({
         {allowUnlimited
           ? "Unlimited removes the app cap. Provider defaults, model limits, and context still apply."
           : "Choose an output cap for this model."}
-        {limit != null &&
-          ` This route allows up to ${limit.toLocaleString("en-US")} tokens.`}
+        {limit != null && ` ${outputLimitHint(limit)}`}
       </p>
       {allowUnlimited && (
         <Button

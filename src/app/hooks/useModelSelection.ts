@@ -7,11 +7,12 @@ import {
   apiGetAllowedModels,
   apiGetUserModel,
   apiSetUserModel,
-  type EffectiveModelSelection,
   type ModelEntry,
   type UserModelSelection,
 } from "@/lib/auth";
 import {
+  draftFromEffective,
+  draftsEqual,
   nextModelDraft,
   switchModelDraft,
   type ModelDraft,
@@ -35,29 +36,6 @@ export interface ModelSelectionState {
   chooseModel: (entry: ModelEntry) => void;
   /** Save any pending change now (for example when the picker closes). */
   flush: () => void;
-}
-
-function draftFrom(effective: EffectiveModelSelection): ModelDraft {
-  return {
-    provider: effective.provider ?? "",
-    model: effective.model ?? "",
-    effort: effective.effort,
-    thinking: effective.thinking,
-    max_tokens: effective.max_tokens,
-    task_budget: effective.task_budget ?? null,
-  };
-}
-
-function sameDraft(a: ModelDraft | null, b: ModelDraft | null): boolean {
-  if (!a || !b) return a === b;
-  return (
-    a.provider === b.provider &&
-    a.model === b.model &&
-    (a.effort ?? null) === (b.effort ?? null) &&
-    (a.thinking ?? null) === (b.thinking ?? null) &&
-    a.max_tokens === b.max_tokens &&
-    (a.task_budget ?? null) === (b.task_budget ?? null)
-  );
 }
 
 /**
@@ -96,7 +74,7 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
 
   const adopt = useCallback(
     (selection: UserModelSelection) => {
-      const saved = draftFrom(selection.effective);
+      const saved = draftFromEffective(selection.effective);
       savedRef.current = saved;
       setDraft(saved);
     },
@@ -148,7 +126,7 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
       if (
         !target?.provider ||
         !target.model ||
-        sameDraft(target, savedRef.current)
+        draftsEqual(target, savedRef.current)
       ) {
         setSaving(false);
         return;
@@ -161,9 +139,9 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
       apiSetUserModel({ ...target })
         .then((result) => {
           if (!current()) return;
-          savedRef.current = draftFrom(result.effective);
+          savedRef.current = draftFromEffective(result.effective);
           // Keep newer edits; otherwise show the server's normalised values.
-          if (sameDraft(draftRef.current, target)) {
+          if (draftsEqual(draftRef.current, target)) {
             setDraft(savedRef.current);
           }
         })

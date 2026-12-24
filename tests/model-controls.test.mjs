@@ -271,3 +271,11 @@ test("output steps and compact labels follow the shared slider stops", () => {
   assert.equal(formatTokenCap(24576), "24K");
   assert.equal(formatTokenCap(12345), "12.1K");
 });
+
+test("effectiveOutputCap clamps to route limits while preserving Unlimited", async () => {
+  const { effectiveOutputCap } = await import("../src/lib/model-controls.ts");
+  assert.equal(effectiveOutputCap(0, 8192), 0);
+  assert.equal(effectiveOutputCap(16384, 8192), 8192);
+  assert.equal(effectiveOutputCap(4096, 8192), 4096);
+  assert.equal(effectiveOutputCap(16384, undefined), 16384);
+});
