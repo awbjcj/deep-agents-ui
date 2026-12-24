@@ -56,6 +56,14 @@ test("workspace entries use friendly labels, kinds, and source records", () => {
     }
   );
   assert.equal(fileAttachmentReference(plan, files).thumb, undefined);
+  assert.equal(
+    fileAttachmentReference(entries[3], {
+      ...files,
+      "/source/jira-1.png": { content: "", encoding: "base64" },
+    }).thumb,
+    undefined
+  );
+  assert.equal(fileAttachmentReference(entries[3], {}).thumb, undefined);
 });
 
 test("thumbnail and reference kind respect file metadata before the extension", () => {

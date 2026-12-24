@@ -1,6 +1,36 @@
 import { imageMimeForPath } from "@/lib/uploads";
-import { fileMetadata } from "./file-downloads";
 import type { SourceImageRecord } from "./source-images";
+
+/** Older uploads store bare base64. Explicit FileData always wins. */
+export function fileMetadata(
+  value: unknown,
+  path = "",
+  sourceImage?: SourceImageRecord
+) {
+  const hasValue = value !== undefined && value !== null;
+  const data =
+    hasValue && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  // Outside the upload directory a string may be a user-created text file
+  // with any extension. Only saved image records override that default.
+  const uploadMime =
+    typeof value === "string" && /(?:^|\/)uploads\/[^/]+$/.test(path)
+      ? (imageMimeForPath(path) ?? undefined)
+      : undefined;
+  return {
+    encoding:
+      data.encoding === "base64" ||
+      (hasValue && (sourceImage || uploadMime) && data.encoding === undefined)
+        ? ("base64" as const)
+        : ("utf-8" as const),
+    mimeType:
+      typeof data.mime_type === "string"
+        ? data.mime_type
+        : (sourceImage?.mime_type ?? uploadMime),
+    filename: typeof data.filename === "string" ? data.filename : undefined,
+  };
+}
 
 /**
  * Decide how a conversation file is previewed. The MIME type recorded with
@@ -64,16 +94,19 @@ export function fileViewKind(
   mimeType?: string,
   encoding?: string
 ): FileViewKind {
+  const allowImage = encoding !== "utf-8";
   const mime = (mimeType || "").split(";")[0]!.trim().toLowerCase();
   if (mime) {
-    if (IMAGE_MIMES.has(mime)) return "image";
+    if (allowImage && IMAGE_MIMES.has(mime)) return "image";
     if (Object.hasOwn(KIND_BY_MIME, mime)) return KIND_BY_MIME[mime];
   }
   const base = path.split("/").pop() || "";
   const dot = base.lastIndexOf(".");
   const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-  if (Object.hasOwn(KIND_BY_EXTENSION, extension))
-    return KIND_BY_EXTENSION[extension];
+  if (Object.hasOwn(KIND_BY_EXTENSION, extension)) {
+    const kind = KIND_BY_EXTENSION[extension];
+    if (kind !== "image" || allowImage) return kind;
+  }
   return encoding === "base64" ? "binary" : "text";
 }
 
@@ -94,18 +127,26 @@ export function resolvedImageMime(
   return imageMimeForPath(path);
 }
 
-/** Resolve file chips and sidebar thumbnails without reading document bodies. */
-export function thumbnailMime(
+/** Inspect stored file metadata, image MIME, and preview kind in one pass. */
+export function inspectFile(
   path: string,
   value: unknown,
   source?: SourceImageRecord
-): string | null {
+) {
   const metadata = fileMetadata(value, path, source);
-  return resolvedImageMime(
-    metadata.filename || path,
+  const effectivePath = metadata.filename || path;
+  const imageMime = resolvedImageMime(
+    effectivePath,
     metadata.mimeType,
     metadata.encoding
   );
+  const hasValue = value !== undefined && value !== null;
+  const kind = fileViewKind(
+    path,
+    metadata.mimeType,
+    hasValue ? metadata.encoding : undefined
+  );
+  return { ...metadata, imageMime, kind };
 }
 
 /** Decoded size of stored file content, without decoding it. */

@@ -1,5 +1,5 @@
 import { shiftSpans, spansOverlap, type TextSpan } from "./reference-spans";
-import { thumbnailMime } from "./file-kind";
+import { inspectFile } from "./file-kind";
 import type {
   SourceImageRecord,
   SourceImageRef,
@@ -68,7 +68,9 @@ export function fileReferenceEntries(
     return {
       path,
       label: attachmentDisplayName(path),
-      kind: thumbnailMime(path, files[path], source) ? "image" : "document",
+      kind: inspectFile(path, files[path], source).imageMime
+        ? "image"
+        : "document",
       source,
     };
   });
@@ -86,14 +88,19 @@ export function fileAttachmentReference(
   source_image_ref?: SourceImageRef;
   source?: SourceImageSource;
 } {
-  const mime = thumbnailMime(entry.path, files[entry.path], entry.source);
+  const { imageMime: mime } = inspectFile(
+    entry.path,
+    files[entry.path],
+    entry.source
+  );
+  const content = mime ? fileContentToText(files[entry.path]) : "";
   return {
     path: entry.path,
     filename: entry.label,
     kind: entry.kind,
-    ...(mime
+    ...(mime && content
       ? {
-          thumb: `data:${mime};base64,${fileContentToText(files[entry.path])}`,
+          thumb: `data:${mime};base64,${content}`,
         }
       : {}),
     ...(entry.source

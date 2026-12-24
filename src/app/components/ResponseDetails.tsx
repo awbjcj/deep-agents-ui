@@ -6,7 +6,8 @@ import {
   generatedResponseFiles,
   responsesDetails,
 } from "@/lib/responses-details";
-import { fileBlob, fileMetadata, saveBlob } from "@/lib/file-downloads";
+import { fileBlob, saveBlob } from "@/lib/file-downloads";
+import { fileMetadata } from "@/lib/file-kind";
 import { fileContentToText } from "@/lib/uploads";
 import { toast } from "sonner";
 import { CircleAlert, Download, FileText } from "lucide-react";

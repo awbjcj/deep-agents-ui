@@ -4,8 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { attachmentDisplayName, fileContentToText } from "@/lib/uploads";
-import { thumbnailMime } from "@/lib/file-kind";
-import { fileMetadata } from "@/lib/file-downloads";
+import { inspectFile } from "@/lib/file-kind";
 import { FileTypeIcon } from "./FileTypeIcon";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import {
@@ -119,7 +118,11 @@ export function FilesPopover({
           {Object.keys(files).map((file) => {
             const filePath = String(file);
             const sourceRecord = sourceByPath.get(filePath);
-            const mime = thumbnailMime(filePath, files[file], sourceRecord);
+            const { imageMime: mime, mimeType } = inspectFile(
+              filePath,
+              files[file],
+              sourceRecord
+            );
             // Text is decoded only for the open file, never for every card.
             const fileContent = mime ? fileContentToText(files[file]) : "";
             const thumbnailSrc =
@@ -155,10 +158,7 @@ export function FilesPopover({
                   ) : (
                     <FileTypeIcon
                       path={filePath}
-                      mimeType={
-                        fileMetadata(files[file], filePath, sourceRecord)
-                          .mimeType
-                      }
+                      mimeType={mimeType}
                       className="size-16 [&_svg]:size-7"
                     />
                   )}

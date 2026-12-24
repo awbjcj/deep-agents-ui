@@ -1,36 +1,3 @@
-import type { SourceImageRecord } from "./source-images";
-import { imageMimeForPath } from "./uploads";
-
-/** Older uploads store bare base64. Explicit FileData always wins. */
-export function fileMetadata(
-  value: unknown,
-  path = "",
-  sourceImage?: SourceImageRecord
-) {
-  const data =
-    value && typeof value === "object"
-      ? (value as Record<string, unknown>)
-      : {};
-  // Outside the upload directory a string may be a user-created text file
-  // with any extension. Only saved image records override that default.
-  const uploadMime =
-    typeof value === "string" && /(?:^|\/)uploads\/[^/]+$/.test(path)
-      ? (imageMimeForPath(path) ?? undefined)
-      : undefined;
-  return {
-    encoding:
-      data.encoding === "base64" ||
-      ((sourceImage || uploadMime) && data.encoding === undefined)
-        ? ("base64" as const)
-        : ("utf-8" as const),
-    mimeType:
-      typeof data.mime_type === "string"
-        ? data.mime_type
-        : (sourceImage?.mime_type ?? uploadMime),
-    filename: typeof data.filename === "string" ? data.filename : undefined,
-  };
-}
-
 export function fileBlob(
   content: string,
   encoding: string,

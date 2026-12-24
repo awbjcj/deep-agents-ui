@@ -12,14 +12,15 @@ import type { MarkdownContentProps } from "./MarkdownContent";
 import { cn } from "@/lib/utils";
 import { normalizeAssistantMarkdown } from "@/app/utils/markdown";
 import { remarkStreamingEmphasis } from "@/app/utils/streamingMarkdown";
-import { fileBlob, fileMetadata, saveBlob } from "@/lib/file-downloads";
+import { fileBlob, saveBlob } from "@/lib/file-downloads";
 import { attachmentDisplayName, fileContentToText } from "@/lib/uploads";
 import { isPageRelativeImage } from "@/lib/image-src";
 import { splitFrontmatter, type Frontmatter } from "@/lib/frontmatter";
 import {
   contentByteSize,
+  fileMetadata,
+  inspectFile,
   PREVIEW_MAX_BYTES,
-  resolvedImageMime,
 } from "@/lib/file-kind";
 import { resolveConversationFile } from "@/lib/artifact-links";
 import type { FileItem } from "@/app/types/types";
@@ -825,15 +826,10 @@ const ARTIFACT_COMPONENTS: Components = {
         props
       );
     const value = files && Object.hasOwn(files, path) ? files[path] : undefined;
-    const metadata = fileMetadata(value, path);
+    const { imageMime, filename: metadataFilename } = inspectFile(path, value);
     const content = fileContentToText(value);
-    const imageMime = resolvedImageMime(
-      metadata.filename || path,
-      metadata.mimeType,
-      metadata.encoding
-    );
     const canPreview = Boolean(imageMime && content);
-    const filename = metadata.filename || attachmentDisplayName(path);
+    const filename = metadataFilename || attachmentDisplayName(path);
     const thumbnail = canPreview ? (
       <MarkdownLinkContext.Provider value={true}>
         <MarkdownImage
@@ -878,7 +874,7 @@ const ARTIFACT_COMPONENTS: Components = {
           path={path}
           value={value}
         >
-          {props.alt || metadata.filename || "Download image"}
+          {props.alt || metadataFilename || "Download image"}
         </ArtifactDownload>
       </span>
     );

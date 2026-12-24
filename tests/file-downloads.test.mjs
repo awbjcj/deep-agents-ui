@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fileBlob, fileMetadata } from "../src/lib/file-downloads.ts";
+import { fileBlob } from "../src/lib/file-downloads.ts";
+import { fileMetadata } from "../src/lib/file-kind.ts";
 
 test("binary FileData downloads actual bytes for PDFs and spreadsheets", async () => {
   const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);

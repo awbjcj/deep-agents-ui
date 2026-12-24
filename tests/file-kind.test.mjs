@@ -98,3 +98,9 @@ test("resolvedImageMime handles explicit MIME, Aspera octet-stream, chat uploads
     null
   );
 });
+
+test("fileViewKind agrees with resolvedImageMime for UTF-8 files with image extensions", () => {
+  assert.equal(fileViewKind("/a/notes.png", undefined, "utf-8"), "text");
+  assert.equal(fileViewKind("/a/notes.png", "image/png", "utf-8"), "text");
+  assert.equal(fileViewKind("/a/notes.png"), "image");
+});

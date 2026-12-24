@@ -1,6 +1,5 @@
 import type { FileItem } from "@/app/types/types";
-import { fileViewKind, type FileViewKind } from "@/lib/file-kind";
-import { fileMetadata } from "@/lib/file-downloads";
+import { inspectFile, type FileViewKind } from "@/lib/file-kind";
 import {
   safeSourcePageUrl,
   SOURCE_IMAGE_LABELS,
@@ -103,7 +102,11 @@ export function resolveConversationFile(
   const document =
     (Object.hasOwn(documents, path) ? documents[path] : undefined) ??
     Object.values(documents).find((record) => record?.readable_path === path);
-  const metadata = fileMetadata(value, path, image);
+  const {
+    kind,
+    imageMime: _imageMime,
+    ...metadata
+  } = inspectFile(path, value, image);
   const isOriginal = document?.original_path === path;
   const filename =
     image?.filename ||
@@ -128,7 +131,7 @@ export function resolveConversationFile(
         };
   return {
     file,
-    kind: fileViewKind(path, metadata.mimeType, metadata.encoding),
+    kind,
     filename,
     sourceUrl,
     sourceLabel: label,

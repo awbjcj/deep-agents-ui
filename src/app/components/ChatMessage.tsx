@@ -2,7 +2,7 @@
 
 import React, { useId, useMemo, useState } from "react";
 import { SubAgentRun } from "@/app/components/SubAgentRun";
-import { toolGroupSummary } from "@/lib/tool-progress";
+import { isActiveToolStatus, toolGroupSummary } from "@/lib/tool-progress";
 import { ToolCallBox } from "@/app/components/ToolCallBox";
 import { reasoningSummary } from "@/lib/reasoning-summary";
 import { ReasoningSummary } from "./ReasoningSummary";
@@ -38,8 +38,7 @@ import {
   inlineImageToFile,
   type MessageAttachment,
 } from "@/lib/uploads";
-import { fileMetadata } from "@/lib/file-downloads";
-import { resolvedImageMime } from "@/lib/file-kind";
+import { inspectFile } from "@/lib/file-kind";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import type { FileItem } from "@/app/types/types";
 import {
@@ -78,7 +77,7 @@ function ToolCallGroup({
   files: Record<string, string>;
 }) {
   const activeCount = toolCalls.filter((c) =>
-    ["pending", "running", "approval", "waiting"].includes(c.status)
+    isActiveToolStatus(c.status)
   ).length;
   const errorCount = toolCalls.filter((c) => c.status === "error").length;
   const needsAttention =
@@ -419,16 +418,11 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 const fileContent = isMatchingRecord
                   ? fileContentToText(rawFile)
                   : "";
-                const metadata = fileMetadata(
-                  rawFile,
-                  ref.artifact_path,
-                  record
-                );
-                const mime = resolvedImageMime(
-                  metadata.filename || ref.artifact_path,
-                  metadata.mimeType,
-                  metadata.encoding
-                );
+                const {
+                  imageMime: mime,
+                  kind: _kind,
+                  ...metadata
+                } = inspectFile(ref.artifact_path, rawFile, record);
                 const sourceUrl = record
                   ? safeSourcePageUrl(record.source_page_url)
                   : null;
