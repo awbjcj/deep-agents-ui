@@ -67,7 +67,7 @@ test(
             function App() {
               const [isLoading, setLoading] = useState(true);
               window.finishResponse = () => setLoading(false);
-              const processedMessages = useProcessedMessages(messages, false, isLoading);
+              const processedMessages = useProcessedMessages(messages, { isWaiting: false, isRunning: isLoading });
               const context = {
                 threadId: 'ratings-thread', messages, processedMessages, isLoading,
                 todos: [], files: {}, pendingFilePaths: new Set(),

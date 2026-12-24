@@ -57,6 +57,8 @@ function executionSignature(execution: SubagentStream): string {
   return [
     execution.status,
     execution.result ?? "",
+    execution.namespace?.join("|") ?? "",
+    execution.startedAt?.getTime() ?? "",
     identity(execution.values),
     identity(execution.error),
     execution.messages.map(messageSignature).join("|"),

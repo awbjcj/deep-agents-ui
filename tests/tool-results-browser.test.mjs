@@ -111,8 +111,9 @@ test(
                 <ToolCallBox toolCall={{ id: "plot", name: "plot_log_signals", args: {}, status: "completed", result: JSON.stringify({artifact_path:diagramPath, basis:"samples"}) }} files={artifactFiles} />
               </FileOpenerProvider>
               <ToolCallBox toolCall={{ id: "report", name: "publish_workspace_file", args: {}, status: "completed", result: "Created conversation files:\\n[report.json](" + reportPath + ")\\nBytes: 15; SHA-256: " + "a".repeat(64) }} files={artifactFiles} />
-              {reconcileConversation(null, [orphan, ...(callArrived ? [matchingCall] : []), subagentCall, subagentResult, mediaCall, mediaResult], false).map(row => <ChatMessage {...row} key={row.stableKey} files={{}} sourceImageAttachments={{}} />)}
+              {reconcileConversation(null, [orphan, ...(callArrived ? [matchingCall] : []), subagentCall, subagentResult, mediaCall, mediaResult], { isWaiting: false }).map(row => <ChatMessage {...row} key={row.stableKey} files={{}} sourceImageAttachments={{}} />)}
               <ToolCallBox toolCall={{ id: "approval", name: "update_ticket", args: { title: "Reviewed" }, status: "interrupted" }} uiComponent={{ id: "approval-artifact", name: "example" }} stream={artifactStream} graphId="fixture" />
+              <ToolCallBox toolCall={{ id: "draft", name: "draft_ticket", args: { title: "Unvalidated" }, status: "pending" }} />
               <PendingToolApprovals
                 interrupts={approval ? [{ id: "review", value: { action_requests: [approval] } }] : []}
                 submittingIds={[]}
@@ -544,6 +545,30 @@ test(
             .getByRole("button", { name: "artifact_only", exact: true })
             .isEnabled(),
           true
+        );
+
+        // Stopping a run keeps the arguments of the tool that was in flight.
+        const stopped = page.getByRole("button", {
+          name: "update_ticket",
+          exact: true,
+        });
+        if ((await stopped.getAttribute("aria-expanded")) === "false")
+          await stopped.click();
+        await stopped
+          .locator("..")
+          .getByRole("button", { name: "title", exact: true })
+          .waitFor({ timeout: 5000 });
+        await stopped.click();
+        const draft = page.getByRole("button", {
+          name: "draft_ticket",
+          exact: true,
+        });
+        assert.equal(
+          await draft
+            .locator("..")
+            .getByRole("button", { name: "title", exact: true })
+            .count(),
+          0
         );
 
         const early = page.getByRole("button", {

@@ -102,19 +102,75 @@ export function observedStatus(
   return attempt && phases[attempt.phase];
 }
 
+export function isActiveToolStatus(
+  status: ToolCall["status"] | "active"
+): boolean {
+  return (
+    status === "pending" ||
+    status === "running" ||
+    status === "approval" ||
+    status === "waiting" ||
+    status === "active"
+  );
+}
+
+export function hasToolResultStatus(status: ToolCall["status"]): boolean {
+  return status === "completed" || status === "error" || status === "cancelled";
+}
+
+export function resolvePendingToolStatus(params: {
+  progress: ToolProgress;
+  namespace: string;
+  id: string;
+  name: string;
+  isWaiting: boolean;
+  isRunning: boolean;
+  isPriorTurn: boolean;
+}): ToolCall["status"] {
+  const { progress, namespace, id, name, isWaiting, isRunning, isPriorTurn } =
+    params;
+  if (isPriorTurn || (!isWaiting && !isRunning)) return "interrupted";
+  const phase = observedStatus(progress, namespace, id, name);
+  if (!isRunning && isWaiting && phase === "running") return "waiting";
+  return phase ?? (isWaiting ? "waiting" : "pending");
+}
+
 export function toolGroupSummary(calls: readonly ToolCall[]): string {
-  const count = (status: ToolCall["status"]) =>
-    calls.filter((c) => c.status === status).length;
-  const running = count("running"),
-    preparing = count("pending"),
-    failed = count("error");
+  let running = 0;
+  let approval = 0;
+  let waiting = 0;
+  let preparing = 0;
+  let stopped = 0;
+  let failed = 0;
+  for (const call of calls) {
+    switch (call.status) {
+      case "running":
+        running++;
+        break;
+      case "approval":
+        approval++;
+        break;
+      case "waiting":
+        waiting++;
+        break;
+      case "pending":
+        preparing++;
+        break;
+      case "cancelled":
+      case "interrupted":
+        stopped++;
+        break;
+      case "error":
+        failed++;
+        break;
+    }
+  }
   if (running) return `Running ${running} of ${calls.length} tools`;
-  if (count("approval")) return "Waiting for approval";
-  if (count("waiting")) return "Waiting for results";
+  if (approval) return "Waiting for approval";
+  if (waiting) return "Waiting for results";
   if (preparing)
     return preparing === 1 ? "Preparing tool" : `Preparing ${preparing} tools`;
-  if (count("cancelled") || count("interrupted"))
-    return `${calls.length} tool calls · ${count("cancelled") + count("interrupted")} stopped`;
+  if (stopped) return `${calls.length} tool calls · ${stopped} stopped`;
   return failed
     ? `Used ${calls.length} tools · ${failed} failed`
     : `Used ${calls.length} tools`;

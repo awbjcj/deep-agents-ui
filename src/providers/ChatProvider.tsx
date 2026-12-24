@@ -17,7 +17,7 @@ import { Assistant } from "@langchain/langgraph-sdk";
 import { type StateType, useChat } from "@/app/hooks/useChat";
 import type { UseStreamThread } from "@langchain/langgraph-sdk/react";
 import { useClient } from "@/providers/ClientProvider";
-import { ToolProgressContext } from "@/app/hooks/internal/conversationProjection";
+import { ToolProgressContext } from "@/app/hooks/internal/toolProgressContext";
 
 interface ChatProviderProps {
   children: ReactNode;

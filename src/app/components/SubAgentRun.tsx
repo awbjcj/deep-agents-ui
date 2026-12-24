@@ -11,11 +11,9 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  ToolProgressContext,
-  useProcessedMessages,
-} from "@/app/hooks/internal/conversationProjection";
-import { EMPTY_PROGRESS } from "@/lib/tool-progress";
+import { useProcessedMessages } from "@/app/hooks/internal/conversationProjection";
+import { ToolProgressContext } from "@/app/hooks/internal/toolProgressContext";
+import { EMPTY_PROGRESS, isActiveToolStatus } from "@/lib/tool-progress";
 import type { ThreadRatings } from "@/app/hooks/useThreadRatings";
 import type { SubAgent } from "@/app/types/types";
 import {
@@ -51,13 +49,8 @@ export const SubAgentRun = memo(function SubAgentRun({
   threadRatings,
   onUseEvidence,
 }: SubAgentRunProps) {
-  const [expanded, setExpanded] = useState(
-    () =>
-      subAgent.status === "pending" ||
-      subAgent.status === "running" ||
-      subAgent.status === "approval" ||
-      subAgent.status === "active" ||
-      subAgent.status === "waiting"
+  const [expanded, setExpanded] = useState(() =>
+    isActiveToolStatus(subAgent.status)
   );
   const [view, setView] = useState<SubAgentView | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -65,12 +58,7 @@ export const SubAgentRun = memo(function SubAgentRun({
   const name = subAgent.subAgentName;
 
   let status = subAgent.status;
-  if (
-    status === "pending" ||
-    status === "running" ||
-    status === "waiting" ||
-    status === "approval"
-  ) {
+  if (status !== "active" && isActiveToolStatus(status)) {
     if (
       status === "pending" &&
       execution?.status === "running" &&
@@ -83,17 +71,18 @@ export const SubAgentRun = memo(function SubAgentRun({
   const running = status === "running" || status === "active";
   const progress = useContext(ToolProgressContext);
   const namespace = execution?.namespace?.join("|") ?? "";
+  const activeProgress =
+    namespace && isActiveToolStatus(status) ? progress : EMPTY_PROGRESS;
   const indicatorAgent = useMemo(
     () => (status === subAgent.status ? subAgent : { ...subAgent, status }),
     [subAgent, status]
   );
-  const rows = useProcessedMessages(
-    execution?.messages ?? EMPTY_MESSAGES,
-    status === "waiting" || status === "approval",
-    running || status === "pending",
-    namespace ? progress : EMPTY_PROGRESS,
-    namespace
-  );
+  const rows = useProcessedMessages(execution?.messages ?? EMPTY_MESSAGES, {
+    isWaiting: status === "waiting" || status === "approval",
+    isRunning: running || status === "pending",
+    progress: activeProgress,
+    namespace,
+  });
   const result = subAgent.output
     ? extractSubAgentContent(subAgent.output)
     : execution?.result;
@@ -131,7 +120,6 @@ export const SubAgentRun = memo(function SubAgentRun({
   const activity = (expanded || view !== null) && (
     <div className="min-w-0 space-y-4 p-4 sm:p-6">
       {status !== "pending" &&
-        status !== "interrupted" &&
         (Object.values(subAgent.input).some(
           (value) => value !== null && typeof value === "object"
         ) &&

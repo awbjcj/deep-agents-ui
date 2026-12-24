@@ -27,14 +27,15 @@ import {
   readApprovalCheckpoint,
   validateResumeIds,
   type ApprovalDecisions,
-  type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
+import type { ApprovalInterrupt } from "@/lib/approval-review";
 import { useClient, useDeploymentUrl } from "@/providers/ClientProvider";
 import { useAuth } from "@/providers/AuthProvider";
 import {
   beginRun,
   EMPTY_PROGRESS,
   ingestProgress,
+  isActiveToolStatus,
   type ToolProgress,
 } from "@/lib/tool-progress";
 import {
@@ -171,6 +172,13 @@ function liveSourceAttachmentRecords(
   return live;
 }
 
+/** A thread this hook created, with the connection and account that own it. */
+interface CreatedThread {
+  client: object | null;
+  userId: string | undefined;
+  id: string;
+}
+
 export function useChat({
   activeAssistant,
   threadId,
@@ -217,9 +225,27 @@ export function useChat({
     connection: object;
     state: ThreadState<StateType>;
   } | null>(null);
+  const previousProgressScope = useRef<{
+    threadId: string | null;
+    client: object | null;
+    userId: string | undefined;
+  }>({ threadId, client, userId });
+  // The effect below needs the new thread before the state update renders.
+  const createdThreadRef = useRef<CreatedThread | null>(null);
   useEffect(() => {
     setVerifiedApprovalHead(null);
-    setToolProgress(EMPTY_PROGRESS);
+    const previous = previousProgressScope.current;
+    previousProgressScope.current = { threadId, client, userId };
+    const created = createdThreadRef.current;
+    const isInitialThreadCreation =
+      previous.threadId === null &&
+      threadId !== null &&
+      previous.client === client &&
+      previous.userId === userId &&
+      created?.id === threadId &&
+      created.client === client &&
+      created.userId === userId;
+    if (!isInitialThreadCreation) setToolProgress(EMPTY_PROGRESS);
   }, [threadId, client, userId]);
   const handleStreamStopped = useCallback(
     ({ mutate }: { mutate: (values: Partial<StateType>) => void }) => {
@@ -235,19 +261,20 @@ export function useChat({
     },
     []
   );
-  const [createdThread, setCreatedThread] = useState<{
-    accountId?: string;
-    id: string;
-  } | null>(null);
+  const [createdThread, setCreatedThread] = useState<CreatedThread | null>(
+    null
+  );
   const createdThreadId =
-    createdThread?.accountId === userId ? createdThread?.id : undefined;
+    createdThread?.userId === userId ? createdThread?.id : undefined;
   const handleThreadCreated = useCallback(
     (id: string) => {
       threadIdRef.current = id;
-      setCreatedThread({ accountId: userId, id });
+      const created = { client, userId, id };
+      createdThreadRef.current = created;
+      setCreatedThread(created);
       setThreadId(id);
     },
-    [setThreadId, userId]
+    [client, setThreadId, userId]
   );
 
   useEffect(() => {
@@ -408,9 +435,7 @@ export function useChat({
         .create(payload)
         .then((thread) => {
           if (!threadIdRef.current) {
-            threadIdRef.current = thread.thread_id;
-            setCreatedThread({ accountId: userId, id: thread.thread_id });
-            setThreadId(thread.thread_id);
+            handleThreadCreated(thread.thread_id);
             onHistoryRevalidate?.();
           }
           return thread.thread_id;
@@ -422,10 +447,9 @@ export function useChat({
     return creatingThreadRef.current;
   }, [
     client,
+    handleThreadCreated,
     onHistoryRevalidate,
-    setThreadId,
     threadCreationMetadata,
-    userId,
   ]);
 
   // Read the execution budget on submission, including checkpoint retries/resumes.
@@ -973,12 +997,11 @@ export function useChat({
       contextRecords.current.records
     );
   }, [streamedMessages, getMessagesMetadata, liveContextUpdate, threadId]);
-  const processedMessages = useProcessedMessages(
-    visibleMessages,
-    approvalPending && !runActive,
-    runActive || stream.isThreadLoading,
-    activeProgress
-  );
+  const processedMessages = useProcessedMessages(visibleMessages, {
+    isWaiting: approvalPending && !runActive,
+    isRunning: runActive || stream.isThreadLoading,
+    progress: activeProgress,
+  });
 
   // Optimistic file state.
   //
@@ -1036,11 +1059,7 @@ export function useChat({
       const { message, toolCalls } = processedMessages[i];
       if (isUserTurn(message)) break;
       for (const call of toolCalls) {
-        if (
-          call.name !== "task" ||
-          !["pending", "running", "approval", "waiting"].includes(call.status)
-        )
-          continue;
+        if (call.name !== "task" || !isActiveToolStatus(call.status)) continue;
         const values = subagents.get(call.id)?.values;
         if (!values?.files || recoveredFileSnapshots.current.has(values))
           continue;

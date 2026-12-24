@@ -1,16 +1,14 @@
-import { createContext, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import type { Message, ToolMessage } from "@langchain/langgraph-sdk";
 import type { ToolCall } from "@/app/types/types";
 import {
   EMPTY_PROGRESS,
-  observedStatus,
   preparingCalls,
+  resolvePendingToolStatus,
   type ToolProgress,
 } from "@/lib/tool-progress";
 import { isContextSummaryMessage } from "@/lib/context-summary";
 import { isRubricRevisionMessage } from "@/lib/task-outcome";
-
-export const ToolProgressContext = createContext<ToolProgress>(EMPTY_PROGRESS);
 
 /**
  * Conversation Projection — see CONTEXT.md.
@@ -204,13 +202,24 @@ export function isUserTurn(message: Message): boolean {
   );
 }
 
+/** Run lifecycle that decides the status of calls without a result. */
+export interface ProjectionState {
+  isWaiting: boolean;
+  isRunning?: boolean;
+  progress?: ToolProgress;
+  /** Graph namespace of a sub-agent. Empty for the main conversation. */
+  namespace?: string;
+}
+
 /** Gather all supported tool encodings, then fold results into their calls. */
 function buildRawBuckets(
   messages: Message[],
-  isWaiting: boolean,
-  isRunning: boolean,
-  progress: ToolProgress,
-  namespace: string
+  {
+    isWaiting,
+    isRunning = true,
+    progress = EMPTY_PROGRESS,
+    namespace = "",
+  }: ProjectionState
 ): RawBucket[] {
   const messageMap = new Map<string, RawBucket>();
   // Pair by call ID and available tool name within a turn. Message IDs
@@ -297,13 +306,17 @@ function buildRawBuckets(
           const waiting = awaitingResults.get(id);
           if (waiting) waiting.push(location);
           else awaitingResults.set(id, [location]);
-          const phase = observedStatus(progress, namespace, id, name);
           toolCalls.push({
             ...call,
-            status:
-              idx < latestHumanIndex || (!isWaiting && !isRunning)
-                ? "interrupted"
-                : (phase ?? (isWaiting ? "waiting" : "pending")),
+            status: resolvePendingToolStatus({
+              progress,
+              namespace,
+              id,
+              name,
+              isWaiting,
+              isRunning,
+              isPriorTurn: idx < latestHumanIndex,
+            }),
           });
         }
       }
@@ -451,18 +464,9 @@ function reconcileToolCalls(
 export function reconcileConversation(
   prev: ProcessedMessage[] | null,
   messages: Message[],
-  isWaiting: boolean,
-  isRunning = true,
-  progress: ToolProgress = EMPTY_PROGRESS,
-  namespace = ""
+  state: ProjectionState
 ): ProcessedMessage[] {
-  const rawBuckets = buildRawBuckets(
-    messages,
-    isWaiting,
-    isRunning,
-    progress,
-    namespace
-  );
+  const rawBuckets = buildRawBuckets(messages, state);
 
   const prevByKey = new Map<string, ProcessedMessage>();
   if (prev) for (const p of prev) prevByKey.set(p.stableKey, p);
@@ -507,21 +511,16 @@ export function reconcileConversation(
  */
 export function useProcessedMessages(
   messages: Message[],
-  isWaiting: boolean,
-  isRunning = true,
-  progress: ToolProgress = EMPTY_PROGRESS,
-  namespace = ""
+  { isWaiting, isRunning, progress, namespace }: ProjectionState
 ): ProcessedMessage[] {
   const prevRef = useRef<ProcessedMessage[] | null>(null);
   return useMemo(() => {
-    const next = reconcileConversation(
-      prevRef.current,
-      messages,
+    const next = reconcileConversation(prevRef.current, messages, {
       isWaiting,
       isRunning,
       progress,
-      namespace
-    );
+      namespace,
+    });
     prevRef.current = next;
     return next;
   }, [messages, isWaiting, isRunning, progress, namespace]);

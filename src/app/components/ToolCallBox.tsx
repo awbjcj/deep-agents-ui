@@ -19,6 +19,7 @@ import { RunStatus } from "./RunStatus";
 import { codeAnalysisJobId } from "@/lib/code-analysis-timeline";
 import { readableToolResult } from "@/lib/tool-result";
 import { LOG_TOOL_LABELS } from "@/lib/log-tool-labels";
+import { hasToolResultStatus } from "@/lib/tool-progress";
 import { ToolDataView } from "./ToolDataView";
 import { RawToolResult, ReadableToolResult } from "./ReadableToolResult";
 
@@ -51,10 +52,9 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     const { name, args, result, status } = useMemo(() => {
       return {
         name: toolCall.name || "Unknown Tool",
-        args:
-          toolCall.status === "pending" || toolCall.status === "interrupted"
-            ? {}
-            : toolCall.args || {},
+        // Proposed arguments are not validated yet. An interrupted call keeps
+        // them so the user can see what was in flight.
+        args: toolCall.status === "pending" ? {} : toolCall.args || {},
         result: toolCall.result,
         status: toolCall.status,
       };
@@ -87,7 +87,7 @@ export const ToolCallBox = React.memo<ToolCallBoxProps>(
     );
     const readableResult = useMemo(
       () =>
-        (status === "completed" || status === "error") &&
+        hasToolResultStatus(status) &&
         !evidence.length &&
         !presentation &&
         !wikiPage

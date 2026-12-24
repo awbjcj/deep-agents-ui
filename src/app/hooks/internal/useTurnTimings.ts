@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { extractStringFromMessageContent } from "@/app/utils/utils";
 import { reasoningSummary } from "@/lib/reasoning-summary";
-import type { ProcessedMessage } from "./conversationProjection";
+import { hasToolResultStatus } from "@/lib/tool-progress";
+import { isUserTurn, type ProcessedMessage } from "./conversationProjection";
 
 const phases = [
   "summaryReady",
@@ -44,10 +45,18 @@ export function useTurnTimings(
   }, []);
   useEffect(() => {
     if (!measuring.current) return;
-    const lastUser = messages.findLastIndex(
-      ({ message }) => message.type === "human"
+    const lastUser = messages.findLastIndex(({ message }) =>
+      isUserTurn(message)
     );
     const userTurn = messages[lastUser]?.stableKey;
+    if (
+      current.current &&
+      current.current.thread === null &&
+      thread !== null &&
+      userTurn === current.current.userTurn
+    ) {
+      current.current.thread = thread;
+    }
     if (
       !userTurn ||
       thread !== current.current?.thread ||
@@ -87,12 +96,7 @@ export function useTurnTimings(
         if (call.name) record("toolName");
         if (call.status === "approval") waiting = true;
         if (call.status === "running") record("toolRunning");
-        if (
-          call.status === "completed" ||
-          call.status === "error" ||
-          call.status === "cancelled"
-        )
-          record("toolFinished");
+        if (hasToolResultStatus(call.status)) record("toolFinished");
       }
     }
     if (waiting) turn.waitingSince ??= now;
