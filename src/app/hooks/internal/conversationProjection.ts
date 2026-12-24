@@ -1,8 +1,16 @@
-import { useMemo, useRef } from "react";
+import { createContext, useMemo, useRef } from "react";
 import type { Message, ToolMessage } from "@langchain/langgraph-sdk";
 import type { ToolCall } from "@/app/types/types";
+import {
+  EMPTY_PROGRESS,
+  observedStatus,
+  preparingCalls,
+  type ToolProgress,
+} from "@/lib/tool-progress";
 import { isContextSummaryMessage } from "@/lib/context-summary";
 import { isRubricRevisionMessage } from "@/lib/task-outcome";
+
+export const ToolProgressContext = createContext<ToolProgress>(EMPTY_PROGRESS);
 
 /**
  * Conversation Projection — see CONTEXT.md.
@@ -141,11 +149,21 @@ function resolvedToolCall(
   { id, name, args }: Pick<ToolCall, "id" | "name" | "args">
 ): ToolCall {
   const { text, imageUrls } = extractToolResult(message);
+  const artifact: unknown = "artifact" in message ? message.artifact : null;
+  const rejected =
+    artifact &&
+    typeof artifact === "object" &&
+    "outcome" in artifact &&
+    artifact.outcome === "rejected";
   return {
     id,
     name,
     args,
-    status: message.status === "error" ? "error" : "completed",
+    status: rejected
+      ? "cancelled"
+      : message.status === "error"
+        ? "error"
+        : "completed",
     result: text,
     ...(imageUrls && { imageUrls }),
   };
@@ -190,7 +208,9 @@ export function isUserTurn(message: Message): boolean {
 function buildRawBuckets(
   messages: Message[],
   isWaiting: boolean,
-  isRunning: boolean
+  isRunning: boolean,
+  progress: ToolProgress,
+  namespace: string
 ): RawBucket[] {
   const messageMap = new Map<string, RawBucket>();
   // Pair by call ID and available tool name within a turn. Message IDs
@@ -237,6 +257,7 @@ function buildRawBuckets(
         );
       }
 
+      rawToolCalls.push(...preparingCalls(message));
       const messageKey = message.id || `ai-${idx}`;
       const seen = new Set<string>();
       const toolCalls: ToolCall[] = [];
@@ -276,16 +297,13 @@ function buildRawBuckets(
           const waiting = awaitingResults.get(id);
           if (waiting) waiting.push(location);
           else awaitingResults.set(id, [location]);
+          const phase = observedStatus(progress, namespace, id, name);
           toolCalls.push({
             ...call,
             status:
-              idx < latestHumanIndex
+              idx < latestHumanIndex || (!isWaiting && !isRunning)
                 ? "interrupted"
-                : isWaiting
-                  ? "waiting"
-                  : isRunning
-                    ? "pending"
-                    : "interrupted",
+                : (phase ?? (isWaiting ? "waiting" : "pending")),
           });
         }
       }
@@ -434,9 +452,17 @@ export function reconcileConversation(
   prev: ProcessedMessage[] | null,
   messages: Message[],
   isWaiting: boolean,
-  isRunning = true
+  isRunning = true,
+  progress: ToolProgress = EMPTY_PROGRESS,
+  namespace = ""
 ): ProcessedMessage[] {
-  const rawBuckets = buildRawBuckets(messages, isWaiting, isRunning);
+  const rawBuckets = buildRawBuckets(
+    messages,
+    isWaiting,
+    isRunning,
+    progress,
+    namespace
+  );
 
   const prevByKey = new Map<string, ProcessedMessage>();
   if (prev) for (const p of prev) prevByKey.set(p.stableKey, p);
@@ -482,7 +508,9 @@ export function reconcileConversation(
 export function useProcessedMessages(
   messages: Message[],
   isWaiting: boolean,
-  isRunning = true
+  isRunning = true,
+  progress: ToolProgress = EMPTY_PROGRESS,
+  namespace = ""
 ): ProcessedMessage[] {
   const prevRef = useRef<ProcessedMessage[] | null>(null);
   return useMemo(() => {
@@ -490,9 +518,11 @@ export function useProcessedMessages(
       prevRef.current,
       messages,
       isWaiting,
-      isRunning
+      isRunning,
+      progress,
+      namespace
     );
     prevRef.current = next;
     return next;
-  }, [messages, isWaiting, isRunning]);
+  }, [messages, isWaiting, isRunning, progress, namespace]);
 }

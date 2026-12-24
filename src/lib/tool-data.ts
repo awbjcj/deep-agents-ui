@@ -31,60 +31,78 @@ function formatCompactNumbers(value: unknown): string | undefined {
   );
 }
 
-export function toolData(value: object, compact: boolean): ToolGroup {
-  let remaining = MAX_NODES;
+function pendingGroup(data: object) {
+  const list = Array.isArray(data);
+  const keys = list ? [] : Object.keys(data);
+  const group: ToolGroup = {
+    list,
+    count: list ? data.length : keys.length,
+    fields: [],
+  };
+  return { data: data as Record<string, unknown>, keys, group };
+}
 
-  function group(data: object, depth: number): ToolGroup {
-    const list = Array.isArray(data);
-    const keys = list ? null : Object.keys(data);
-    const count = Array.isArray(data) ? data.length : keys!.length;
-    const fields: ToolField[] = [];
-    const numericSummary =
-      compact && depth === 0 ? formatCompactNumbers(data) : undefined;
-    if (depth >= MAX_DEPTH) return { list, count, fields, numericSummary };
-
-    // Reserve space for siblings before descending into large branches.
-    const limit = Math.min(count, MAX_ENTRIES, remaining);
-    remaining -= limit;
-    for (let i = 0; i < limit; i++) {
-      const key = keys?.[i] ?? String(i);
-      let item: unknown = (data as Record<string, unknown>)[key];
-      let label = list
-        ? `Item ${i + 1}`
-        : compact
-          ? key.replaceAll("_", " ")
-          : key;
-      if (
-        compact &&
-        list &&
-        item &&
-        typeof item === "object" &&
-        !Array.isArray(item)
-      ) {
-        const record = item as Record<string, unknown>;
-        const identity =
-          typeof record.path === "string" && record.path ? "path" : "name";
-        const title = record[identity];
-        if (typeof title === "string" && title) {
-          label = title;
-          const details = { ...record };
-          delete details[identity];
-          item = Object.keys(details).length ? details : undefined;
-        }
-      }
-      if (compact) {
-        const summary = formatCompactNumbers(item);
-        if (summary !== undefined) item = summary;
-      }
-      fields.push({
-        key,
-        label: label || '""',
-        value: item,
-        group:
-          item && typeof item === "object" ? group(item, depth + 1) : undefined,
-      });
+function displayField(
+  parent: ReturnType<typeof pendingGroup>,
+  index: number,
+  compact: boolean
+): ToolField {
+  const key = parent.keys[index] ?? String(index);
+  let value = parent.data[key];
+  let label = parent.group.list
+    ? `Item ${index + 1}`
+    : compact
+      ? key.replaceAll("_", " ")
+      : key;
+  if (
+    compact &&
+    parent.group.list &&
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  ) {
+    const record = value as Record<string, unknown>;
+    const identity =
+      typeof record.path === "string" && record.path ? "path" : "name";
+    const title = record[identity];
+    if (typeof title === "string" && title) {
+      label = title;
+      const details = { ...record };
+      delete details[identity];
+      value = Object.keys(details).length ? details : undefined;
     }
-    return { list, count, fields, numericSummary };
   }
-  return group(value, 0);
+  if (compact) value = formatCompactNumbers(value) ?? value;
+  return { key, label: label || '""', value };
+}
+
+export function toolData(value: object, compact: boolean): ToolGroup {
+  const root = pendingGroup(value);
+  if (compact) root.group.numericSummary = formatCompactNumbers(value);
+  let level = [root];
+  let remaining = MAX_NODES;
+  // Share each level's budget across siblings before descending into details.
+  // A long run history must not crowd out another recording's status or error.
+  for (let depth = 0; depth < MAX_DEPTH && level.length; depth++) {
+    const next: typeof level = [];
+    const width = Math.min(
+      MAX_ENTRIES,
+      Math.max(...level.map(({ group }) => group.count))
+    );
+    for (let i = 0; i < width; i++) {
+      for (const parent of level) {
+        if (i >= parent.group.count) continue;
+        const field = displayField(parent, i, compact);
+        if (field.value && typeof field.value === "object") {
+          const child = pendingGroup(field.value);
+          field.group = child.group;
+          next.push(child);
+        }
+        parent.group.fields.push(field);
+        if (--remaining === 0) return root.group;
+      }
+    }
+    level = next;
+  }
+  return root.group;
 }

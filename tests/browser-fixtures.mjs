@@ -1,5 +1,73 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, resolve } from "node:path";
+
+export const OUT = resolve(import.meta.dirname, "..", "out");
+
+const MIME = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+};
+
+// Non-privileged ports from https://fetch.spec.whatwg.org/#port-blocking
+const BLOCKED_PORTS = new Set([
+  1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666,
+  6667, 6668, 6669, 6679, 6697, 10080,
+]);
+
+/** Windows can assign consecutive ports that Chromium refuses to navigate to. */
+export async function listenForBrowser(server) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+    const { port } = server.address();
+    if (port >= 1024 && !BLOCKED_PORTS.has(port))
+      return `http://127.0.0.1:${port}`;
+    await new Promise((done) => server.close(done));
+  }
+  throw new Error("Could not allocate a browser-compatible loopback port");
+}
+
+export async function staticServer() {
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url ?? "/", "http://localhost");
+      let relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+      if (relative === "chat" || relative === "chat/") relative = "";
+      if (relative.startsWith("chat/")) relative = relative.slice(5);
+      if (relative.split(/[\\/]/).includes("..")) {
+        response.writeHead(404).end();
+        return;
+      }
+      if (!relative) relative = "index.html";
+      let file = join(OUT, relative);
+      try {
+        if (!(await stat(file)).isFile()) throw new Error("not a file");
+      } catch {
+        file = extname(relative) ? join(OUT, "index.html") : `${file}.html`;
+      }
+      const bytes = await readFile(file);
+      response.writeHead(200, {
+        "Content-Type": MIME[extname(file)] ?? "application/octet-stream",
+        "Cache-Control": "no-store",
+      });
+      response.end(bytes);
+    } catch (error) {
+      response.writeHead(500, { "Content-Type": "text/plain" });
+      response.end(error instanceof Error ? error.message : String(error));
+    }
+  });
+  const origin = await listenForBrowser(server);
+  return {
+    origin,
+    baseUrl: `${origin}/chat/`,
+    close: () => new Promise((resolveClose) => server.close(resolveClose)),
+  };
+}
 
 /** Compile the app stylesheet and fixture classes using its Tailwind 4 setup. */
 export async function compileBrowserStyles({ omitFontFaces = false } = {}) {
@@ -92,7 +160,11 @@ async function launchChromium(chromium, options) {
     const missingBundledBrowser = /Executable doesn't exist/.test(
       String(error?.message)
     );
-    if (options.executablePath || options.channel || !missingBundledBrowser)
+    if (
+      options.executablePath ||
+      (options.channel && options.channel !== "chromium") ||
+      !missingBundledBrowser
+    )
       throw error;
     return chromium.launch({ ...options, channel: "chrome" });
   }

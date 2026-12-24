@@ -121,6 +121,43 @@ test("cancelling an approval during retry backoff prevents a second checkpoint G
   assert.equal(attempts, 1);
 });
 
+test("a conflicting SDK alias or null permission invalidates an earlier decision", async () => {
+  const { currentApprovalDecisions } =
+    await import("../src/app/utils/interruptResume.ts");
+  const action = { name: "search", args: { query: "x" } };
+  const config = { action_name: "search", allowed_decisions: ["approve"] };
+  const value = { action_requests: [action], review_configs: [config] };
+  const resume = { a: { decisions: [{ type: "approve" }] } };
+  for (const current of [
+    {
+      ...value,
+      actionRequests: [action],
+      action_requests: [{ ...action, name: "write" }],
+    },
+    { ...value, reviewConfigs: [config], review_configs: [] },
+    {
+      ...value,
+      review_configs: [
+        {
+          ...config,
+          allowedDecisions: ["approve"],
+          allowed_decisions: ["reject"],
+        },
+      ],
+    },
+    { ...value, review_configs: [{ ...config, allowedDecisions: null }] },
+  ]) {
+    assert.deepEqual(
+      currentApprovalDecisions(
+        resume,
+        [{ id: "a", value }],
+        [{ id: "a", value: current }]
+      ),
+      {}
+    );
+  }
+});
+
 test("conflicting reviews under one ID cannot pass preflight", async () => {
   const { currentApprovalDecisions } =
     await import("../src/app/utils/interruptResume.ts");

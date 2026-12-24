@@ -152,11 +152,42 @@ test("source images resolve through their image record", () => {
   assert.equal(resolved.kind, "image");
   assert.equal(resolved.filename, "shot.png");
   assert.equal(resolved.file.sourceImage, images.img1);
+  assert.equal(resolved.file.encoding, "base64");
   assert.equal(resolved.sourceLabel, "Confluence");
   assert.equal(
     resolved.sourceUrl,
     "https://wiki.example.com/pages/viewpage.action?pageId=42"
   );
+});
+
+test("old raster uploads retain their bytes without a source record", () => {
+  const encoded = "iVBORw0KGgo=";
+  for (const path of [
+    "uploads/abc__chart.png",
+    "/uploads/abc__chart.png",
+    "/_artifacts/u/t/uploads/abc__chart.png",
+  ]) {
+    const { file } = resolveConversationFile(path, { [path]: encoded }, {}, {});
+    assert.equal(file.encoding, "base64", path);
+    assert.equal(file.mimeType, "image/png");
+    assert.equal(file.content, encoded);
+  }
+  // A user can type any extension when creating a text file.
+  for (const path of ["/notes.png", "/myuploads/notes.png", "/uploads/n.txt"]) {
+    const { file } = resolveConversationFile(path, { [path]: "hello" }, {}, {});
+    assert.equal(file.encoding, "utf-8", path);
+  }
+});
+
+test("a source image record cannot override an explicit text encoding", () => {
+  const text = { content: "plain text", encoding: "utf-8" };
+  const resolved = resolveConversationFile(
+    IMAGE,
+    { [IMAGE]: text },
+    images,
+    {}
+  );
+  assert.equal(resolved.file.encoding, "utf-8");
 });
 
 test("unsafe source URLs are dropped", () => {

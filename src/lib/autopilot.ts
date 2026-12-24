@@ -1,16 +1,13 @@
 import type { ResumeInterruptValue } from "@/app/types/types";
+import {
+  toolReview,
+  type ApprovalInterrupt as AutopilotInterrupt,
+} from "./approval-review";
 
-export interface AutopilotInterrupt {
-  id?: string;
-  value?: unknown;
-}
+export type { AutopilotInterrupt };
 
 export function canUseAutopilot(role?: string): boolean {
   return role === "admin" || role === "developer";
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const MANUAL_REVIEW =
@@ -19,54 +16,18 @@ const MANUAL_REVIEW =
 const CANNOT_APPROVE =
   "This intervention cannot be approved automatically. Autopilot is off.";
 
-/** Validate the review and preserve each action's approval permission and position. */
+/** Preserve each action's approval permission and position. */
 export function actionApprovalPermissions(
   item: AutopilotInterrupt
 ): { name: string; canApprove: boolean }[] {
-  const { id, value } = item;
-  if (
-    typeof id !== "string" ||
-    !id ||
-    !record(value) ||
-    !Array.isArray(value.action_requests) ||
-    value.action_requests.length === 0 ||
-    (value.review_configs !== undefined && !Array.isArray(value.review_configs))
-  ) {
-    throw new Error(MANUAL_REVIEW);
-  }
-  const configs = (value.review_configs ?? []) as unknown[];
-  const reviews = new Map<string, Record<string, unknown>[]>();
-  for (const config of configs) {
-    if (!record(config)) throw new Error(MANUAL_REVIEW);
-    const name = config.action_name ?? config.actionName;
-    if (typeof name !== "string" || !name.trim())
-      throw new Error(MANUAL_REVIEW);
-    reviews.set(name, [...(reviews.get(name) ?? []), config]);
-  }
-  return value.action_requests.map((action) => {
-    if (
-      !record(action) ||
-      typeof action.name !== "string" ||
-      !action.name.trim() ||
-      !record(action.args)
-    ) {
-      throw new Error(MANUAL_REVIEW);
-    }
-    const actionReviews = reviews.get(action.name);
-    if (value.review_configs !== undefined && !actionReviews) {
-      throw new Error(MANUAL_REVIEW);
-    }
-    const canApprove = (actionReviews ?? []).every((config) => {
-      const allowed =
-        "allowed_decisions" in config
-          ? config.allowed_decisions
-          : config.allowedDecisions;
-      if (allowed !== undefined && !Array.isArray(allowed))
-        throw new Error(CANNOT_APPROVE);
-      return allowed === undefined || allowed.includes("approve");
-    });
-    return { name: action.name, canApprove };
-  });
+  const review = toolReview(item);
+  if (review === "invalid") throw new Error(MANUAL_REVIEW);
+  if (review === "unavailable") throw new Error(CANNOT_APPROVE);
+  return review.actions.map(({ name }, index) => ({
+    name,
+    canApprove:
+      review.configs[index]?.allowedDecisions?.includes("approve") ?? true,
+  }));
 }
 
 export function approvableActionNames(item: AutopilotInterrupt): string[] {

@@ -3,7 +3,11 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  compileBrowserStyles,
+  listenForBrowser,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -23,6 +27,7 @@ test(
           import React from "react";
           import { createRoot } from "react-dom/client";
           import { FileViewDialog } from "./src/app/components/FileViewDialog";
+          import { ChatMessage } from "./src/app/components/ChatMessage";
           import { MarkdownContent } from "./src/app/components/MarkdownContent";
           const canvas = document.createElement("canvas");
           canvas.width = 1600;
@@ -45,6 +50,8 @@ test(
           }
           const source = canvas.toDataURL("image/png");
           const initialFile = { path: "throughput.png", content: source.split(",")[1], encoding: "base64" };
+          const ref = { attachment_id: "jira-1", artifact_path: "/uploads/source.png" };
+          const record = { ...ref, source: "jira", filename: "source.png", mime_type: "image/png" };
           function Fixture() {
             const [open, setOpen] = React.useState(false);
             const [file, setFile] = React.useState(initialFile);
@@ -54,6 +61,13 @@ test(
               {open && <FileViewDialog file={file} onClose={() => setOpen(false)} onSaveFile={async () => {}} editDisabled={false} />}
               <MarkdownContent content={"![Throughput plot](" + source + ")"} />
               <MarkdownContent content={"[![Linked plot](" + source + ")](https://example.test/report)"} />
+              <ChatMessage toolCalls={[]} files={{}} sourceImageAttachments={{}}
+                message={{ type: "human", content: [{ type: "image_url", image_url: { url: source } }] }} />
+              <ChatMessage toolCalls={[]} files={{ [ref.artifact_path]: initialFile.content }}
+                sourceImageAttachments={{ [ref.attachment_id]: record }}
+                message={{ type: "human", content: "See diagram", additional_kwargs: { attachments: [
+                  { path: ref.artifact_path, name: record.filename, kind: "image", source_image_ref: ref },
+                ] } }} />
             </>;
           }
           createRoot(document.getElementById("root")).render(<Fixture />);
@@ -91,7 +105,7 @@ test(
         ? { executablePath: process.env.IMAGE_PREVIEW_BROWSER_EXECUTABLE }
         : {}),
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     try {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 1000 },
@@ -102,11 +116,31 @@ test(
       page.on("console", (message) => {
         if (message.type() === "error") errors.push(message.text());
       });
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
-      await page.getByRole("button", { name: "Open plot" }).click();
+      await page.goto(origin);
       const dialog = page.getByRole("dialog");
       const image = dialog.getByRole("img");
       const viewport = dialog.getByRole("region", { name: "Image preview" });
+      for (const name of ["Attached image 1", "source.png"]) {
+        await page
+          .getByRole("button", { name: `View ${name} full size` })
+          .click();
+        await viewport.waitFor();
+        await image.evaluate((img) => img.decode());
+        assert.equal(await image.evaluate((img) => img.naturalWidth), 1600);
+        const downloading = page.waitForEvent("download");
+        await dialog
+          .getByRole("button", { name: "Download", exact: true })
+          .click();
+        const bytes = await readFile(await (await downloading).path());
+        assert.equal(
+          bytes.toString("base64"),
+          await page.evaluate(() => window.fixture.initialFile.content),
+          `The chat viewer downloads the original bytes for ${name}`
+        );
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+      await page.getByRole("button", { name: "Open plot" }).click();
       const zoom = dialog.getByRole("combobox", { name: "Image scale" });
       const selectScale = async (label) => {
         await zoom.click();

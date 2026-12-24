@@ -10,7 +10,7 @@ export function reasoningSummary(message: Message): string {
     if (block.type === "thinking" && typeof block.thinking === "string")
       parts.push(block.thinking);
     if (block.type === "reasoning") {
-      if (typeof block.reasoning === "string") parts.push(block.reasoning);
+      // Only a summary_text item is marked for display in a Responses block.
       if (Array.isArray(block.summary))
         for (const summary of block.summary.slice(0, 20)) {
           if (

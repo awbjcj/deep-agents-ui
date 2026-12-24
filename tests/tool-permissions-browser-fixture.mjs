@@ -1,20 +1,7 @@
-import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
 import { isStaticExportRequest } from "./browser-fixtures.mjs";
 
-const OUT = resolve(import.meta.dirname, "..", "out");
-
-export {
-  OUT,
-  allToolIds,
-  staticServer,
-  authenticatedPage,
-  makePolicyFixture,
-  deferred,
-  json,
-};
+export { OUT, staticServer } from "./browser-fixtures.mjs";
+export { allToolIds, authenticatedPage, makePolicyFixture, deferred, json };
 
 function deferred() {
   let resolve;
@@ -123,60 +110,12 @@ const catalog = [
 ];
 const allToolIds = catalog.map((tool) => tool.id);
 
-const MIME = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".txt": "text/plain; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-};
-
 function json(route, body, status = 200) {
   return route.fulfill({
     status,
     contentType: "application/json",
     body: JSON.stringify(body),
   });
-}
-
-async function staticServer() {
-  const server = createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url ?? "/", "http://localhost");
-      let relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
-      if (relative === "chat" || relative === "chat/") relative = "";
-      if (relative.startsWith("chat/")) relative = relative.slice(5);
-      if (!relative) relative = "index.html";
-      let file = join(OUT, relative);
-      try {
-        if (!(await stat(file)).isFile()) throw new Error("not a file");
-      } catch {
-        file = extname(relative) ? join(OUT, "index.html") : `${file}.html`;
-      }
-      const bytes = await readFile(file);
-      response.writeHead(200, {
-        "Content-Type": MIME[extname(file)] ?? "application/octet-stream",
-        "Cache-Control": "no-store",
-      });
-      response.end(bytes);
-    } catch (error) {
-      response.writeHead(500, { "Content-Type": "text/plain" });
-      response.end(error instanceof Error ? error.message : String(error));
-    }
-  });
-  await new Promise((resolveListen) =>
-    server.listen(0, "127.0.0.1", resolveListen)
-  );
-  const address = server.address();
-  assert(address && typeof address === "object");
-  const origin = `http://127.0.0.1:${address.port}`;
-  return {
-    origin,
-    baseUrl: `${origin}/chat/`,
-    close: () => new Promise((resolveClose) => server.close(resolveClose)),
-  };
 }
 
 function makePolicyFixture() {

@@ -17,95 +17,20 @@ import {
   type ApprovalDecisions,
   type ApprovalInterrupt,
 } from "@/app/utils/interruptResume";
-import type {
-  ReviewConfig,
-  ToolApprovalInterruptData,
-} from "@/app/types/types";
+import type { ToolApprovalInterruptData } from "@/app/types/types";
+import { toolReview } from "@/lib/approval-review";
 
 function reviewGroup(
   interrupt: ApprovalInterrupt,
   coveredReads?: readonly boolean[]
 ) {
-  const value = interrupt.value as
-    Partial<ToolApprovalInterruptData> | undefined;
-  if (
-    !interrupt.id ||
-    !Array.isArray(value?.action_requests) ||
-    !value.action_requests.length ||
-    value.action_requests.some(
-      (action) =>
-        typeof action?.name !== "string" ||
-        !action.name.trim() ||
-        !action.args ||
-        typeof action.args !== "object" ||
-        Array.isArray(action.args) ||
-        (action.description != null && typeof action.description !== "string")
-    ) ||
-    (value.review_configs !== undefined && !Array.isArray(value.review_configs))
-  ) {
-    return null;
-  }
-  const actions = value.action_requests;
-  const parsedConfigs: ReviewConfig[] = [];
-  if (Array.isArray(value.review_configs)) {
-    for (const config of value.review_configs) {
-      const actionName = config?.actionName ?? config?.action_name;
-      if (actionName) {
-        const allowedDecisions =
-          config.allowedDecisions ?? config.allowed_decisions;
-        if (
-          allowedDecisions !== undefined &&
-          (!Array.isArray(allowedDecisions) ||
-            !allowedDecisions.some(
-              (decision) =>
-                decision === "approve" ||
-                decision === "reject" ||
-                decision === "edit"
-            ))
-        )
-          return null;
-        parsedConfigs.push({
-          actionName,
-          allowedDecisions,
-        });
-      }
-    }
-  }
-  const positional =
-    parsedConfigs.length === actions.length &&
-    parsedConfigs.every(
-      (config, index) => config.actionName === actions[index]?.name
-    );
-  const configsByName = new Map<string, ReviewConfig>();
-  if (!positional) {
-    const allDecisions: ("approve" | "reject" | "edit")[] = [
-      "approve",
-      "reject",
-      "edit",
-    ];
-    for (const config of parsedConfigs) {
-      const previous = configsByName.get(config.actionName);
-      if (!previous) {
-        configsByName.set(config.actionName, config);
-        continue;
-      }
-      const prevSet = new Set(previous.allowedDecisions ?? allDecisions);
-      const nextList = config.allowedDecisions ?? allDecisions;
-      configsByName.set(config.actionName, {
-        actionName: config.actionName,
-        allowedDecisions: nextList.filter((decision) => prevSet.has(decision)),
-      });
-    }
-  }
+  const review = toolReview(interrupt);
+  if (typeof review === "string") return null;
   return {
-    coveredReads: coveredReads ?? actions.map(() => false),
-    id: interrupt.id,
+    ...review,
+    coveredReads: coveredReads ?? review.actions.map(() => false),
     key: approvalReviewKey(interrupt),
     interrupt,
-    actions,
-    configs: actions.map((action, index) =>
-      positional ? parsedConfigs[index] : configsByName.get(action.name)
-    ),
   };
 }
 

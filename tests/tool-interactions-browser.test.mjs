@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 test(
@@ -111,7 +111,7 @@ test(
             : '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>'
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.CHAT_CHROMIUM_PATH,
@@ -122,7 +122,7 @@ test(
       });
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.goto("http://127.0.0.1:" + server.address().port);
+      await page.goto(origin);
       await page
         .getByRole("textbox", { name: "Message", exact: true })
         .fill("Existing question");

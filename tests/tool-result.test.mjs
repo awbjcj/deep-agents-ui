@@ -273,6 +273,46 @@ test("deep and wide tool data stay bounded and leave room for later fields", () 
   assert.ok((html.match(/>sample</g) ?? []).length < 250);
 });
 
+test("a dense signal summary cannot hide another recording's error", () => {
+  const recording = {
+    name: "drive.mat",
+    signals: Array.from({ length: 4 }, (_, signal) => ({
+      path: `signal-${signal}`,
+      runs: Array.from({ length: 12 }, (_, sample) => ({
+        value: 1,
+        start: { sample },
+        end: { sample: sample + 1 },
+      })),
+    })),
+  };
+  const failed = {
+    name: "lost.mat",
+    status: "error",
+    error: "Cannot open this MAT file",
+  };
+  const nodeCount = (group) =>
+    group.fields.reduce(
+      (count, field) => count + 1 + (field.group ? nodeCount(field.group) : 0),
+      0
+    );
+  for (const files of [
+    [recording, failed],
+    [failed, recording],
+  ]) {
+    const value = { files };
+    const html = renderToStaticMarkup(
+      React.createElement(ReadableToolResult, {
+        result: { kind: "data", value },
+        compact: true,
+      })
+    );
+    assert.match(html, /Cannot open this MAT file/);
+    assert.match(html, /signal-3/);
+    assert.match(html, /Open Raw result/);
+    assert.ok(nodeCount(toolData(value, true)) <= 250);
+  }
+});
+
 test("compact tool data falls back from empty path to name, formats root numbers, and exposes metadata via aria-describedby", () => {
   const renamed = toolData(
     [{ path: "", name: "signal_alpha", value: 42 }],

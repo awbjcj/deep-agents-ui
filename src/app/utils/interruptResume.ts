@@ -1,4 +1,10 @@
 import type { ResumeInterruptValue } from "../types/types";
+import {
+  approvalReviewKey,
+  type ApprovalInterrupt,
+} from "../../lib/approval-review";
+
+export { approvalReviewKey, type ApprovalInterrupt };
 
 /** A safe, actionable explanation that can be shown when a review fails. */
 export class ApprovalReviewError extends Error {}
@@ -39,11 +45,6 @@ export async function readApprovalCheckpoint<T>(
   }
 }
 
-export interface ApprovalInterrupt {
-  id?: string;
-  value?: unknown;
-}
-
 export type ApprovalDecisions = Record<string, ResumeInterruptValue>;
 
 /** LangGraph recognizes an ID-addressed resume only for 128-bit hex IDs. */
@@ -81,65 +82,6 @@ export function pendingApprovalInterrupts(
   };
   visit(state);
   return distinctApprovalReviews(found);
-}
-
-function reviewValue(value: unknown): unknown {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const source = value as Record<string, unknown>;
-  if (!(
-    "actionRequests" in source ||
-    "action_requests" in source ||
-    "reviewConfigs" in source ||
-    "review_configs" in source
-  ))
-    return value;
-  const {
-    actionRequests,
-    action_requests,
-    reviewConfigs,
-    review_configs,
-    ...rest
-  } = source;
-  const canonicalItems = (
-    items: unknown,
-    pairs: readonly [string, string][]
-  ) => {
-    if (!Array.isArray(items)) return items;
-    return items.map((item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-      const normalized = { ...item } as Record<string, unknown>;
-      for (const [camel, snake] of pairs) {
-        const selected = normalized[camel] ?? normalized[snake];
-        delete normalized[camel];
-        delete normalized[snake];
-        if (selected !== undefined) normalized[snake] = selected;
-      }
-      return normalized;
-    });
-  };
-  return {
-    ...rest,
-    action_requests: canonicalItems(actionRequests ?? action_requests, [
-      ["name", "action_name"],
-    ]),
-    review_configs: canonicalItems(reviewConfigs ?? review_configs, [
-      ["allowedDecisions", "allowed_decisions"],
-      ["actionName", "action_name"],
-    ]),
-  };
-}
-
-/** Stable identity for a review as it moves between streamed and saved snapshots. */
-export function approvalReviewKey(interrupt: ApprovalInterrupt): string {
-  return JSON.stringify(
-    [interrupt.id, reviewValue(interrupt.value)],
-    (_key, item) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-      return Object.fromEntries(
-        Object.entries(item).sort(([a], [b]) => a.localeCompare(b))
-      );
-    }
-  );
 }
 
 /** Parallel tasks can surface the same review more than once. Preserve

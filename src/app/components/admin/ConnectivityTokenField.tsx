@@ -78,7 +78,7 @@ export function ConnectivityTokenField({
             disabled={disabled}
             onChange={(event) => onChange(event.target.value || undefined)}
             placeholder={info?.configured ? "Enter replacement" : "Enter token"}
-            className="h-10 min-w-0 rounded-md font-mono text-lg @sm:text-xs"
+            className="font-mono text-lg @sm:text-xs"
           />
           <Button
             type="button"
@@ -86,7 +86,7 @@ export function ConnectivityTokenField({
             disabled={disabled || (!info?.overridden && draft === undefined)}
             onClick={() => onChange(resetting ? undefined : "")}
             aria-label={`${resetting ? "Undo reset" : "Reset"} ${label}`}
-            className="text-xxs h-10"
+            className="text-xxs"
           >
             {resetting ? "Undo" : "Reset"}
           </Button>

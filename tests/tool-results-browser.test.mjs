@@ -3,7 +3,11 @@ import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  compileBrowserStyles,
+  listenForBrowser,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -154,7 +158,7 @@ test(
             : '<!doctype html><html lang="en"><head><title>Tool results review</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>'
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.CHAT_BROWSER_EXECUTABLE,
@@ -175,7 +179,7 @@ test(
           reducedMotion: width === 375 ? "reduce" : "no-preference",
         });
         await page.setViewportSize({ width, height });
-        await page.goto(`http://127.0.0.1:${server.address().port}`);
+        await page.goto(origin);
         assert.equal(await page.title(), "Tool results review");
         assert.equal(new URL(page.url()).hostname, "127.0.0.1");
         await page

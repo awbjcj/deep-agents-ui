@@ -9,7 +9,18 @@ import type { SubAgent } from "@/app/types/types";
 import { cn } from "@/lib/utils";
 
 const STATUS = {
-  pending: { label: "Running", Icon: Loader2, color: "text-(--color-primary)" },
+  pending: { label: "Preparing", Icon: Clock, color: "text-muted-foreground" },
+  running: { label: "Running", Icon: Loader2, color: "text-(--color-primary)" },
+  approval: {
+    label: "Waiting for approval",
+    Icon: Clock,
+    color: "text-warning",
+  },
+  cancelled: {
+    label: "Cancelled",
+    Icon: StopCircle,
+    color: "text-muted-foreground",
+  },
   active: { label: "Running", Icon: Loader2, color: "text-(--color-primary)" },
   waiting: { label: "Waiting", Icon: Clock, color: "text-muted-foreground" },
   completed: {
@@ -46,7 +57,7 @@ export function RunStatus({
         className={cn(
           "shrink-0",
           color,
-          (status === "pending" || status === "active") &&
+          (status === "running" || status === "active") &&
             "motion-safe:animate-spin"
         )}
       />

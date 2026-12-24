@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 test(
@@ -168,7 +168,7 @@ test(
             : '<!doctype html><html lang="en"><head><title>Scheduled tasks</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>'
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({
       viewport: { width: 1360, height: 1000 },
@@ -179,7 +179,7 @@ test(
     const artifactDir = join(ROOT, "test-results/scheduled-tasks");
     await mkdir(artifactDir, { recursive: true });
     try {
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       await page.addScriptTag({
         path: join(ROOT, "node_modules/axe-core/axe.min.js"),
       });

@@ -10,7 +10,55 @@ import {
   requiresThinking,
   recommendedModelControls,
   linkedModelControls,
+  savedControlConflict,
 } from "../src/lib/model-controls.ts";
+
+test("authenticated limits bound both sliders while retaining exact custom caps", () => {
+  assert.deepEqual(
+    outputTokenStops(9000, [770, 3471], 3333),
+    [512, 770, 1024, 2048, 3333]
+  );
+  assert.deepEqual(outputTokenStops(8192, [], 256), [256]);
+  assert.equal(stepOutputTokenCap(2048, 1, 3333), 3333);
+  assert.equal(stepOutputTokenCap(3333, 1, 3333), 3333);
+  assert.equal(stepOutputTokenCap(9000, -1, 3333), 2048);
+  assert.equal(stepOutputTokenCap(256, -1, 256), 256);
+  const entry = {
+    provider: "openai",
+    model: "gpt",
+    supports_effort: true,
+    efforts: ["low"],
+    max_output_tokens: 3333,
+    recommended_effort: "low",
+    recommended_max_tokens: 2048,
+    supports_unlimited_output: true,
+  };
+  const saved = {
+    provider: "openai",
+    model: "gpt",
+    max_tokens: 8877,
+    effort: "high",
+    thinking: null,
+  };
+  assert.equal(savedControlConflict(entry, saved), true);
+  assert.equal(savedControlConflict(entry, { ...saved, effort: "low" }), false);
+  assert.equal(savedControlConflict(entry, { ...saved, effort: null }), false);
+  assert.equal(
+    savedControlConflict(
+      { ...entry, supports_thinking: false },
+      { ...saved, effort: "low", thinking: true }
+    ),
+    true
+  );
+  assert.equal(
+    nextModelDraft([entry], saved, { max_tokens: 5700 }).max_tokens,
+    3333
+  );
+  assert.equal(nextModelDraft([entry], saved, { max_tokens: 0 }).max_tokens, 0);
+  assert.equal(switchModelDraft([entry], saved, entry).effort, "low");
+  assert.equal(saved.effort, "high");
+  assert.equal(saved.max_tokens, 8877);
+});
 
 test("output caps retain exact saved values alongside common slider stops", () => {
   assert.deepEqual(outputTokenStops(8192), [...COMMON_OUTPUT_TOKEN_CAPS]);

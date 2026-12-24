@@ -647,6 +647,7 @@ export interface ModelEntry extends TierModelEntry {
   supports_thinking: boolean;
   supports_task_budget?: boolean;
   supports_unlimited_output?: boolean;
+  max_output_tokens?: number;
   thinking_required: boolean;
   disabled_thinking_efforts?: string[];
   recommended_effort?: string | null;

@@ -3,7 +3,11 @@ import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { compileBrowserStyles, loadPlaywright } from "./browser-fixtures.mjs";
+import {
+  compileBrowserStyles,
+  listenForBrowser,
+  loadPlaywright,
+} from "./browser-fixtures.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -176,7 +180,7 @@ test(
         }"><head><title>Connectivity settings</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>`
       );
     });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({
       headless: true,
       ...(process.env.ADMIN_CONNECTIVITY_BROWSER_EXECUTABLE
@@ -208,7 +212,7 @@ test(
         );
         assert.deepEqual(violations, []);
       };
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       const modes = page.getByRole("radiogroup", {
         name: "Modes",
         exact: true,
@@ -311,11 +315,15 @@ test(
         .waitFor({ state: "hidden" });
       for (const width of [320, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        const fieldHeight = await page.evaluate(
-          () =>
-            parseFloat(getComputedStyle(document.documentElement).fontSize) *
-            2.5
-        );
+        const fieldHeight = await page.evaluate(() => {
+          const target = document.createElement("div");
+          target.style.height = "var(--aptiv-target)";
+          document.body.append(target);
+          const height = target.getBoundingClientRect().height;
+          target.remove();
+          return height;
+        });
+        assert.ok(fieldHeight >= 44);
         const bounds = await page.locator("main").evaluate((element) => ({
           width: element.clientWidth,
           scroll: element.scrollWidth,
@@ -343,8 +351,16 @@ test(
             })
           );
         for (const row of alignment) {
-          assert.equal(row.inputHeight, fieldHeight);
-          assert.equal(row.otherHeight, fieldHeight);
+          assert.equal(
+            row.inputHeight,
+            fieldHeight,
+            `${row.mode} URL at ${width}px`
+          );
+          assert.equal(
+            row.otherHeight,
+            fieldHeight,
+            `${row.mode} authentication at ${width}px`
+          );
           if (!row.sameColumn)
             assert(
               Math.abs(row.inputTop - row.otherTop) <= 1,
@@ -369,7 +385,7 @@ test(
       await page.getByRole("button", { name: "Retry", exact: true }).click();
       await gateway.waitFor();
       assert.equal(await page.getByRole("alert").count(), 0);
-      await page.goto(`http://127.0.0.1:${server.address().port}/?dark=1`);
+      await page.goto(`${origin}/?dark=1`);
       await page.locator("summary").click();
       await gateway.waitFor();
       await checkAccessibility();
@@ -378,7 +394,7 @@ test(
           .locator("main")
           .screenshot({ path: join(evidence, "admin-connectivity-dark.png") });
       }
-      await page.goto(`http://127.0.0.1:${server.address().port}/?user=1`);
+      await page.goto(`${origin}/?user=1`);
       const userModes = page.getByRole("radiogroup", {
         name: "Run mode",
         exact: true,
@@ -410,9 +426,7 @@ test(
             path: join(evidence, `user-connectivity-${width}.png`),
           });
       }
-      await page.goto(
-        `http://127.0.0.1:${server.address().port}/?user=1&dark=1`
-      );
+      await page.goto(`${origin}/?user=1&dark=1`);
       await page
         .getByRole("radiogroup", { name: "Run mode", exact: true })
         .waitFor();

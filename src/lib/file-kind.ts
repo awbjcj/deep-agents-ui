@@ -1,4 +1,6 @@
 import { imageMimeForPath } from "@/lib/uploads";
+import { fileMetadata } from "./file-downloads";
+import type { SourceImageRecord } from "./source-images";
 
 /**
  * Decide how a conversation file is previewed. The MIME type recorded with
@@ -65,14 +67,13 @@ export function fileViewKind(
   const mime = (mimeType || "").split(";")[0]!.trim().toLowerCase();
   if (mime) {
     if (IMAGE_MIMES.has(mime)) return "image";
-    const byMime = KIND_BY_MIME[mime];
-    if (byMime) return byMime;
+    if (Object.hasOwn(KIND_BY_MIME, mime)) return KIND_BY_MIME[mime];
   }
   const base = path.split("/").pop() || "";
   const dot = base.lastIndexOf(".");
   const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-  const byExtension = KIND_BY_EXTENSION[extension];
-  if (byExtension) return byExtension;
+  if (Object.hasOwn(KIND_BY_EXTENSION, extension))
+    return KIND_BY_EXTENSION[extension];
   return encoding === "base64" ? "binary" : "text";
 }
 
@@ -91,6 +92,20 @@ export function resolvedImageMime(
   if (IMAGE_MIMES.has(mime)) return mime;
   if (mime && mime !== "application/octet-stream") return null;
   return imageMimeForPath(path);
+}
+
+/** Resolve file chips and sidebar thumbnails without reading document bodies. */
+export function thumbnailMime(
+  path: string,
+  value: unknown,
+  source?: SourceImageRecord
+): string | null {
+  const metadata = fileMetadata(value, path, source);
+  return resolvedImageMime(
+    metadata.filename || path,
+    metadata.mimeType,
+    metadata.encoding
+  );
 }
 
 /** Decoded size of stored file content, without decoding it. */

@@ -199,7 +199,7 @@ test(
           );
           await page
             .getByRole("status")
-            .filter({ hasText: "Running tools and agents" })
+            .filter({ hasText: "Preparing tools and agents" })
             .waitFor();
           const agent = page.getByRole("button", {
             name: "Research agent",

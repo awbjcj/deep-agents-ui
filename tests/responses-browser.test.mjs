@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { mkdir, readFile } from "node:fs/promises";
-import { extname, join, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { loadPlaywright, staticServer } from "./browser-fixtures.mjs";
 
 test(
   "Responses citations, background jobs and binary downloads work in chat",
@@ -12,38 +11,11 @@ test(
     const { chromium } = await loadPlaywright(
       process.env.RESPONSES_PLAYWRIGHT_MODULE
     );
-    const root = resolve(import.meta.dirname, "../out");
     const evidence = resolve(
       process.env.RESPONSES_BROWSER_EVIDENCE ??
         resolve(import.meta.dirname, "../docs/evidence/responses")
     );
-    const server = createServer(async (request, response) => {
-      const path = new URL(request.url, "http://localhost").pathname
-        .replace(/^\/chat\/?/, "")
-        .replace(/^\/+/, "");
-      const file = resolve(root, path || "index.html");
-      if (!file.startsWith(root + sep)) {
-        response.writeHead(403).end();
-        return;
-      }
-      try {
-        const bytes = await readFile(file);
-        const types = {
-          ".html": "text/html",
-          ".css": "text/css",
-          ".js": "text/javascript",
-          ".woff2": "font/woff2",
-          ".svg": "image/svg+xml",
-        };
-        response.writeHead(200, {
-          "Content-Type": types[extname(file)] ?? "application/octet-stream",
-        });
-        response.end(bytes);
-      } catch {
-        response.writeHead(404).end();
-      }
-    });
-    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    const server = await staticServer();
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.RESPONSES_BROWSER_EXECUTABLE,
@@ -51,7 +23,7 @@ test(
     const page = await browser.newPage({
       viewport: { width: 1360, height: 940 },
     });
-    const origin = `http://127.0.0.1:${server.address().port}`;
+    const { origin } = server;
     const generatedPath =
       "/_artifacts/responses-review/responses-test/generated/test__report.xlsx";
     const generatedBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0xff]);
@@ -263,7 +235,7 @@ test(
       });
     });
     try {
-      await page.goto(`${origin}/chat/?threadId=responses-test`);
+      await page.goto(`${server.baseUrl}?threadId=responses-test`);
       await page
         .getByRole("navigation", { name: "Response sources" })
         .waitFor();
@@ -333,13 +305,13 @@ test(
         await readFile(await (await generatedDownload).path()),
         generatedBytes
       );
-      await page
-        .getByRole("button", { name: "Background jobs", exact: true })
-        .waitFor();
+      const jobsButton = page.getByRole("button", {
+        name: "Background jobs",
+        exact: true,
+      });
+      await jobsButton.waitFor();
       failJobLoad = true;
-      await page
-        .getByRole("button", { name: "Background jobs", exact: true })
-        .click();
+      await jobsButton.click();
       const dialog = page.getByRole("dialog");
       await dialog
         .getByRole("alert")
@@ -428,12 +400,8 @@ test(
         path: join(evidence, "background-jobs-desktop.png"),
       });
       await page.keyboard.press("Escape");
-      assert.equal(
-        await page
-          .getByRole("button", { name: "Background jobs", exact: true })
-          .evaluate((element) => element === document.activeElement),
-        true
-      );
+      await dialog.waitFor({ state: "hidden" });
+      await jobsButton.and(page.locator(":focus")).waitFor();
       await page.getByRole("button", { name: /^Files \d+$/ }).click();
       await page
         .getByRole("button", { name: "report.xlsx", exact: true })
@@ -480,9 +448,7 @@ test(
         true
       );
       await page.screenshot({ path: join(evidence, "chat-mobile.png") });
-      await page
-        .getByRole("button", { name: "Background jobs", exact: true })
-        .click();
+      await jobsButton.click();
       await dialog
         .locator("summary")
         .filter({ hasText: "View result" })
@@ -623,8 +589,7 @@ test(
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
-      server.closeAllConnections();
-      await new Promise((done) => server.close(done));
+      await server.close();
     }
   }
 );

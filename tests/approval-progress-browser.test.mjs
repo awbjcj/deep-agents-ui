@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 import {
   authenticatedPage,
   deferred,
@@ -140,8 +140,7 @@ async function fixture(
         : "event: end\ndata: {}\n\n"
     );
   });
-  await new Promise((resolve) => stream.listen(0, "127.0.0.1", resolve));
-  const streamUrl = `http://127.0.0.1:${stream.address().port}/stream`;
+  const streamUrl = `${await listenForBrowser(stream)}/stream`;
   const policy = {
     async route(route, account) {
       const request = route.request();

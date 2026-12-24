@@ -1,5 +1,25 @@
 import type { ModelControlDefaults, ModelEntry } from "./auth";
 
+function fixedThinking(model: ModelEntry): false | null {
+  return model.control_defaults?.length &&
+    model.control_defaults.every((option) => option.thinking === false)
+    ? false
+    : null;
+}
+
+/** A stale selection requires an explicit change before it can be sent. */
+export function savedControlConflict(
+  model: ModelEntry | null | undefined,
+  draft: ModelDraft | null
+): boolean {
+  if (!model || !draft) return false;
+  return (
+    (draft.effort != null && !model.efforts.includes(draft.effort)) ||
+    (draft.thinking === true && !model.supports_thinking) ||
+    (draft.thinking === false && requiresThinking(model, draft.effort))
+  );
+}
+
 /** Use server recommendations, with a conservative fallback for older servers. */
 export function recommendedModelControls(
   model: ModelEntry
@@ -15,7 +35,7 @@ export function recommendedModelControls(
     effort,
     thinking: model.supports_thinking
       ? requiresThinking(model, effort) || !!model.recommended_thinking
-      : null,
+      : fixedThinking(model),
     max_tokens: model.recommended_max_tokens ?? 4096,
   };
 }
@@ -27,7 +47,7 @@ export function linkedModelControls(
 ): ModelControlDefaults {
   if (!model) return controls;
   const thinking = !model.supports_thinking
-    ? null
+    ? fixedThinking(model)
     : requiresThinking(model, controls.effort)
       ? true
       : (controls.thinking ?? !!model.recommended_thinking);
@@ -49,11 +69,14 @@ export const COMMON_OUTPUT_TOKEN_CAPS = [
 /** Sorted slider stops, retaining exact caps returned by the server. */
 export function outputTokenStops(
   value: number,
-  retained: readonly number[] = []
+  retained: readonly number[] = [],
+  limit?: number
 ): number[] {
-  return [...new Set([...COMMON_OUTPUT_TOKEN_CAPS, ...retained, value])].sort(
-    (a, b) => a - b
-  );
+  const choices = [...COMMON_OUTPUT_TOKEN_CAPS, ...retained, value];
+  if (limit != null) choices.push(limit);
+  return [
+    ...new Set(choices.filter((cap) => limit == null || cap <= limit)),
+  ].sort((a, b) => a - b);
 }
 
 /** The editable per-user model configuration shared by every model control. */
@@ -93,6 +116,12 @@ export function nextModelDraft(
   } else if (requiresThinking(entry, next.effort)) {
     next.thinking = true;
   }
+  if (
+    entry?.max_output_tokens != null &&
+    next.max_tokens > entry.max_output_tokens
+  ) {
+    next.max_tokens = entry.max_output_tokens;
+  }
   return next;
 }
 
@@ -111,9 +140,13 @@ export function switchModelDraft(
 }
 
 /** The neighbouring slider stop, or the same value at either end. */
-export function stepOutputTokenCap(value: number, direction: 1 | -1): number {
-  const stops = outputTokenStops(value);
-  const index = stops.indexOf(value) + direction;
+export function stepOutputTokenCap(
+  value: number,
+  direction: 1 | -1,
+  limit?: number
+): number {
+  const stops = outputTokenStops(value, [], limit);
+  const index = stops.indexOf(Math.min(value, limit ?? value)) + direction;
   return stops[Math.min(Math.max(index, 0), stops.length - 1)];
 }
 

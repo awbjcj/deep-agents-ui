@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
-import { loadPlaywright } from "./browser-fixtures.mjs";
+import { listenForBrowser, loadPlaywright } from "./browser-fixtures.mjs";
 
 test(
   "attachment batches validate files, serialize storage, and skip cancelled files",
@@ -100,7 +100,7 @@ test(
           : '<title>Attachment batch regression</title><div id="root"></div><script type="module" src="/app.js"></script>'
       );
     });
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const origin = await listenForBrowser(server);
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.CHAT_CHROMIUM_PATH,
@@ -109,7 +109,7 @@ test(
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const reset = async () => {
-      await page.goto(`http://127.0.0.1:${server.address().port}`);
+      await page.goto(origin);
       await page.waitForFunction(() => !!window.attachments);
     };
     const settle = async (fail = false) => {

@@ -92,7 +92,7 @@ export function ProviderEndpointFields({
                       disabled={disabled}
                       onChange={(event) => onUrlChange(key, event.target.value)}
                       placeholder="Use environment default"
-                      className="h-10 rounded-md font-mono text-lg @sm:text-xs"
+                      className="font-mono text-lg @sm:text-xs"
                     />
                     <p
                       id={`runtime-${key}-status`}
@@ -126,7 +126,7 @@ export function ProviderEndpointFields({
                       <span className="text-foreground block text-xs leading-5 font-medium">
                         Authentication
                       </span>
-                      <div className="border-border bg-muted/30 text-muted-foreground flex h-10 items-center gap-2 rounded-md border border-dashed px-3 text-xs">
+                      <div className="border-border bg-muted/30 text-muted-foreground h-touch flex items-center gap-2 rounded-md border border-dashed px-3 text-xs">
                         <LockKeyhole
                           className="h-3.5 w-3.5 shrink-0"
                           aria-hidden="true"

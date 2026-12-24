@@ -2,6 +2,7 @@
 
 import React, { useId, useMemo, useState } from "react";
 import { SubAgentRun } from "@/app/components/SubAgentRun";
+import { toolGroupSummary } from "@/lib/tool-progress";
 import { ToolCallBox } from "@/app/components/ToolCallBox";
 import { reasoningSummary } from "@/lib/reasoning-summary";
 import { ReasoningSummary } from "./ReasoningSummary";
@@ -34,10 +35,11 @@ import {
 } from "@/app/utils/utils";
 import {
   fileContentToText,
-  imageMimeForPath,
   inlineImageToFile,
   type MessageAttachment,
 } from "@/lib/uploads";
+import { fileMetadata } from "@/lib/file-downloads";
+import { resolvedImageMime } from "@/lib/file-kind";
 import { FileViewDialog } from "@/app/components/FileViewDialog";
 import type { FileItem } from "@/app/types/types";
 import {
@@ -75,7 +77,9 @@ function ToolCallGroup({
   isLoading?: boolean;
   files: Record<string, string>;
 }) {
-  const activeCount = toolCalls.filter((c) => c.status === "pending").length;
+  const activeCount = toolCalls.filter((c) =>
+    ["pending", "running", "approval", "waiting"].includes(c.status)
+  ).length;
   const errorCount = toolCalls.filter((c) => c.status === "error").length;
   const needsAttention =
     activeCount > 0 ||
@@ -88,12 +92,7 @@ function ToolCallGroup({
     () => [...new Set(toolCalls.map((c) => c.name || "tool"))],
     [toolCalls]
   );
-  const summary =
-    activeCount > 0
-      ? `Running ${activeCount} of ${toolCalls.length} tools`
-      : errorCount > 0
-        ? `Used ${toolCalls.length} tools · ${errorCount} failed`
-        : `Used ${toolCalls.length} tools`;
+  const summary = toolGroupSummary(toolCalls);
 
   return (
     <div
@@ -420,13 +419,21 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                 const fileContent = isMatchingRecord
                   ? fileContentToText(rawFile)
                   : "";
-                const mime = imageMimeForPath(ref.artifact_path);
-                const isLive = Boolean(record && fileContent && mime);
+                const metadata = fileMetadata(
+                  rawFile,
+                  ref.artifact_path,
+                  record
+                );
+                const mime = resolvedImageMime(
+                  metadata.filename || ref.artifact_path,
+                  metadata.mimeType,
+                  metadata.encoding
+                );
                 const sourceUrl = record
                   ? safeSourcePageUrl(record.source_page_url)
                   : null;
 
-                if (!isLive || !record || !mime) {
+                if (!fileContent || !record || !mime) {
                   return (
                     <span
                       key={ref.attachment_id}
@@ -461,6 +468,7 @@ export const ChatMessage = React.memo<ChatMessageProps>(
                         setViewedAttachment({
                           path: ref.artifact_path,
                           content: fileContent,
+                          ...metadata,
                           sourceImage: record,
                         })
                       }
