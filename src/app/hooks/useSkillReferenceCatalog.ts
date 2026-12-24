@@ -3,14 +3,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { getAuthUser } from "@/lib/auth";
 import {
-  apiGetSkills,
+  isTransientSkillFailure,
+  loadSkillCatalog,
   SKILL_CATALOG_CHANGED_EVENT,
   type SkillCatalogEntry,
 } from "@/lib/skills";
 
 const EMPTY_ENTRIES: SkillCatalogEntry[] = [];
 
-/** Keep prompt matching scoped to the current account and refreshable by the picker. */
+/**
+ * Keep prompt matching scoped to the current account and refreshable by the
+ * picker. A brief outage keeps the last loaded catalog; the server resolves
+ * every submitted reference again, so an outdated entry cannot grant access.
+ */
 export function useSkillReferenceCatalog(accountId?: string) {
   const [retry, setRetry] = useState(0);
   const [snapshot, setSnapshot] = useState<{
@@ -22,9 +27,11 @@ export function useSkillReferenceCatalog(accountId?: string) {
   const refresh = useCallback(() => setRetry((value) => value + 1), []);
   useEffect(() => {
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     window.addEventListener(SKILL_CATALOG_CHANGED_EVENT, refresh);
     return () => {
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
       window.removeEventListener(SKILL_CATALOG_CHANGED_EVENT, refresh);
     };
   }, [refresh]);
@@ -33,18 +40,22 @@ export function useSkillReferenceCatalog(accountId?: string) {
     const controller = new AbortController();
     const applicable = () =>
       !controller.signal.aborted && getAuthUser()?.user_id === accountId;
+    const fail = (error: string, transient: boolean) => {
+      if (!applicable()) return;
+      setSnapshot((previous) =>
+        transient && previous?.accountId === accountId && !previous.error
+          ? { ...previous, revision: retry }
+          : { accountId, entries: [], revision: retry, error }
+      );
+    };
     const timeout = window.setTimeout(() => {
-      if (applicable())
-        setSnapshot({
-          accountId,
-          entries: [],
-          revision: retry,
-          error:
-            "Skill matching timed out. Retry to check this prompt's skills.",
-        });
+      fail(
+        "Skill matching timed out. Retry to check this prompt's skills.",
+        true
+      );
       controller.abort();
     }, 8000);
-    void apiGetSkills(controller.signal)
+    void loadSkillCatalog(controller.signal)
       .then((result) => {
         if (applicable())
           setSnapshot({
@@ -54,18 +65,12 @@ export function useSkillReferenceCatalog(accountId?: string) {
             error: null,
           });
       })
-      .catch((failure: unknown) => {
-        if (applicable())
-          setSnapshot({
-            accountId,
-            entries: [],
-            revision: retry,
-            error:
-              failure instanceof Error
-                ? failure.message
-                : "Could not load skills.",
-          });
-      })
+      .catch((failure: unknown) =>
+        fail(
+          failure instanceof Error ? failure.message : "Could not load skills.",
+          isTransientSkillFailure(failure)
+        )
+      )
       .finally(() => window.clearTimeout(timeout));
     return () => {
       window.clearTimeout(timeout);

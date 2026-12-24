@@ -158,6 +158,43 @@ export function apiGetSkills(signal?: AbortSignal): Promise<SkillCatalog> {
   return skillJson("/skills", skillCatalogSchema, { signal });
 }
 
+const CATALOG_RETRY_DELAYS_MS = [400, 1200];
+
+/** Whether a failure says nothing about the catalog itself, such as a dropped connection. */
+export function isTransientSkillFailure(failure: unknown): boolean {
+  if (failure instanceof SkillsApiError)
+    return (
+      failure.status >= 500 || failure.status === 408 || failure.status === 429
+    );
+  return !(failure instanceof Error && failure.name === "AbortError");
+}
+
+/** Load the catalog, retrying brief outages until `signal` aborts. */
+export async function loadSkillCatalog(
+  signal: AbortSignal,
+  delays: number[] = CATALOG_RETRY_DELAYS_MS
+): Promise<SkillCatalog> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await apiGetSkills(signal);
+    } catch (failure) {
+      if (attempt >= delays.length || !isTransientSkillFailure(failure))
+        throw failure;
+    }
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", done);
+        resolve();
+      };
+      const timer = setTimeout(done, delays[attempt]);
+      signal.addEventListener("abort", done);
+      if (signal.aborted) done();
+    });
+    signal.throwIfAborted();
+  }
+}
+
 export const SKILL_CATALOG_CHANGED_EVENT = "vsda-skill-catalog-changed";
 
 function catalogChanged<T>(result: T): T {

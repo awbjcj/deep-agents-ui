@@ -38,7 +38,8 @@ const entry = (
 function fixture(extraEntries = [], files = {}) {
   const base = makePolicyFixture();
   const requests = [];
-  let fail = false,
+  let failures = 0,
+    failureStatus = 503,
     release,
     pending;
   let messages = [];
@@ -48,8 +49,10 @@ function fixture(extraEntries = [], files = {}) {
     setExtraEntries(entries) {
       extraEntries = entries;
     },
-    fail() {
-      fail = true;
+    /** Fail the next `count` catalog requests. */
+    fail(count = 1, status = 503) {
+      failures = count;
+      failureStatus = status;
     },
     delay() {
       pending = new Promise((resolve) => {
@@ -65,9 +68,9 @@ function fixture(extraEntries = [], files = {}) {
       if (path === "/api/skills") {
         const accountId = account.user_id;
         if (pending) await pending;
-        if (fail) {
-          fail = false;
-          return json(route, { detail: "Catalog unavailable" }, 503);
+        if (failures > 0) {
+          failures--;
+          return json(route, { detail: "Catalog unavailable" }, failureStatus);
         }
         return json(route, {
           entries: [
@@ -383,7 +386,8 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
             .locator('mark[data-skill-reference="new-skill"]')
             .waitFor({ state: "hidden" });
           assert.equal(await message.inputValue(), "Use new-skill");
-          policy.fail();
+          // A refused request says the loaded catalog no longer applies.
+          policy.fail(1, 403);
           await page.evaluate(() => window.dispatchEvent(new Event("focus")));
           await page
             .getByText("Skill matching unavailable.", { exact: true })
@@ -396,6 +400,61 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
           assert.deepEqual(pageErrors, []);
         } finally {
           policy.release();
+          await context.close();
+        }
+      }
+    );
+    await t.test(
+      "brief outages retry and keep loaded skills, while a failed first load recovers on reconnect",
+      async () => {
+        const policy = fixture();
+        const { page, context, pageErrors } = await authenticatedPage(
+          browser,
+          server,
+          policy,
+          "admin"
+        );
+        const notice = page.getByText("Skill matching unavailable.", {
+          exact: true,
+        });
+        const mark = page.locator('mark[data-skill-reference="release-notes"]');
+        const settled = () =>
+          page
+            .getByText("Checking skills…", { exact: true })
+            .waitFor({ state: "detached" });
+        const refresh = async (event) => {
+          await page.evaluate(
+            (name) => window.dispatchEvent(new Event(name)),
+            event
+          );
+          await page
+            .getByText("Checking skills…", { exact: true })
+            .waitFor({ state: "attached" });
+        };
+        try {
+          const message = page.getByRole("textbox", {
+            name: "Message",
+            exact: true,
+          });
+          await message.fill("Use release-notes");
+          await mark.waitFor();
+          for (const failures of [1, 3]) {
+            policy.fail(failures);
+            await refresh("focus");
+            await settled();
+            assert.equal(await notice.count(), 0, `${failures} failures`);
+            assert.equal(await mark.count(), 1, `${failures} failures`);
+          }
+          policy.fail(3);
+          await page.reload();
+          await notice.waitFor();
+          await refresh("online");
+          await settled();
+          assert.equal(await notice.count(), 0);
+          await message.fill("Use release-notes");
+          await mark.waitFor();
+          assert.deepEqual(pageErrors, []);
+        } finally {
           await context.close();
         }
       }
@@ -546,7 +605,7 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
             await page.getByRole("listbox", { name: "Skills" }).count(),
             0
           );
-          policy.fail();
+          policy.fail(1, 403);
           await message.fill("$natural");
           await page
             .getByText("Catalog unavailable", { exact: true })
