@@ -362,6 +362,7 @@ function FileViewDialogSession({
             <FileContentView
               content={displayedContent}
               path={fileName}
+              filename={typeName}
               kind={kind === "markdown" || kind === "json" ? kind : undefined}
             />
           ) : (

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { prerender } from "react-dom/static";
 import React from "react";
 import postcss from "postcss";
@@ -55,6 +55,28 @@ test("middleware paths select Markdown and source-code formats", () => {
     "json"
   );
   assert.equal(fileLanguage("/tools/Dockerfile"), "dockerfile");
+});
+
+test("the stored filename, not the storage path, selects the language", () => {
+  const label = (props) =>
+    renderToString(
+      React.createElement(FileContentView, { content: "x = 1", ...props })
+    ).match(/tabular-nums[^>]*>([^<]+)</)?.[1];
+  assert.equal(label({ path: "/files/8f3a", filename: "main.py" }), "PYTHON");
+  assert.equal(label({ path: "/files/id.py", filename: "a.sql" }), "SQL");
+  assert.equal(label({ path: "/files/id.md", filename: "run.sh" }), "BASH");
+  assert.equal(label({ path: "/files/main.py" }), "PYTHON");
+});
+
+test("a stored filename keeps the view its directory selects", () => {
+  const html = renderToString(
+    React.createElement(FileContentView, {
+      path: "/_artifacts/alice/t1/jira/120000_call.md",
+      filename: "call.md",
+      content: "Key: IKM-1150\nSummary: iACC set speed\n---\nText",
+    })
+  );
+  assert.match(html, /aria-pressed="true"[^>]*>Source</);
 });
 
 test("large middleware documents are bounded before Markdown parsing", async () => {

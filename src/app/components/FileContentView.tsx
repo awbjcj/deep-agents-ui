@@ -71,16 +71,20 @@ function SourceView({
 /** Keep expensive document work independent of dialog actions and draft state. */
 export const FileContentView = React.memo(function FileContentView({
   path,
+  filename,
   content,
   kind,
 }: {
   path: string;
+  /** Stored name; it selects the language when the path drops the extension. */
+  filename?: string;
   content: string;
   kind?: "json" | "markdown";
 }) {
-  const language = kind ?? fileLanguage(path);
+  const typeName = filename || path;
+  const language = kind ?? fileLanguage(typeName);
   const isJson = language === "json";
-  const isMarkdown = kind ? kind === "markdown" : isMarkdownFile(path);
+  const isMarkdown = kind ? kind === "markdown" : isMarkdownFile(typeName);
   const preview = useMemo(() => filePreview(content), [content]);
   const [showSource, setShowSource] = useState(
     () => isMarkdown && defaultMarkdownViewMode(path, preview) === "source"

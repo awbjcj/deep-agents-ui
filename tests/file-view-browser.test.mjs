@@ -13,6 +13,7 @@ const ROOT = resolve(import.meta.dirname, "..");
 const PATH = "/_artifacts/user/thread/confluence/report.md";
 const NAMED =
   "/_artifacts/user/thread/jira/0123456789ab__jira-ticket-vsda-1234-brake-warning-lamp-stays-on-after-ignition-cycle.json";
+const STORED = "/files/8f3a";
 
 test(
   "generated file previews stay live, preserve drafts, and save artifact paths",
@@ -37,7 +38,9 @@ test(
         function Fixture() {
           const [files, setFiles] = React.useState({ [path]: { content: initial.split("\\n") }, ${JSON.stringify(
             NAMED
-          )}: '{"key": "VSDA-1234"}' });
+          )}: '{"key": "VSDA-1234"}', ${JSON.stringify(
+            STORED
+          )}: { content: "import os", encoding: "utf-8", filename: "main.py" } });
           const [busy, setBusy] = React.useState(false);
           window.fixture = { setFiles, setBusy };
           return <><FilesPopover files={files} setFiles={async (next) => {
@@ -94,6 +97,13 @@ test(
         true
       );
       assert.equal(await page.getByTestId("file-view-path").innerText(), NAMED);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+
+      // The stored filename selects the language when the path has no extension.
+      await page.getByTitle(STORED).click();
+      await page.getByRole("dialog").getByText("PYTHON").waitFor();
+      await page.locator(".token.keyword", { hasText: "import" }).waitFor();
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "detached" });
 
