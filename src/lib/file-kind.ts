@@ -73,11 +73,6 @@ const KIND_BY_MIME: Record<string, FileViewKind> = {
 };
 
 const KIND_BY_EXTENSION: Record<string, FileViewKind> = {
-  png: "image",
-  jpg: "image",
-  jpeg: "image",
-  gif: "image",
-  webp: "image",
   csv: "csv",
   tsv: "tsv",
   xlsx: "xlsx",
@@ -94,19 +89,15 @@ export function fileViewKind(
   mimeType?: string,
   encoding?: string
 ): FileViewKind {
-  const allowImage = encoding !== "utf-8";
   const mime = (mimeType || "").split(";")[0]!.trim().toLowerCase();
-  if (mime) {
-    if (allowImage && IMAGE_MIMES.has(mime)) return "image";
-    if (Object.hasOwn(KIND_BY_MIME, mime)) return KIND_BY_MIME[mime];
-  }
-  const base = path.split("/").pop() || "";
+  // A path-only reference can show an image icon before its data arrives.
+  if (resolvedImageMime(path, mime, encoding ?? "base64")) return "image";
+  if (Object.hasOwn(KIND_BY_MIME, mime)) return KIND_BY_MIME[mime];
+  const base = path.split(/[\\/]/).pop() || "";
   const dot = base.lastIndexOf(".");
   const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-  if (Object.hasOwn(KIND_BY_EXTENSION, extension)) {
-    const kind = KIND_BY_EXTENSION[extension];
-    if (kind !== "image" || allowImage) return kind;
-  }
+  if (Object.hasOwn(KIND_BY_EXTENSION, extension))
+    return KIND_BY_EXTENSION[extension];
   return encoding === "base64" ? "binary" : "text";
 }
 
@@ -142,7 +133,7 @@ export function inspectFile(
   );
   const hasValue = value !== undefined && value !== null;
   const kind = fileViewKind(
-    path,
+    effectivePath,
     metadata.mimeType,
     hasValue ? metadata.encoding : undefined
   );

@@ -4,6 +4,7 @@ import { fileLanguage } from "../src/lib/file-preview.ts";
 import {
   contentByteSize,
   fileViewKind,
+  inspectFile,
   PREVIEW_MAX_BYTES,
   resolvedImageMime,
 } from "../src/lib/file-kind.ts";
@@ -103,4 +104,37 @@ test("fileViewKind agrees with resolvedImageMime for UTF-8 files with image exte
   assert.equal(fileViewKind("/a/notes.png", undefined, "utf-8"), "text");
   assert.equal(fileViewKind("/a/notes.png", "image/png", "utf-8"), "text");
   assert.equal(fileViewKind("/a/notes.png"), "image");
+});
+
+test("artifact previews and thumbnails use the same name and raster restrictions", () => {
+  for (const filename of ["png", ".jpg", "folder.with.dots/.webp"]) {
+    const item = inspectFile("/files/key", {
+      filename,
+      encoding: "base64",
+      content: "YQ==",
+    });
+    assert.equal(item.kind, "binary");
+    assert.equal(item.imageMime, null);
+  }
+  const raster = inspectFile("/files/id.bin", {
+    filename: "chart.png",
+    mime_type: "application/octet-stream",
+    encoding: "base64",
+  });
+  assert.equal(raster.imageMime, "image/png");
+  assert.equal(raster.kind, "image");
+  for (const mime of ["image/svg+xml", "text/plain", "application/zip"]) {
+    const other = inspectFile("/files/id.png", {
+      mime_type: mime,
+      encoding: "base64",
+    });
+    assert.equal(other.imageMime, null);
+    assert.equal(other.kind, "binary");
+  }
+  assert.equal(
+    inspectFile("/files/id.png", { encoding: "base64", filename: "trace.zip" })
+      .kind,
+    "binary"
+  );
+  assert.equal(inspectFile("/files/chart.png", undefined).kind, "image");
 });

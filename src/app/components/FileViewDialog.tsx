@@ -84,7 +84,11 @@ function FileViewDialogSession({
   );
   const isImage = imageMime !== null;
   const isBinary = file?.encoding === "base64";
-  const kind = fileViewKind(fileName, file?.mimeType, file?.encoding);
+  const kind = fileViewKind(
+    file?.filename || fileName,
+    file?.mimeType,
+    file?.encoding
+  );
   const isSpreadsheet = kind === "csv" || kind === "tsv" || kind === "xlsx";
   const isPdf = kind === "pdf";
   // Large spreadsheets and PDFs are not parsed in the tab; they download.
