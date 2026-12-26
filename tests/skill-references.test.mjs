@@ -40,7 +40,15 @@ test("dollar search follows the caret and supports descriptions with spaces", ()
     end: 1,
     query: "",
   });
-  for (const text of ["x$word", "\\$word", "$$math", "$word\nnext"])
+  for (const text of [
+    "x$word",
+    "\\$word",
+    "$$math",
+    "$word\nnext",
+    "Price $ ",
+    "Price $ 5",
+    "$\trelease",
+  ])
     assert.equal(activeSkillQuery(text, text.length, []), null, text);
   assert.equal(activeSkillQuery(selected.text, 10, selected.references), null);
 });

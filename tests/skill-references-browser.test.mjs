@@ -630,7 +630,11 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
           await message.press("Enter");
           assert.equal(await message.inputValue(), "$clear-writing ");
           assert.equal(policy.requests.length, 0);
-          for (const text of ["Price is $5 for each", "Price $20"]) {
+          for (const text of [
+            "Price is $5 for each",
+            "Price $20",
+            "Price $ ",
+          ]) {
             await message.fill("");
             await message.pressSequentially(text);
             await page
@@ -650,7 +654,7 @@ test("skill references in the built chat UI", { skip: !RUN }, async (t) => {
               .waitFor({ state: "detached" });
             await message.press("Enter");
             const [human] = (await sent).postDataJSON().input.messages;
-            assert.equal(human.content, text);
+            assert.equal(human.content, text.trim());
             await page.waitForFunction(
               () =>
                 document.querySelector('textarea[aria-label="Message"]')

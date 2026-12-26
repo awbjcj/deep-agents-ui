@@ -135,7 +135,7 @@ export function activeSkillQuery(
   )
     return null;
   const match = /(?:^|[\s([{])\$([^\r\n$]*)$/u.exec(text.slice(0, caret));
-  if (!match) return null;
+  if (!match || /^\s/u.test(match[1])) return null;
   const start = caret - match[1].length - 1;
   if (references.some((ref) => ref.start === start)) return null;
   if (blocked.some((span) => spansOverlap(span, { start, end: caret })))
