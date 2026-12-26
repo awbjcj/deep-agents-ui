@@ -47,10 +47,10 @@ import {
 import {
   draftFromEffective,
   draftsEqual,
-  effectiveOutputCap,
+  draftModelEntry,
   nextModelDraft,
   requiresThinking,
-  savedControlConflict,
+  savableDraft,
   switchModelDraft,
   type ModelDraft,
 } from "@/lib/model-controls";
@@ -139,14 +139,12 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
     };
   }, [loadAttempt]);
 
-  const currentModelEntry = useMemo(() => {
-    if (!draft || !draft.provider || !draft.model) return null;
-    return (
-      allowed.find(
-        (m) => m.provider === draft.provider && m.model === draft.model
-      ) ?? null
-    );
-  }, [allowed, draft]);
+  const currentModelEntry = useMemo(
+    () => draftModelEntry(allowed, draft),
+    [allowed, draft]
+  );
+  const savable = useMemo(() => savableDraft(allowed, draft), [allowed, draft]);
+  const canSave = savable !== null;
 
   const baseline = useMemo(
     () => (selection ? draftFromEffective(selection.effective) : null),
@@ -155,8 +153,6 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
 
   const dirty =
     draft !== null && baseline !== null && !draftsEqual(draft, baseline);
-  const canSave =
-    !!currentModelEntry && !savedControlConflict(currentModelEntry, draft);
   const isCustom = activePreset === null || dirty || customManuallySelected;
   useSettingsDraft(dirty || isSaving || pendingPreset !== null);
   const dirtyRef = useRef(dirty);
@@ -199,24 +195,9 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   }, []);
 
   const handleSave = useCallback(() => {
-    if (
-      !draft ||
-      !dirty ||
-      !canSave ||
-      !draft.provider ||
-      !draft.model ||
-      !beginSave()
-    )
-      return;
+    if (!savable || !dirty || !beginSave()) return;
     failedDraftRef.current = null;
-    apiSetUserModel({
-      provider: draft.provider,
-      model: draft.model,
-      effort: draft.effort,
-      thinking: draft.thinking,
-      max_tokens: draft.max_tokens,
-      task_budget: draft.task_budget ?? null,
-    })
+    apiSetUserModel(savable)
       .then((result) => {
         setSelection(result);
         setDraft(draftFromEffective(result.effective));
@@ -229,21 +210,13 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         toast.error(err instanceof Error ? err.message : "Failed to save");
       })
       .finally(endSave);
-  }, [draft, dirty, canSave, beginSave, endSave]);
+  }, [draft, dirty, savable, beginSave, endSave]);
 
   // Auto-save the custom configuration a beat after the user stops tweaking
   // controls, mirroring the connectivity panel's debounced autosave. The
   // manual Save button (frozen at the bottom) still commits immediately.
   useEffect(() => {
-    if (
-      isLoading ||
-      isSaving ||
-      managePresetsOpen ||
-      !canSave ||
-      !dirty ||
-      !draft?.provider ||
-      !draft?.model
-    ) {
+    if (isLoading || isSaving || managePresetsOpen || !canSave || !dirty) {
       return;
     }
     // Retry a failed draft only after another edit or an explicit Save.
@@ -302,21 +275,13 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   }
 
   async function updatePreset(preset: ModelPreset, action: "save" | "reset") {
-    if (!draft || (action === "save" && !canSave) || !beginSave()) return;
+    const request =
+      action === "save"
+        ? savable && { ...savable, preset, preset_action: "save" as const }
+        : { preset, preset_action: "reset" as const };
+    if (!draft || !request || !beginSave()) return;
     try {
-      const result = await apiSetUserModel(
-        action === "save"
-          ? {
-              ...draft,
-              max_tokens: effectiveOutputCap(
-                draft.max_tokens,
-                currentModelEntry?.max_output_tokens
-              ),
-              preset,
-              preset_action: "save",
-            }
-          : { preset, preset_action: "reset" }
-      );
+      const result = await apiSetUserModel(request);
       setSelection(result);
       setActivePreset(activePresetFrom(result));
       if (action === "save" || preset === activePreset) {
@@ -560,7 +525,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                     This connection can’t use your saved task budget.{" "}
                     <button
                       type="button"
-                      className="underline"
+                      className="underline disabled:pointer-events-none disabled:opacity-40"
                       disabled={isSaving || !canSave}
                       onClick={() => updateDraft({ task_budget: null })}
                     >
@@ -594,13 +559,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
             </p>
             <Button
               onClick={handleSave}
-              disabled={
-                isSaving ||
-                !dirty ||
-                !canSave ||
-                !draft.provider ||
-                !draft.model
-              }
+              disabled={isSaving || !dirty || !canSave}
               variant={dirty ? "default" : "outline"}
               size="sm"
               className="min-h-touch h-auto max-w-full py-2 whitespace-normal @max-[22.5rem]/panel:w-full"

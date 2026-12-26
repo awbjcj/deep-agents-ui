@@ -16,10 +16,11 @@ import {
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
+  draftModelEntry,
   effectiveOutputCap,
   formatTokenCap,
   requiresThinking,
-  savedControlConflict,
+  savableDraft,
 } from "@/lib/model-controls";
 import { effortDisplayName, modelDisplayName } from "@/lib/model-names";
 import { useModelSelection } from "@/app/hooks/useModelSelection";
@@ -55,13 +56,9 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
   const [edited, setEdited] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const entry = draft
-    ? (models.find(
-        (m) => m.provider === draft.provider && m.model === draft.model
-      ) ?? null)
-    : null;
+  const entry = draftModelEntry(models, draft);
   const effortSupported = !!entry?.supports_effort;
-  const canSave = !!entry && !savedControlConflict(entry, draft);
+  const canSave = savableDraft(models, draft) !== null;
   const thinkingRequired = requiresThinking(entry, draft?.effort ?? null);
   const effortLabel =
     effortSupported && draft?.effort ? effortDisplayName(draft.effort) : null;
@@ -303,7 +300,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
                   <button
                     type="button"
                     disabled={!canSave}
-                    className="underline"
+                    className="underline disabled:pointer-events-none disabled:opacity-40"
                     onClick={edit(() =>
                       selection.update({ task_budget: null })
                     )}

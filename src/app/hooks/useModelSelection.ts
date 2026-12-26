@@ -13,9 +13,8 @@ import {
 import {
   draftFromEffective,
   draftsEqual,
-  effectiveOutputCap,
   nextModelDraft,
-  savedControlConflict,
+  savableDraft,
   switchModelDraft,
   type ModelDraft,
 } from "@/lib/model-controls";
@@ -45,8 +44,9 @@ export interface ModelSelectionState {
  * edits from the composer.
  *
  * Changes apply optimistically and save after a short pause, one request at a
- * time so the server sees them in order. A failed save reverts to the last
- * saved value. Saves made elsewhere (the Models panel) are adopted when no
+ * time so the server sees them in order. A failed or no longer supported
+ * change reverts to the last saved value, unless a newer edit is waiting to
+ * replace it. Saves made elsewhere (the Models panel) are adopted when no
  * local change is pending, and a load that overlapped a local edit or any
  * adopted save is never adopted because its response may predate that save.
  */
@@ -134,11 +134,12 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
         return;
       }
       // A refresh can retire a model or lower its cap during the debounce.
-      const entry = modelsRef.current.find(
-        (model) =>
-          model.provider === target.provider && model.model === target.model
-      );
-      if (!entry || savedControlConflict(entry, target)) {
+      const request = savableDraft(modelsRef.current, target);
+      if (!request) {
+        // The picker may already be closed, so its status line is not enough.
+        toast.error(
+          "That model setting is no longer available. Your saved settings were kept."
+        );
         setDraft(savedRef.current);
         setSaveFailed(true);
         setSaving(false);
@@ -149,13 +150,7 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
       inFlightRef.current = true;
       changeSeqRef.current += 1;
       setSaving(true);
-      apiSetUserModel({
-        ...target,
-        max_tokens: effectiveOutputCap(
-          target.max_tokens,
-          entry.max_output_tokens
-        ),
-      })
+      apiSetUserModel(request)
         .then((result) => {
           if (!current()) return;
           savedRef.current = draftFromEffective(result.effective);

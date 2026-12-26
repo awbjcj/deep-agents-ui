@@ -492,6 +492,16 @@ test(
       await expectEventually(() => assert.equal(effective.max_tokens, 32768));
       assert.equal(effective.effort, "low");
 
+      // Another control's edit also replaces a cap the route cannot use.
+      await page.keyboard.press("Escape");
+      await list.waitFor({ state: "hidden" });
+      effective = { ...effective, max_tokens: 0, effort: "low" };
+      await trigger.click();
+      await capAction.waitFor({ timeout: 5000 });
+      await effort.press("ArrowRight");
+      await expectEventually(() => assert.notEqual(effective.effort, "low"));
+      assert.notEqual(effective.max_tokens, 0);
+
       assert.deepEqual(pageErrors, []);
       await context.close();
     } finally {

@@ -10,7 +10,8 @@ import {
   requiresThinking,
   recommendedModelControls,
   linkedModelControls,
-  savedControlConflict,
+  savableDraft,
+  savedControlIssue,
 } from "../src/lib/model-controls.ts";
 
 test("authenticated limits bound both sliders while retaining exact custom caps", () => {
@@ -40,24 +41,19 @@ test("authenticated limits bound both sliders while retaining exact custom caps"
     effort: "high",
     thinking: null,
   };
-  assert.equal(savedControlConflict(entry, saved), true);
-  assert.equal(savedControlConflict(entry, { ...saved, effort: "low" }), false);
-  assert.equal(savedControlConflict(entry, { ...saved, effort: null }), false);
+  assert.equal(savedControlIssue(entry, saved), "reasoning");
+  assert.equal(savedControlIssue(entry, { ...saved, effort: "low" }), null);
+  assert.equal(savedControlIssue(entry, { ...saved, effort: null }), null);
   const unlimited = { ...saved, effort: "low", max_tokens: 0 };
-  assert.equal(savedControlConflict(entry, unlimited), false);
+  assert.equal(savedControlIssue(entry, unlimited), null);
+  const bounded = { ...entry, supports_unlimited_output: false };
+  assert.equal(savedControlIssue(bounded, unlimited), "output");
   assert.equal(
-    savedControlConflict(
-      { ...entry, supports_unlimited_output: false },
-      unlimited
-    ),
-    true
-  );
-  assert.equal(
-    savedControlConflict(
+    savedControlIssue(
       { ...entry, supports_thinking: false },
       { ...saved, effort: "low", thinking: true }
     ),
-    true
+    "reasoning"
   );
   assert.equal(
     nextModelDraft([entry], saved, { max_tokens: 5700 }).max_tokens,
@@ -67,6 +63,48 @@ test("authenticated limits bound both sliders while retaining exact custom caps"
   assert.equal(switchModelDraft([entry], saved, entry).effort, "low");
   assert.equal(saved.effort, "high");
   assert.equal(saved.max_tokens, 8877);
+});
+
+test("only supported drafts can be sent, with the cap the route allows", () => {
+  const entry = {
+    provider: "openai",
+    model: "gpt",
+    supports_effort: true,
+    efforts: ["low", "medium"],
+    max_output_tokens: 3333,
+    recommended_max_tokens: 4096,
+    supports_unlimited_output: false,
+  };
+  const draft = {
+    provider: "openai",
+    model: "gpt",
+    effort: "low",
+    thinking: null,
+    max_tokens: 8877,
+    task_budget: null,
+  };
+  assert.deepEqual(savableDraft([entry], draft), {
+    ...draft,
+    max_tokens: 3333,
+  });
+  assert.equal(savableDraft([entry], null), null);
+  assert.equal(savableDraft([], draft), null, "retired model");
+  assert.equal(savableDraft([entry], { ...draft, effort: "max" }), null);
+  const unlimited = { ...draft, max_tokens: 0 };
+  assert.equal(savableDraft([entry], unlimited), null);
+  // Editing another control must not leave a draft that can never be saved.
+  const edited = nextModelDraft([entry], unlimited, { effort: "medium" });
+  assert.equal(edited.effort, "medium");
+  assert.equal(edited.max_tokens, 3333);
+  assert.deepEqual(savableDraft([entry], edited), edited);
+  const linked = {
+    ...entry,
+    control_defaults: [{ effort: "medium", thinking: null, max_tokens: 1024 }],
+  };
+  assert.equal(
+    nextModelDraft([linked], unlimited, { effort: "medium" }).max_tokens,
+    1024
+  );
 });
 
 test("output caps retain exact saved values alongside common slider stops", () => {

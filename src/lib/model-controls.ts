@@ -11,12 +11,33 @@ function fixedThinking(model: ModelEntry): false | null {
     : null;
 }
 
-/** A stale selection requires an explicit change before it can be sent. */
-export function savedControlConflict(
-  model: ModelEntry | null | undefined,
+/** Find the catalog entry for a draft's exact provider and model. */
+export function draftModelEntry(
+  models: readonly ModelEntry[],
+  draft: Pick<ModelDraft, "provider" | "model"> | null
+): ModelEntry | null {
+  return (
+    models.find(
+      (entry) =>
+        entry.provider === draft?.provider && entry.model === draft.model
+    ) ?? null
+  );
+}
+
+/**
+ * The draft as every surface may send it, with its cap held to the route limit.
+ * Null when the model is unavailable or a stale setting needs a change first.
+ */
+export function savableDraft(
+  models: readonly ModelEntry[],
   draft: ModelDraft | null
-): boolean {
-  return !!model && !!draft && savedControlIssue(model, draft) !== null;
+): ModelDraft | null {
+  const entry = draftModelEntry(models, draft);
+  if (!draft || !entry || savedControlIssue(entry, draft)) return null;
+  return {
+    ...draft,
+    max_tokens: effectiveOutputCap(draft.max_tokens, entry.max_output_tokens),
+  };
 }
 
 /** An unsupported saved cap can be repaired without changing valid reasoning. */
@@ -53,6 +74,14 @@ export function recommendedModelControls(
       : fixedThinking(model),
     max_tokens: model.recommended_max_tokens ?? 4096,
   };
+}
+
+/** A finite cap for a route that cannot run without one. */
+export function requiredOutputCap(model: ModelEntry): number {
+  return effectiveOutputCap(
+    recommendedModelControls(model).max_tokens || 4096,
+    model.max_output_tokens
+  );
 }
 
 /** Resolve thinking restrictions and the matching cap in one control update. */
@@ -149,7 +178,8 @@ export function effectiveOutputCap(
 /**
  * Apply one control change. Model, effort, or thinking changes re-link the
  * thinking restriction and its matching output cap; a cap-only change keeps
- * the user's value but still forces required thinking on.
+ * the user's value but still forces required thinking on. Any change replaces
+ * Unlimited on a route that needs a cap, so the edit can be saved.
  */
 export function nextModelDraft(
   models: readonly ModelEntry[],
@@ -157,9 +187,7 @@ export function nextModelDraft(
   patch: Partial<ModelDraft>
 ): ModelDraft {
   const next = { ...current, ...patch };
-  const entry = models.find(
-    (m) => m.provider === next.provider && m.model === next.model
-  );
+  const entry = draftModelEntry(models, next);
   const reasoningChanged =
     next.provider !== current.provider ||
     next.model !== current.model ||
@@ -167,18 +195,20 @@ export function nextModelDraft(
     next.thinking !== current.thinking;
   if (reasoningChanged) {
     Object.assign(next, linkedModelControls(entry, next));
-    if (current.max_tokens === 0 && patch.max_tokens === undefined) {
+    if (
+      current.max_tokens === 0 &&
+      patch.max_tokens === undefined &&
+      entry?.supports_unlimited_output !== false
+    ) {
       next.max_tokens = 0;
     }
   } else if (requiresThinking(entry, next.effort)) {
     next.thinking = true;
   }
-  if (
-    entry?.max_output_tokens != null &&
-    next.max_tokens > entry.max_output_tokens
-  ) {
-    next.max_tokens = entry.max_output_tokens;
-  }
+  next.max_tokens =
+    entry?.supports_unlimited_output === false && next.max_tokens === 0
+      ? requiredOutputCap(entry)
+      : effectiveOutputCap(next.max_tokens, entry?.max_output_tokens);
   return next;
 }
 

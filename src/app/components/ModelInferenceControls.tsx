@@ -14,6 +14,7 @@ import {
   outputLimitHint,
   outputTokenStops,
   recommendedModelControls,
+  requiredOutputCap,
   savedControlIssue,
 } from "@/lib/model-controls";
 import { effortDisplayName } from "@/lib/model-names";
@@ -41,34 +42,36 @@ export function ModelControlNotice({
   const issue = savedControlIssue(entry, draft);
   if (!issue) return null;
   const suggested = recommendedModelControls(entry);
-  const cap = effectiveOutputCap(
-    suggested.max_tokens || 4096,
-    entry.max_output_tokens
-  );
+  const cap = requiredOutputCap(entry);
+  const repair =
+    issue === "output"
+      ? {
+          message:
+            "This route requires an output cap. Use the suggested cap or switch models.",
+          label: `${cap.toLocaleString("en-US")} tokens`,
+          controls: { max_tokens: cap },
+        }
+      : {
+          message:
+            "Your saved reasoning settings are unavailable on this route. Choose a supported setting or switch models.",
+          label: suggested.effort
+            ? `${effortDisplayName(suggested.effort)} effort`
+            : "suggested settings",
+          controls: suggested,
+        };
   return (
     <div
       role="status"
       className="border-border space-y-2 rounded-md border p-3 text-sm"
     >
-      <p>
-        {issue === "output"
-          ? "This route requires an output cap. Apply the suggested cap or switch models."
-          : "Your saved reasoning settings are unavailable on this route. Choose a supported setting or switch models."}
-      </p>
+      <p>{repair.message}</p>
       <Button
         type="button"
         variant="outline"
         disabled={disabled}
-        onClick={() =>
-          onApply(issue === "output" ? { max_tokens: cap } : suggested)
-        }
+        onClick={() => onApply(repair.controls)}
       >
-        Use{" "}
-        {issue === "output"
-          ? `${cap.toLocaleString("en-US")} tokens`
-          : suggested.effort
-            ? effortDisplayName(suggested.effort) + " effort"
-            : "suggested settings"}
+        Use {repair.label}
       </Button>
     </div>
   );
@@ -446,7 +449,7 @@ export function TaskBudgetControl({
               commit();
             }
           }}
-          className="border-input bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm"
+          className="border-input bg-background min-w-0 flex-1 rounded-md border px-2 py-1 text-sm disabled:pointer-events-none disabled:opacity-40"
         />
         <Button
           type="button"
