@@ -1018,10 +1018,8 @@ test("personal skills built UI", { skip: !RUN }, async (t) => {
             .click();
           await dialog.waitFor({ state: "hidden" });
           assert.equal(await content(page).inputValue(), unsaved);
-          assert.equal(
-            await trigger.evaluate((el) => el === document.activeElement),
-            true
-          );
+          // Dialog removal can precede its close autofocus callback by a tick.
+          await trigger.and(page.locator(":focus")).waitFor({ timeout: 3000 });
           await trigger.click();
           await page.getByLabel("Skill file or ZIP").setInputFiles({
             name: "SKILL.md",
