@@ -13,7 +13,9 @@ import {
 import {
   draftFromEffective,
   draftsEqual,
+  effectiveOutputCap,
   nextModelDraft,
+  savedControlConflict,
   switchModelDraft,
   type ModelDraft,
 } from "@/lib/model-controls";
@@ -131,12 +133,29 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
         setSaving(false);
         return;
       }
+      // A refresh can retire a model or lower its cap during the debounce.
+      const entry = modelsRef.current.find(
+        (model) =>
+          model.provider === target.provider && model.model === target.model
+      );
+      if (!entry || savedControlConflict(entry, target)) {
+        setDraft(savedRef.current);
+        setSaveFailed(true);
+        setSaving(false);
+        return;
+      }
       const epoch = epochRef.current;
       const current = () => mountedRef.current && epoch === epochRef.current;
       inFlightRef.current = true;
       changeSeqRef.current += 1;
       setSaving(true);
-      apiSetUserModel({ ...target })
+      apiSetUserModel({
+        ...target,
+        max_tokens: effectiveOutputCap(
+          target.max_tokens,
+          entry.max_output_tokens
+        ),
+      })
         .then((result) => {
           if (!current()) return;
           savedRef.current = draftFromEffective(result.effective);
@@ -146,7 +165,8 @@ export function useModelSelection(accountId?: string): ModelSelectionState {
           }
         })
         .catch((error: unknown) => {
-          if (!current()) return;
+          // A queued edit has its own complete draft and will save next.
+          if (!current() || !draftsEqual(draftRef.current, target)) return;
           toast.error(
             error instanceof Error ? error.message : "Failed to save model"
           );

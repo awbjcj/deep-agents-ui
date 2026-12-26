@@ -337,6 +337,8 @@ test(
     };
     let slowNextGet = false;
     let failPuts = false;
+    let holdNextPut;
+    let available = MODELS;
     const state = {
       values: { messages: [], files: {}, todos: [] },
       tasks: [],
@@ -357,9 +359,15 @@ test(
             body: JSON.stringify(body),
           });
         if (path === "/api/user/allowed-models")
-          return json({ models: MODELS });
+          return json({ models: available });
         if (path === "/api/user/model") {
           if (request.method() === "PUT") {
+            if (holdNextPut) {
+              const held = holdNextPut;
+              holdNextPut = null;
+              await held;
+              return json({ detail: "Save failed" }, 503);
+            }
             if (failPuts) return json({ detail: "Model not allowed" }, 403);
             effective = { ...effective, ...request.postDataJSON() };
             return json({ ...effective, preset: "balanced", effective });
@@ -437,7 +445,52 @@ test(
         0,
         "a reopened picker does not repeat an earlier failure"
       );
+      // A delayed failure for an older choice must not discard the newer edit.
+      let release;
+      holdNextPut = new Promise((resolve) => {
+        release = resolve;
+      });
+      const effort = page.getByRole("slider", { name: "Reasoning effort" });
+      await effort.press("ArrowLeft");
+      await expectEventually(() => assert.equal(holdNextPut, null));
+      await effort.press("ArrowLeft");
       await page.keyboard.press("Escape");
+      await list.waitFor({ state: "hidden" });
+      release();
+      await expectEventually(() => assert.equal(effective.effort, "low"));
+
+      effective = { ...effective, effort: "retired", task_budget: 64000 };
+      await trigger.click();
+      const apply = page.getByRole("button", { name: "Use High effort" });
+      await apply.waitFor();
+      const changeCap = page.getByRole("button", {
+        name: "Decrease output cap",
+      });
+      assert.equal(await changeCap.isDisabled(), true);
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Clear", exact: true })
+          .isDisabled(),
+        true
+      );
+      await apply.click();
+      await expectEventually(() => assert.equal(effective.effort, "high"));
+      assert.equal(await changeCap.isEnabled(), true);
+
+      await page.keyboard.press("Escape");
+      await list.waitFor({ state: "hidden" });
+      available = MODELS.map((model) => ({
+        ...model,
+        supports_unlimited_output: false,
+      }));
+      effective = { ...effective, max_tokens: 0, effort: "low" };
+      await trigger.click();
+      const capAction = page.getByRole("button", { name: "Use 32,768 tokens" });
+      await capAction.waitFor({ timeout: 5000 });
+      assert.equal(effective.max_tokens, 0);
+      await capAction.click();
+      await expectEventually(() => assert.equal(effective.max_tokens, 32768));
+      assert.equal(effective.effort, "low");
 
       assert.deepEqual(pageErrors, []);
       await context.close();

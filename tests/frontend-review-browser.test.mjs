@@ -57,10 +57,13 @@ test(
           setup(build) {
             build.onLoad({ filter: /[\\/]lib[\\/]auth\.ts$/ }, () => ({
               contents: `
-              const effective = {provider: "test", model: "example", effort: "low", thinking: false, max_tokens: Number(new URLSearchParams(location.search).get("cap")) || 4096};
-              export const apiGetUserModel = async () => ({effective, preset: null});
+              const params = new URLSearchParams(location.search);
+              const effective = {provider: "test", model: "example", effort: params.get("effort") || "low", thinking: false, max_tokens: Number(params.get("cap") ?? 4096)};
+              export const apiGetUserModel = async () => ({effective, preset: null, custom_presets: []});
               const linked = new URLSearchParams(location.search).has("linked");
               const entry = {...effective, supports_effort: true, efforts: ${JSON.stringify(EFFORTS)}, supports_thinking: true, thinking_required: false, disabled_thinking_efforts: ["none", "minimal", "low", "medium", "high"]};
+              if (params.has("limit")) entry.max_output_tokens = Number(params.get("limit"));
+              if (params.has("bounded")) entry.supports_unlimited_output = false;
               const defaults = [{effort: "low", thinking: false, max_tokens: 8192}, {effort: "low", thinking: true, max_tokens: 12288}, {effort: "xhigh", thinking: true, max_tokens: 40960}];
               export const apiGetAllowedModels = async () => ({models: linked ? [{...entry, control_defaults: defaults}, {...entry, model: "alternative", recommended_effort: "medium", recommended_thinking: true, recommended_max_tokens: 16384, control_defaults: [{effort: "medium", thinking: true, max_tokens: 16384}]}] : [entry]});
               window.modelSaves = [];
@@ -172,6 +175,51 @@ test(
       };
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`${url}?view=model&cap=24000&limit=8200`);
+      await page.getByRole("button", { name: "Manage presets" }).click();
+      const preset = page.getByRole("dialog", { name: "Manage model presets" });
+      const savePreset = preset.getByRole("button", {
+        name: "Save current as Economy",
+      });
+      await preset.getByText(/8,200 output tokens/).waitFor();
+      await savePreset.click();
+      assert.equal(
+        await page.evaluate(() => window.modelSaves[0]?.max_tokens),
+        8200,
+        "the preset stores the cap shown in the confirmation dialog"
+      );
+      await page.goto(`${url}?view=model&bounded&cap=0&limit=3333`);
+      await page.getByText(/requires an output cap/).waitFor({ timeout: 5000 });
+      await page.getByRole("button", { name: "Manage presets" }).click();
+      assert.equal(await savePreset.isDisabled(), true);
+      await page.keyboard.press("Escape");
+      assert.equal(await page.evaluate(() => window.modelSaves.length), 0);
+      await page.getByRole("button", { name: "Use 3,333 tokens" }).click();
+      await page.waitForFunction(() => window.modelSaves.length === 1);
+      const boundedSave = await page.evaluate(() => window.modelSaves[0]);
+      assert.equal(boundedSave.max_tokens, 3333);
+      assert.equal(boundedSave.effort, "low");
+      assert.equal(boundedSave.thinking, false);
+      await page.goto(`${url}?view=model&effort=retired`);
+      await page
+        .getByText(/saved reasoning settings are unavailable/)
+        .waitFor();
+      await page.getByRole("button", { name: "Manage presets" }).click();
+      assert.equal(await savePreset.isDisabled(), true);
+      await page.keyboard.press("Escape");
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Increase output cap" })
+          .isDisabled(),
+        true
+      );
+      assert.equal(await page.evaluate(() => window.modelSaves.length), 0);
+      await page.getByRole("button", { name: "Use Medium effort" }).click();
+      await page.waitForFunction(() => window.modelSaves.length === 1);
+      assert.equal(
+        await page.evaluate(() => window.modelSaves[0].effort),
+        "medium"
+      );
       await page.goto(`${url}?view=model&linked=1`);
       const linkedSlider = page.getByRole("slider", { name: "Output cap" });
       await linkedSlider.waitFor();

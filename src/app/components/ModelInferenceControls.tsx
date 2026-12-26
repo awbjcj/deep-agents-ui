@@ -14,7 +14,7 @@ import {
   outputLimitHint,
   outputTokenStops,
   recommendedModelControls,
-  savedControlConflict,
+  savedControlIssue,
 } from "@/lib/model-controls";
 import { effortDisplayName } from "@/lib/model-names";
 
@@ -26,7 +26,7 @@ export function ModelControlNotice({
 }: {
   entry: ModelEntry | null | undefined;
   draft: ModelDraft;
-  onApply: (controls: ModelControlDefaults) => void;
+  onApply: (controls: Partial<ModelControlDefaults>) => void;
   disabled?: boolean;
 }) {
   if (!entry)
@@ -38,27 +38,37 @@ export function ModelControlNotice({
         This model is unavailable. Choose another model.
       </p>
     );
-  if (!savedControlConflict(entry, draft)) return null;
+  const issue = savedControlIssue(entry, draft);
+  if (!issue) return null;
   const suggested = recommendedModelControls(entry);
+  const cap = effectiveOutputCap(
+    suggested.max_tokens || 4096,
+    entry.max_output_tokens
+  );
   return (
     <div
       role="status"
       className="border-border space-y-2 rounded-md border p-3 text-sm"
     >
       <p>
-        Your saved reasoning settings are unavailable on this route. Choose a
-        supported setting or switch models.
+        {issue === "output"
+          ? "This route requires an output cap. Apply the suggested cap or switch models."
+          : "Your saved reasoning settings are unavailable on this route. Choose a supported setting or switch models."}
       </p>
       <Button
         type="button"
         variant="outline"
         disabled={disabled}
-        onClick={() => onApply(suggested)}
+        onClick={() =>
+          onApply(issue === "output" ? { max_tokens: cap } : suggested)
+        }
       >
         Use{" "}
-        {suggested.effort
-          ? effortDisplayName(suggested.effort) + " effort"
-          : "suggested settings"}
+        {issue === "output"
+          ? `${cap.toLocaleString("en-US")} tokens`
+          : suggested.effort
+            ? effortDisplayName(suggested.effort) + " effort"
+            : "suggested settings"}
       </Button>
     </div>
   );

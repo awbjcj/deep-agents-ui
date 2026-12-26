@@ -47,8 +47,10 @@ import {
 import {
   draftFromEffective,
   draftsEqual,
+  effectiveOutputCap,
   nextModelDraft,
   requiresThinking,
+  savedControlConflict,
   switchModelDraft,
   type ModelDraft,
 } from "@/lib/model-controls";
@@ -153,6 +155,8 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
 
   const dirty =
     draft !== null && baseline !== null && !draftsEqual(draft, baseline);
+  const canSave =
+    !!currentModelEntry && !savedControlConflict(currentModelEntry, draft);
   const isCustom = activePreset === null || dirty || customManuallySelected;
   useSettingsDraft(dirty || isSaving || pendingPreset !== null);
   const dirtyRef = useRef(dirty);
@@ -195,7 +199,14 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   }, []);
 
   const handleSave = useCallback(() => {
-    if (!draft || !dirty || !draft.provider || !draft.model || !beginSave())
+    if (
+      !draft ||
+      !dirty ||
+      !canSave ||
+      !draft.provider ||
+      !draft.model ||
+      !beginSave()
+    )
       return;
     failedDraftRef.current = null;
     apiSetUserModel({
@@ -218,7 +229,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         toast.error(err instanceof Error ? err.message : "Failed to save");
       })
       .finally(endSave);
-  }, [draft, dirty, beginSave, endSave]);
+  }, [draft, dirty, canSave, beginSave, endSave]);
 
   // Auto-save the custom configuration a beat after the user stops tweaking
   // controls, mirroring the connectivity panel's debounced autosave. The
@@ -228,6 +239,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
       isLoading ||
       isSaving ||
       managePresetsOpen ||
+      !canSave ||
       !dirty ||
       !draft?.provider ||
       !draft?.model
@@ -248,7 +260,15 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
         autosaveTimerRef.current = null;
       }
     };
-  }, [draft, dirty, isLoading, isSaving, managePresetsOpen, handleSave]);
+  }, [
+    draft,
+    dirty,
+    canSave,
+    isLoading,
+    isSaving,
+    managePresetsOpen,
+    handleSave,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -282,12 +302,19 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
   }
 
   async function updatePreset(preset: ModelPreset, action: "save" | "reset") {
-    if (!draft || (action === "save" && !currentModelEntry) || !beginSave())
-      return;
+    if (!draft || (action === "save" && !canSave) || !beginSave()) return;
     try {
       const result = await apiSetUserModel(
         action === "save"
-          ? { ...draft, preset, preset_action: "save" }
+          ? {
+              ...draft,
+              max_tokens: effectiveOutputCap(
+                draft.max_tokens,
+                currentModelEntry?.max_output_tokens
+              ),
+              preset,
+              preset_action: "save",
+            }
           : { preset, preset_action: "reset" }
       );
       setSelection(result);
@@ -370,7 +397,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                       activePreset={activePreset}
                       draft={draft}
                       maxOutputTokens={currentModelEntry?.max_output_tokens}
-                      canSave={!!currentModelEntry}
+                      canSave={canSave}
                       open={managePresetsOpen}
                       busy={isSaving}
                       onOpenChange={setManagePresetsOpen}
@@ -514,7 +541,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
               <OutputTokenControl
                 key={modelKey(draft.provider, draft.model)}
                 value={draft.max_tokens}
-                disabled={isSaving || !currentModelEntry}
+                disabled={isSaving || !canSave}
                 allowUnlimited={!!currentModelEntry?.supports_unlimited_output}
                 limit={currentModelEntry?.max_output_tokens}
                 recommended={currentModelEntry?.recommended_max_tokens ?? 65536}
@@ -523,7 +550,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
               {currentModelEntry?.supports_task_budget && (
                 <TaskBudgetControl
                   value={draft.task_budget ?? null}
-                  disabled={isSaving}
+                  disabled={isSaving || !canSave}
                   onChange={(task_budget) => updateDraft({ task_budget })}
                 />
               )}
@@ -534,7 +561,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
                     <button
                       type="button"
                       className="underline"
-                      disabled={isSaving}
+                      disabled={isSaving || !canSave}
                       onClick={() => updateDraft({ task_budget: null })}
                     >
                       Clear
@@ -570,7 +597,7 @@ export function ModelSidebar({ threadId }: { threadId?: string | null } = {}) {
               disabled={
                 isSaving ||
                 !dirty ||
-                !currentModelEntry ||
+                !canSave ||
                 !draft.provider ||
                 !draft.model
               }

@@ -19,6 +19,7 @@ import {
   effectiveOutputCap,
   formatTokenCap,
   requiresThinking,
+  savedControlConflict,
 } from "@/lib/model-controls";
 import { effortDisplayName, modelDisplayName } from "@/lib/model-names";
 import { useModelSelection } from "@/app/hooks/useModelSelection";
@@ -60,6 +61,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
       ) ?? null)
     : null;
   const effortSupported = !!entry?.supports_effort;
+  const canSave = !!entry && !savedControlConflict(entry, draft);
   const thinkingRequired = requiresThinking(entry, draft?.effort ?? null);
   const effortLabel =
     effortSupported && draft?.effort ? effortDisplayName(draft.effort) : null;
@@ -278,7 +280,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               )}
               <OutputStepper
                 value={draft.max_tokens}
-                disabled={!entry}
+                disabled={!canSave}
                 allowUnlimited={!!entry?.supports_unlimited_output}
                 limit={entry?.max_output_tokens}
                 recommended={entry?.recommended_max_tokens ?? 65536}
@@ -289,6 +291,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
               {entry?.supports_task_budget && (
                 <TaskBudgetControl
                   value={draft.task_budget ?? null}
+                  disabled={!canSave}
                   onChange={edit((task_budget: number | null) =>
                     selection.update({ task_budget })
                   )}
@@ -299,6 +302,7 @@ export function ModelQuickPicker({ accountId }: { accountId?: string }) {
                   This connection can’t use your saved task budget.{" "}
                   <button
                     type="button"
+                    disabled={!canSave}
                     className="underline"
                     onClick={edit(() =>
                       selection.update({ task_budget: null })

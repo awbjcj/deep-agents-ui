@@ -43,6 +43,15 @@ test("authenticated limits bound both sliders while retaining exact custom caps"
   assert.equal(savedControlConflict(entry, saved), true);
   assert.equal(savedControlConflict(entry, { ...saved, effort: "low" }), false);
   assert.equal(savedControlConflict(entry, { ...saved, effort: null }), false);
+  const unlimited = { ...saved, effort: "low", max_tokens: 0 };
+  assert.equal(savedControlConflict(entry, unlimited), false);
+  assert.equal(
+    savedControlConflict(
+      { ...entry, supports_unlimited_output: false },
+      unlimited
+    ),
+    true
+  );
   assert.equal(
     savedControlConflict(
       { ...entry, supports_thinking: false },

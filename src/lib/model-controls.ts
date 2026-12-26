@@ -16,12 +16,23 @@ export function savedControlConflict(
   model: ModelEntry | null | undefined,
   draft: ModelDraft | null
 ): boolean {
-  if (!model || !draft) return false;
-  return (
+  return !!model && !!draft && savedControlIssue(model, draft) !== null;
+}
+
+/** An unsupported saved cap can be repaired without changing valid reasoning. */
+export function savedControlIssue(
+  model: ModelEntry,
+  draft: ModelDraft
+): "reasoning" | "output" | null {
+  if (
     (draft.effort != null && !model.efforts.includes(draft.effort)) ||
     (draft.thinking === true && !model.supports_thinking) ||
     (draft.thinking === false && requiresThinking(model, draft.effort))
-  );
+  )
+    return "reasoning";
+  if (draft.max_tokens === 0 && model.supports_unlimited_output === false)
+    return "output";
+  return null;
 }
 
 /** Use server recommendations, with a conservative fallback for older servers. */
