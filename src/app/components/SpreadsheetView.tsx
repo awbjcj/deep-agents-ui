@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FileItem } from "@/app/types/types";
-import { fileViewKind } from "@/lib/file-kind";
+import type { FileViewKind } from "@/lib/file-kind";
 import {
   base64ToBytes,
   parseDelimited,
@@ -69,12 +69,14 @@ function truncationNotice(sheet: SheetTable): string {
  */
 export function SpreadsheetView({
   file,
+  kind,
   compact = false,
 }: {
   file: FileItem;
+  /** The kind that chose this viewer; the storage path may not name it. */
+  kind: FileViewKind;
   compact?: boolean;
 }) {
-  const kind = fileViewKind(file.path, file.mimeType, file.encoding);
   const caps = compact ? COMPACT_CAPS : FULL_CAPS;
   const { content, encoding } = file;
 

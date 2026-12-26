@@ -73,22 +73,12 @@ function FileViewDialogSession({
     ? fileContent
     : (file?.content ?? fileContent);
 
-  const imageMime = useMemo<string | null>(
-    () =>
-      resolvedImageMime(
-        file?.filename || fileName,
-        file?.mimeType,
-        file?.encoding
-      ),
-    [file?.filename, fileName, file?.mimeType, file?.encoding]
-  );
+  // Storage paths can drop the original extension, so the stored name wins.
+  const typeName = file?.filename || fileName;
+  const imageMime = resolvedImageMime(typeName, file?.mimeType, file?.encoding);
   const isImage = imageMime !== null;
   const isBinary = file?.encoding === "base64";
-  const kind = fileViewKind(
-    file?.filename || fileName,
-    file?.mimeType,
-    file?.encoding
-  );
+  const kind = fileViewKind(typeName, file?.mimeType, file?.encoding);
   const isSpreadsheet = kind === "csv" || kind === "tsv" || kind === "xlsx";
   const isPdf = kind === "pdf";
   // Large spreadsheets and PDFs are not parsed in the tab; they download.
@@ -214,7 +204,7 @@ function FileViewDialogSession({
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:pr-9">
           <div className="flex min-w-0 items-center gap-2.5 pr-10 sm:pr-0">
             <FileTypeIcon
-              path={fileName}
+              path={typeName}
               mimeType={file?.mimeType}
             />
             {isEditingMode && file === null ? (
@@ -364,6 +354,7 @@ function FileViewDialogSession({
               ) : (
                 <SpreadsheetView
                   file={{ ...file, path: fileName, content: displayedContent }}
+                  kind={kind}
                 />
               )}
             </div>

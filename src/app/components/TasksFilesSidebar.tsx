@@ -118,11 +118,11 @@ export function FilesPopover({
           {Object.keys(files).map((file) => {
             const filePath = String(file);
             const sourceRecord = sourceByPath.get(filePath);
-            const { imageMime: mime, mimeType } = inspectFile(
-              filePath,
-              files[file],
-              sourceRecord
-            );
+            const {
+              imageMime: mime,
+              mimeType,
+              filename,
+            } = inspectFile(filePath, files[file], sourceRecord);
             // Text is decoded only for the open file, never for every card.
             const fileContent = mime ? fileContentToText(files[file]) : "";
             const thumbnailSrc =
@@ -157,7 +157,7 @@ export function FilesPopover({
                     />
                   ) : (
                     <FileTypeIcon
-                      path={filePath}
+                      path={filename || filePath}
                       mimeType={mimeType}
                       className="size-16 [&_svg]:size-7"
                     />

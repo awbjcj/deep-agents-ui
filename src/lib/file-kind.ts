@@ -1,4 +1,4 @@
-import { imageMimeForPath } from "@/lib/uploads";
+import { fileExtension, imageMimeForPath } from "@/lib/uploads";
 import type { SourceImageRecord } from "./source-images";
 
 /** Older uploads store bare base64. Explicit FileData always wins. */
@@ -93,9 +93,7 @@ export function fileViewKind(
   // A path-only reference can show an image icon before its data arrives.
   if (resolvedImageMime(path, mime, encoding ?? "base64")) return "image";
   if (Object.hasOwn(KIND_BY_MIME, mime)) return KIND_BY_MIME[mime];
-  const base = path.split(/[\\/]/).pop() || "";
-  const dot = base.lastIndexOf(".");
-  const extension = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+  const extension = fileExtension(path);
   if (Object.hasOwn(KIND_BY_EXTENSION, extension))
     return KIND_BY_EXTENSION[extension];
   return encoding === "base64" ? "binary" : "text";

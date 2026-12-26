@@ -4,9 +4,28 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SpreadsheetView } from "../src/app/components/SpreadsheetView.tsx";
 import { PdfView } from "../src/app/components/PdfView.tsx";
+import { fileViewKind } from "../src/lib/file-kind.ts";
 
 const render = (props) =>
-  renderToStaticMarkup(React.createElement(SpreadsheetView, props));
+  renderToStaticMarkup(
+    React.createElement(SpreadsheetView, {
+      kind: fileViewKind(props.file.path),
+      ...props,
+    })
+  );
+
+test("the caller's kind decides the parser when the storage path has no extension", () => {
+  const html = render({
+    kind: "tsv",
+    file: {
+      path: "/files/9f3c",
+      filename: "limits.tsv",
+      content: "a\tb\n1\t2",
+    },
+  });
+  assert.match(html, /<table/);
+  assert.doesNotMatch(html, /A preview is not available/);
+});
 
 test("spreadsheet cells render as text, never as markup", () => {
   const html = render({

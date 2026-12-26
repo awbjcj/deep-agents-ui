@@ -45,12 +45,16 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
   webp: "image/webp",
 };
 
-/** Return the image MIME type for a path, or null when it is not an image. */
-export function imageMimeForPath(path: string): string | null {
+/** Lower-case extension of a path's file name; a dotfile has none. */
+export function fileExtension(path: string): string {
   const base = path.split(/[\\/]/).pop() || "";
   const dot = base.lastIndexOf(".");
-  if (dot <= 0) return null;
-  const ext = base.slice(dot + 1).toLowerCase();
+  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+}
+
+/** Return the image MIME type for a path, or null when it is not an image. */
+export function imageMimeForPath(path: string): string | null {
+  const ext = fileExtension(path);
   return Object.hasOwn(IMAGE_MIME_BY_EXT, ext) ? IMAGE_MIME_BY_EXT[ext] : null;
 }
 

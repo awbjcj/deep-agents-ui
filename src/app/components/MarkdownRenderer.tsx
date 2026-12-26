@@ -21,6 +21,7 @@ import {
   fileMetadata,
   inspectFile,
   PREVIEW_MAX_BYTES,
+  type FileViewKind,
 } from "@/lib/file-kind";
 import { resolveConversationFile } from "@/lib/artifact-links";
 import type { FileItem } from "@/app/types/types";
@@ -664,10 +665,12 @@ const LINK_CLASS =
  */
 function InlineSpreadsheetPreview({
   file,
+  kind,
   filename,
   opener,
 }: {
   file: FileItem;
+  kind: FileViewKind;
   filename: string;
   opener: FileOpener;
 }) {
@@ -701,6 +704,7 @@ function InlineSpreadsheetPreview({
         <>
           <SpreadsheetView
             file={file}
+            kind={kind}
             compact
           />
           <button
@@ -774,6 +778,7 @@ function ArtifactOpen({
       {showSpreadsheet && (
         <InlineSpreadsheetPreview
           file={file}
+          kind={kind}
           filename={filename}
           opener={opener}
         />
